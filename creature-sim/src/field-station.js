@@ -300,7 +300,10 @@ export function installFieldStation({
       selected = live(gameState.selectedId),
       activeFamily = root == null ? [] : livingFamily(herd, root, parents);
     if (root != null && activeFamily.length && !live(focal)) {
-      follow(activeFamily[0], false);
+      // A family remains in the field journal after dismissal, but a
+      // later worker update or descendant birth must not reopen the card.
+      if (gameState.selectedId === focal || camera.followTarget === focal) follow(activeFamily[0], false);
+      else focal = activeFamily[0].id;
       record('The family continues through #' + focal + '.');
     }
     if (root != null && lastFamilyCount > 0 && !activeFamily.length) {

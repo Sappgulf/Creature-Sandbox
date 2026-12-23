@@ -397,28 +397,40 @@ function markInspected() {
   }
 }
 
-// The selection card had no way to close it except Escape or tapping empty
-// ground, which players did not discover.
-const SELECTED_CLOSE_BUTTON =
-  '<button type="button" class="selected-close" data-action="deselect" aria-label="Close creature card" title="Close">✕</button>';
-
-function ensureSelectedCloseHandler(el) {
-  if (el.dataset.closeBound === 'true') return;
+// Keep the close button outside the live stats markup. Replacing it during
+// a simulation tick can discard a pointer-down, focus, and its eventual click.
+function ensureSelectedCloseHandler(el, onDismiss) {
+  if (el.dataset.closeBound === 'true' || typeof onDismiss !== 'function') return;
+  const button = el.querySelector('.selected-close');
+  if (!button) return;
   el.dataset.closeBound = 'true';
-  el.addEventListener('click', event => {
-    if (!event.target.closest?.('[data-action="deselect"]')) return;
+  button.addEventListener('pointerdown', event => {
+    if (event.button !== 0) return;
+    el.dataset.closePressed = 'true';
+    // Hold the control's input ownership, including when the finger drifts
+    // across the card. The canvas must never receive this dismissal gesture.
+    button.setPointerCapture?.(event.pointerId);
+  });
+  const release = () => delete el.dataset.closePressed;
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) button.addEventListener(type, release);
+  button.addEventListener('click', event => {
     event.stopPropagation();
-    gameState.clearSelection();
+    release();
+    onDismiss?.();
   });
 }
 
 export function renderSelectedInfo(
   el,
   creature,
-  { world = null, lineageTracker = null, inspectorOpen = false, threat = null } = {}
+  { world = null, lineageTracker = null, inspectorOpen = false, threat = null, onDismiss = null } = {}
 ) {
   if (!el) return;
-  ensureSelectedCloseHandler(el);
+  ensureSelectedCloseHandler(el, onDismiss);
+  // The card is bottom-anchored, so new text can move the top edge. Keep
+  // its geometry steady while the close gesture is underway.
+  if (creature && el.dataset.closePressed === 'true') return false;
+  const content = el.querySelector('.selected-content');
   const isMobile = isMobileDevice();
   const useInspectorChip = !isMobile && !!inspectorOpen;
   if (!creature) {
@@ -434,13 +446,13 @@ export function renderSelectedInfo(
       (typeof document !== 'undefined' && document.body?.classList?.contains('expedition-entry'))
     ) {
       el.classList.add('hidden');
-      _setInnerHtmlIfChanged(_selectedHtmlByEl, el, '');
+      _setInnerHtmlIfChanged(_selectedHtmlByEl, content, '');
       return;
     }
     el.classList.remove('hidden');
     _setInnerHtmlIfChanged(
       _selectedHtmlByEl,
-      el,
+      content,
       isMobile
         ? '<div class="empty-title">Tap a creature to inspect</div><ul class="empty-list"><li>Observe one animal</li><li>Paint a food trail</li><li>Place a calm zone</li></ul>'
         : '<div class="empty-title">Click a creature to inspect</div><div class="muted">One field note: drive, family, next nudge. Shift-click pins the line.</div><ul class="empty-list"><li>Observe — pick one animal</li><li>Influence — paint food or calm</li><li>Preserve — save a seed when it sings</li></ul>'
@@ -665,11 +677,11 @@ export function renderSelectedInfo(
   if (useInspectorChip) {
     _setInnerHtmlIfChanged(
       _selectedHtmlByEl,
-      el,
+      content,
       `
       <div class="headline">
         <span>${headline}</span>
-        <span class="status ${statusClass}">${creature.alive ? 'Alive' : 'Dead'}</span>${threatBadge}${SELECTED_CLOSE_BUTTON}
+        <span class="status ${statusClass}">${creature.alive ? 'Alive' : 'Dead'}</span>${threatBadge}
       </div>
       <div class="subline">${renderIcon(lifeStage.glyph, { className: 'inline-glyph' })} ${lifeStage.label} · ${renderIcon(emotion.glyph, { className: 'inline-glyph' })} ${emotion.label} · ${readableState}</div>
       <div class="state-tags">
@@ -685,11 +697,11 @@ export function renderSelectedInfo(
   if (isMobile) {
     _setInnerHtmlIfChanged(
       _selectedHtmlByEl,
-      el,
+      content,
       `
       <div class="headline">
         <span>${headline}</span>
-        <span class="status ${statusClass}">${creature.alive ? 'Alive' : 'Dead'}</span>${threatBadge}${SELECTED_CLOSE_BUTTON}
+        <span class="status ${statusClass}">${creature.alive ? 'Alive' : 'Dead'}</span>${threatBadge}
       </div>
       <div class="subline">${sublineParts.join(' · ')}</div>
       ${nameSuggestion ? `<div class="muted tiny">${nameSuggestion}</div>` : ''}
@@ -713,11 +725,11 @@ export function renderSelectedInfo(
 
   _setInnerHtmlIfChanged(
     _selectedHtmlByEl,
-    el,
+    content,
     `
     <div class="headline">
       <span>${headline}</span>
-      <span class="status ${statusClass}">${creature.alive ? 'Alive' : 'Dead'}</span>${threatBadge}${SELECTED_CLOSE_BUTTON}
+      <span class="status ${statusClass}">${creature.alive ? 'Alive' : 'Dead'}</span>${threatBadge}
     </div>
     <div class="subline">${sublineParts.join(' · ')}</div>
     ${nameSuggestion ? `<div class="muted tiny">${nameSuggestion}</div>` : ''}
@@ -757,7 +769,6 @@ export function renderInspector(model = {}, handlers = {}) {
   const activityFeedEl = document.getElementById('activity-feed');
   const pinBtn = document.getElementById('btn-pin');
   const rootBtn = document.getElementById('btn-root');
-  const closeBtn = document.getElementById('btn-close-inspector');
   const minimizeBtn = document.getElementById('btn-minimize-inspector');
 
   if (!body || !lineageSummaryEl || !activityFeedEl) return;
@@ -1007,10 +1018,6 @@ export function renderInspector(model = {}, handlers = {}) {
       rootBtn.textContent = model.isRoot ? 'Clear Root' : 'Set Root';
       rootBtn.onclick = handlers.onSetRoot ?? null;
     }
-  }
-
-  if (closeBtn) {
-    closeBtn.onclick = handlers.onClose ?? null;
   }
 
   if (minimizeBtn) {

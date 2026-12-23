@@ -474,6 +474,7 @@ input[type='range']:focus-visible {
    SELECTED CREATURE INFO - Floating Card
    ============================================================================ */
 #selected-info {
+  position: relative;
   grid-column: 1;
   align-self: end;
   max-width: 320px;
@@ -1766,25 +1767,35 @@ select:focus-visible,
   display: flex;
   flex-direction: column;
   gap: var(--space-md);
-  overflow-y: auto;
-  overflow-x: hidden;
+  overflow: hidden;
   transform: translateX(0);
   transition: transform var(--transition-slow);
   box-shadow: -8px 0 32px rgba(0, 0, 0, 0.3);
+}
+#inspector-scroll {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-md);
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: var(--glass-border) transparent;
 }
-#inspector::-webkit-scrollbar {
+#inspector-scroll > * { flex: 0 0 auto; }
+#inspector-scroll::-webkit-scrollbar {
   width: 6px;
 }
-#inspector::-webkit-scrollbar-track {
+#inspector-scroll::-webkit-scrollbar-track {
   background: transparent;
 }
-#inspector::-webkit-scrollbar-thumb {
+#inspector-scroll::-webkit-scrollbar-thumb {
   background: var(--glass-border);
   border-radius: 3px;
 }
-#inspector::-webkit-scrollbar-thumb:hover {
+#inspector-scroll::-webkit-scrollbar-thumb:hover {
   background: var(--glass-border-hover);
 }
 #inspector.hidden {
@@ -1797,7 +1808,7 @@ select:focus-visible,
 #inspector.minimized .title-row .title,
 #inspector.minimized .title-actions,
 #inspector.minimized .section,
-#inspector.minimized #inspector-body {
+#inspector.minimized #inspector-scroll {
   display: none;
 }
 .title-row {
@@ -6414,6 +6425,23 @@ body.panel-open .panel-overlay {
   display: block;
 }
 
+/* A touch inspector always opens its scrim, including phones in landscape
+   whose width exceeds the older 768px sheet breakpoint. Keep its controls
+   above that scrim, and keep Close in view when reading long creature data. */
+body.mobile-device #inspector {
+  z-index: var(--z-drawer);
+  box-sizing: border-box;
+}
+#inspector > .title-row {
+  flex: 0 0 auto;
+  background: #102a20;
+  border-radius: 6px;
+}
+body.mobile-device #inspector #btn-close-inspector {
+  min-width: 44px;
+  min-height: 44px;
+}
+
 /* ============================================================================
    FIELD UI PASS — quieter HUD, centered home, non-blocking drawers
    ============================================================================
@@ -7070,36 +7098,44 @@ input[type='range']:focus-visible {
   box-shadow: none;
 }
 
-/* Close control on the creature card. The card itself is click-through
-   (pointer-events: none) so it never blocks the field; the button opts in. */
+/* Live statistics are content-only. The close button stays mounted and
+   reachable, and visible card chrome never activates the world underneath. */
+#selected-info .selected-content { display: contents; }
+#selected-info.selected-dossier { pointer-events: auto; touch-action: manipulation; }
+#selected-info:not(.selected-dossier) .selected-close { display: none; }
 #selected-info .selected-close {
-  pointer-events: auto;
-  margin-left: auto;
-  width: 28px;
-  height: 28px;
-  flex: 0 0 auto;
-  border: 1px solid rgba(183, 226, 187, 0.22);
+  position: absolute;
+  z-index: 1;
+  top: 6px;
+  right: 6px;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  touch-action: manipulation;
+  border: 1px solid rgba(183, 226, 187, 0.35);
   border-radius: 8px;
-  background: rgba(255, 255, 255, 0.06);
-  color: var(--text-secondary);
-  font-size: 13px;
+  background: #203c2b;
+  color: var(--text-primary);
+  font-size: 17px;
   line-height: 1;
   cursor: pointer;
 }
-#selected-info .selected-close:hover {
-  background: rgba(197, 242, 126, 0.14);
-  color: var(--text-primary);
-}
-@media (pointer: coarse) {
-  #selected-info .selected-close {
-    width: 36px;
-    height: 36px;
-  }
+#selected-info .selected-close:hover,
+#selected-info .selected-close:focus-visible {
+  background: #365a40;
 }
 #selected-info .headline {
   display: flex;
   align-items: center;
   gap: 8px;
+  padding-right: 36px;
+  min-height: 28px;
+}
+@media (pointer: coarse) {
+  #selected-info .selected-close { width: 44px; height: 44px; }
+  #selected-info .headline { padding-right: 46px; min-height: 44px; }
 }
 
 /* Spawn menu portraits (scripts/generate-home-art.py): the cards drew each
@@ -8061,6 +8097,7 @@ body .home-actions .hidden {
 body.mobile-landscape-ui #selected-info { position:fixed; inset:auto auto calc(84px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left)); width:min(252px,32vw); max-width:32vw; box-sizing:border-box; padding:6px; gap:3px; }
 body.mobile-landscape-ui #selected-info :is(.metrics,.memory-trail,.hint,.subline.compact-meta,.subline.quirks,.muted.tiny) { display:none; }
 body.mobile-landscape-ui #selected-info .selected-close { width:44px; height:44px; }
+body.mobile-landscape-ui #selected-info .headline { min-height:44px; padding-right:46px; }
 body.mobile-landscape-ui #selected-info .state-tags span:nth-child(n+5) { display:none; }
 body.mobile-landscape-ui #selected-info.selected-empty { display:none; }
 body.mobile-landscape-ui #hud-bottom-right { position:fixed; inset:auto max(12px,env(safe-area-inset-right)) calc(84px + env(safe-area-inset-bottom)) auto; width:min(360px,42vw); margin:0; }

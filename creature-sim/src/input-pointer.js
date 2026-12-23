@@ -588,7 +588,7 @@ export function applyInputPointerMethods(InputManager) {
                 size: 6
               });
             } else {
-              gameState.selectedId = null;
+              gameState.clearSelection();
               this.camera.followMode = 'free';
               this.camera.followTarget = null;
             }

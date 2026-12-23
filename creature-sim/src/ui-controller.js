@@ -368,7 +368,10 @@ export class UIController {
       });
     }
     if (closeInspectorBtn) {
-      closeInspectorBtn.addEventListener('click', () => this.setInspectorVisibility(false, false));
+      closeInspectorBtn.addEventListener('click', () => {
+        if (this.gameLoop?.dismissSelectedCreature) this.gameLoop.dismissSelectedCreature();
+        else this.setInspectorVisibility(false, false);
+      });
     }
     if (minimizeInspectorBtn && inspector) {
       minimizeInspectorBtn.addEventListener('click', () => {

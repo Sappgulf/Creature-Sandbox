@@ -26,6 +26,18 @@ Entries before March 2026 use older `### Notes` / `### Added` / `### Changed` he
 
 ## [UNRELEASED]
 
+### 2026-12-23 — reliable-creature-dismissal — Planned
+
+- **Issues:** Clicking a creature and trying to close its card could fail; mobile dismissal could leave the camera following it, and the landscape Inspector's Close button could not receive input.
+- **Root causes:** Live data updates recreated the floating card's button during the click gesture. Deselecting did not stop follow or close a detailed inspector. The touch scrim was raised at all widths, but the Inspector's matching z-index rule only covered narrow portrait widths.
+- **Fixes:** Keep Close permanently mounted, freeze readout geometry during a press and contain card gestures. Close the selected-animal surfaces and release active tracking as one action. Put the touch Inspector above its own scrim and keep the header reachable while scrolling.
+- **Verification:** Actual canvas creature selection, running simulation mouse/touch hold, same and different creature reselection, card body tap isolation, and detailed Inspector exit on desktop and three phone sizes.
+
+### 2026-12-23 — reliable-creature-dismissal — Implemented
+
+- **Issues → root causes → fixes:** The floating and detailed Close buttons now share a single immediate dismissal path. The floating button is independent of live stats; its touch target is 44px, and an in-progress press keeps its geometry stable. The card does not pass invisible clicks into the habitat. Dismissal releases the selected/pinned creature, follow and inspector without erasing field journal history. Delayed family updates keep the journal current without reopening a dismissed selection. Touch Inspector layering applies to landscape as well as portrait, and the separate fixed title row keeps Close reachable while scrolling. No changes to saved data or ecology.
+- **Verification:** On the baseline the desktop press detached the button and left the card open; touch portrait and landscape detached the button and left follow active even when the card disappeared. The landscape detailed Inspector sat below its own scrim. `scripts/dossier-close-proof.mjs` reproduces the actual click/tap sequence across desktop Chromium, portrait/landscape Chromium touch and compact WebKit touch, plus scroll/close and same/different reselect. This is browser emulation, not a physical iPhone.
+
 ### 2026-12-23 — edited-gene-map-placement — Planned
 
 - **Issues:** Gene Editor's “Tap Map to Spawn” changed a flag but not the actual canvas tool, leaving the count unchanged; the editor's panel could also cover the mobile placement surface. Its direct creation path called a main-thread-only method absent in the shipping Worker.

@@ -1563,13 +1563,14 @@ export class GameLoop {
     }
 
     if (selectedInfoEl && selectedSignature !== this._selectedInfoSignature) {
-      renderSelectedInfo(selectedInfoEl, focusCreature, {
+      const rendered = renderSelectedInfo(selectedInfoEl, focusCreature, {
         world: this.world,
         lineageTracker: this.world.lineageTracker,
         inspectorOpen: gameState.inspectorVisible,
-        threat: threat ? threat.id : null
+        threat: threat ? threat.id : null,
+        onDismiss: () => this.dismissSelectedCreature()
       });
-      this._selectedInfoSignature = selectedSignature;
+      if (rendered !== false) this._selectedInfoSignature = selectedSignature;
     }
 
     const inspectorSignature = [
@@ -1614,6 +1615,20 @@ export class GameLoop {
     if (this.uiController?.updateWatchModeUI) {
       this.uiController.updateWatchModeUI();
     }
+  }
+
+  dismissSelectedCreature() {
+    gameState.clearSelection();
+    gameState.selectionPulseUntil = null;
+    gameState.watchModeFollow = false;
+    this.camera.followMode = 'free';
+    this.camera.followTarget = null;
+    this.uiController?.setInspectorVisibility?.(false, false);
+    // Close immediately; do not wait for the next throttled HUD tick.
+    const selectedInfo = domCache.get('selectedInfo');
+    if (selectedInfo) renderSelectedInfo(selectedInfo, null);
+    this._selectedInfoSignature = '';
+    this._inspectorSignature = '';
   }
 
   renderInspectorPanel(focusCreature) {
@@ -1670,11 +1685,6 @@ export class GameLoop {
         lineageLeaders: this.buildLineageLeaders()
       },
       {
-        onClose: () => {
-          gameState.setInspectorVisible(false);
-          gameState.setInspectorAutoOpen(false);
-          this.uiController?.updateInspectorVisibility?.();
-        },
         onMinimize: () => document.getElementById('inspector')?.classList.toggle('minimized'),
         onTogglePin: () => {
           gameState.togglePin();
