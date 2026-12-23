@@ -1747,6 +1747,7 @@ export async function initializeApp() {
             startTutorialIfNeeded();
           }, 'Post-load setup');
         });
+        continueBtn.disabled = false;
       }
     }, 'Continue button setup');
 
@@ -1767,6 +1768,7 @@ export async function initializeApp() {
             startNewGame();
           }, 'New game setup');
         });
+        newGameBtn.disabled = false;
       }
     }, 'New game button setup');
 
@@ -1777,7 +1779,7 @@ export async function initializeApp() {
     // never met it and instead opened on a random session goal.
     errorHandler.safeExecute(() => {
       if (guidedRunBtn) {
-        for (const launch of [guidedRunBtn, ...document.querySelectorAll('[data-field-route]')])
+        for (const launch of [guidedRunBtn, ...document.querySelectorAll('[data-field-route]')]) {
           launch.addEventListener('click', () => {
             errorHandler.safeExecute(() => {
               initAudioOnInteraction();
@@ -1803,8 +1805,19 @@ export async function initializeApp() {
               uiController?.renderPlayableDirector?.(snapshot?.playable || snapshot);
             }, 'Guided run setup');
           });
+          launch.disabled = false;
+        }
       }
     }, 'Guided run button setup');
+
+    // A cold production load can paint the routes before the simulation's async
+    // bootstrap is ready. Never advertise an actionable button without its handler.
+    const homeActions = homePage?.querySelector('.home-actions');
+    if (homeActions && !homeActions.querySelector('button:disabled')) {
+      homeActions.setAttribute('aria-busy', 'false');
+      const readiness = document.getElementById('field-route-readiness');
+      if (readiness) readiness.textContent = '01 — 03';
+    }
 
     // Campaign is opened from the overflow menu now. The legacy hidden
     // #btn-campaign already registers a panel-open listener above; a second

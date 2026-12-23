@@ -738,22 +738,22 @@
         <p class="home-tagline">Follow one animal. Change its habitat. See what survives.</p>
       </header>
 
-      <div class="field-title-rule"><span>FIELD EXPEDITIONS</span><i></i><span>01 — 03</span></div>
+      <div class="field-title-rule"><span>FIELD EXPEDITIONS</span><i></i><span id="field-route-readiness" aria-live="polite">Preparing habitat…</span></div>
       <!-- Action Buttons -->
-      <div class="home-actions">
-        <button id="btn-continue" class="home-btn home-btn-primary hidden">
+      <div class="home-actions" aria-busy="true">
+        <button disabled id="btn-continue" class="home-btn home-btn-primary hidden">
           <span class="home-btn-icon"><svg class="btn-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-play"/></svg></span>
           <span class="home-btn-text">Continue</span>
           <span class="home-btn-hint" id="continue-hint"></span>
         </button>
-        <button id="btn-guided-run" class="home-btn home-btn-primary">
+        <button disabled id="btn-guided-run" class="home-btn home-btn-primary">
           <span class="home-btn-icon"><svg class="btn-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-food"/></svg></span>
           <span class="home-btn-text">Rescue the herd</span>
           <span class="home-btn-hint">01 / First expedition · 2 min</span>
         </button>
-        <button data-field-route="drought_rescue" class="home-btn home-btn-secondary"><span class="home-btn-icon">02</span><span class="home-btn-text">Outlast the drought</span><span class="home-btn-hint">Food &amp; survival · 3½ min</span></button>
-        <button data-field-route="lineage_guardian" class="home-btn home-btn-secondary"><span class="home-btn-icon">03</span><span class="home-btn-text">Follow a family</span><span class="home-btn-hint">Inheritance · 10 min</span></button>
-        <button id="btn-new-game" class="home-btn home-btn-secondary">
+        <button disabled data-field-route="drought_rescue" class="home-btn home-btn-secondary"><span class="home-btn-icon">02</span><span class="home-btn-text">Outlast the drought</span><span class="home-btn-hint">Food &amp; survival · 3½ min</span></button>
+        <button disabled data-field-route="lineage_guardian" class="home-btn home-btn-secondary"><span class="home-btn-icon">03</span><span class="home-btn-text">Follow a family</span><span class="home-btn-hint">Inheritance · 10 min</span></button>
+        <button disabled id="btn-new-game" class="home-btn home-btn-secondary">
           <span class="home-btn-icon"><svg class="btn-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-expedition"/></svg></span>
           <span class="home-btn-text">New Sandbox</span><span class="home-btn-hint">Free play · all 18 expeditions</span>
         </button>
