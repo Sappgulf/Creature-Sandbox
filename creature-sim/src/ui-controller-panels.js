@@ -510,6 +510,10 @@ export function applyUiPanelMethods(UIController) {
     if (this._geneEditorBusy) return;
     const panel = domCache.get('geneEditorPanel') || document.getElementById('gene-editor-panel');
     const shouldShow = panel?.classList.contains('hidden') ?? false;
+    if (shouldShow && gameState.geneEditorSpawnMode) {
+      this.tools?.setMode?.('inspect');
+      eventSystem.emit('tool:changed', { mode: 'inspect' });
+    }
     // Show a busy state on the invoking control (the first load is a lazy
     // chunk fetch); repeated clicks used to race overlapping ensure() calls.
     const invoker = document.activeElement instanceof HTMLElement ? document.activeElement : null;

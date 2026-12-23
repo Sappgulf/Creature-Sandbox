@@ -12,6 +12,7 @@ Start **Rescue the herd** for the short introductory expedition, **Outlast the d
 
 - On a touch screen, **Observe** swipes pan and double-taps zoom. Tap the marked animal to center on it. With a placement tool selected, tap to place or brush where supported; use two fingers to pan/zoom without placing. A canceled tap will not place anything, and a second finger gently ends a grab. **Follow this family** and **Visit offspring** reclaim the camera after a manual pan; automatic family transfers respect manual override.
 - The banner identifies the armed placement tool and offers **Done** to return to Observe. Escape also disarms the actual tool; Observe exits God Mode. Opening the prop chooser does not place or arm a default prop, and Close cancels it. The touch habitat keeps redundant center hints and the selected-animal card out of the way during editing, with brush size controls still accessible.
+- In **Index → Workshop → Gene Editor**, choose a preset, adjust the values/count/spread, then choose Spawn. The editor closes and the banner states the custom cohort count. One habitat tap places the configured adult founders, or Done cancels. The next tap returns to Observe. The existing sex-based expression can produce measurable differences between adults with the same alleles.
 - Expedition progress shows each actual goal measurement. Field Notes suggests a recovery action for an open habitat goal; if all habitat goals are met, it explains the remaining simulation time. These hints do not automatically change the habitat.
 
 ## Reproduce the checks
@@ -21,4 +22,5 @@ Start **Rescue the herd** for the short introductory expedition, **Outlast the d
 3. Run `npm run smoke:menus` and `npm run proof:release` for the existing flows, fallback runtimes, saves, and scenario contracts/balance.
 4. For gesture ownership, run `CREATURE_FIELD_URL=http://127.0.0.1:14915 node scripts/touch-ownership-proof.mjs` and repeat with `CREATURE_TOUCH_WORKER=1`. It drives Chromium native touch sequences in both phone orientations and checks exact placement counts, camera movement and grab cleanup, not simulated button clicks.
 5. Run `CREATURE_FIELD_URL=http://127.0.0.1:14915 node scripts/tool-exit-proof.mjs` for desktop/three touch sizes, direct tool exits, God transitions, canceled prop picker and exact world effects.
-6. The browser script also accepts the production URL. Touch WebKit is not a physical iPhone; no battery-life claim is implied.
+6. Run `CREATURE_FIELD_URL=http://127.0.0.1:14915 node scripts/gene-placement-proof.mjs` for the actual configured gene cohort in desktop main and touch Worker runtimes, cancellation and save/restore.
+7. The browser script also accepts the production URL. Touch WebKit is not a physical iPhone; no battery-life claim is implied.

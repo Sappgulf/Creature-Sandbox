@@ -179,6 +179,8 @@ export function installFieldStation({
       case 'food':
         return 'Food brush · tap or drag to feed.';
       case 'spawn':
+        if (gameState.geneEditorSpawnMode)
+          return 'Custom genes · tap to place ' + (el('gene-spawn-count')?.value || '1') + '.';
         return 'Spawn ' + title(gameState.selectedCreatureType || 'herbivore') + ' · tap the habitat.';
       case 'prop':
         return 'Place ' + title(gameState.selectedPropType || 'prop') + ' · tap or drag.';

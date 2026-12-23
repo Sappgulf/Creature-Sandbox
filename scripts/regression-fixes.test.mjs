@@ -866,6 +866,23 @@ test('tools: brush size stays finite, bounded, and notifies the UI', () => {
   unsubscribe();
 });
 
+test('edited genes create adult founders without accidental mutation and respect population cap', () => {
+  const world = new World(400, 400);
+  const seed = makeGenes({ sex: 'male', speed: 1.75, diet: 1, predator: 1, hue: 210 });
+  const c = world.spawnManualWithGenes(125, 175, seed, true);
+  assert.equal(c.parentId, null);
+  assert.equal(c.ageStage, 'adult');
+  assert.equal(c.genesRaw.speed.allele1, 1.75);
+  assert.equal(c.genesRaw.speed.allele2, 1.75);
+  assert.ok(Math.abs(c.genes.speed - 1.75 * 1.1) < 1e-8);
+  assert.equal(c.genes.diet, 1);
+  assert.equal(c.genesRaw.rareMutations, undefined);
+  const previous = world.creatures.length;
+  world.creatures.length = CreatureAgentTuning.MATING.POPULATION_HARD_CAP;
+  assert.equal(world.spawnManualWithGenes(120, 180, seed, true), null);
+  world.creatures.length = previous;
+});
+
 test('normal tool changes clear armed spawn state but remember species', () => {
   const saved = {
     spawnMode: gameState.spawnMode,

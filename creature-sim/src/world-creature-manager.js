@@ -202,17 +202,19 @@ export class WorldCreatureManager {
   }
 
   // Spawn creature with provided gene set (used for undo/redo restores)
-  spawnManualWithGenes(x, y, genes) {
+  spawnManualWithGenes(x, y, genes, edited = false) {
     if (!genes) return null;
 
     const safeGenes = { ...(genes.genesRaw || genes) };
-    const rareMuts = AdvancedGenetics.applyRareMutations(safeGenes, 0.05);
-    const chimera = AdvancedGenetics.applyChimeraMutation(safeGenes);
-    if (chimera) rareMuts.push(chimera);
-    if (rareMuts.length > 0) safeGenes.rareMutations = rareMuts;
+    if (!edited) {
+      const rareMuts = AdvancedGenetics.applyRareMutations(safeGenes, 0.05);
+      const chimera = AdvancedGenetics.applyChimeraMutation(safeGenes);
+      if (chimera) rareMuts.push(chimera);
+      if (rareMuts.length > 0) safeGenes.rareMutations = rareMuts;
+    }
     const clampedX = clamp(x, 0, this.world.width);
     const clampedY = clamp(y, 0, this.world.height);
-    const creature = new Creature(clampedX, clampedY, safeGenes, true);
+    const creature = new Creature(clampedX, clampedY, safeGenes, !edited);
     creature.temperament = generateTemperament();
     creature.quirks = rollQuirks();
     return this.addCreature(creature);

@@ -1237,7 +1237,8 @@ export class World {
    * @param {Object} genes
    * @returns {?WorldCreature}
    */
-  spawnManualWithGenes(x, y, genes) {
+  spawnManualWithGenes(x, y, genes, edited = false) {
+    if (edited && this.creatures.length >= CreatureAgentTuning.MATING.POPULATION_HARD_CAP) return null;
     const debugFlags = getDebugFlags();
     const sanitized = this._sanitizeSpawnPoint(x, y);
     if (debugFlags.spawnDebug) {
@@ -1247,7 +1248,7 @@ export class World {
         hasGenes: Boolean(genes)
       });
     }
-    const creature = this.creatureManager.spawnManualWithGenes(sanitized.x, sanitized.y, genes);
+    const creature = this.creatureManager.spawnManualWithGenes(sanitized.x, sanitized.y, genes, edited);
     if (debugFlags.spawnDebug) {
       console.debug('[Spawn][world] genes:end', {
         id: creature?.id ?? null,

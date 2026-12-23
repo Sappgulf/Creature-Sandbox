@@ -232,7 +232,7 @@ export class ControlStripController {
       // The `S` shortcut (owned by input-manager) only sets the tool mode, so
       // backfill the spawn type here — otherwise keyboard spawn places the
       // default instead of the drawer's remembered type.
-      if (data?.mode === 'spawn' && !gameState.spawnMode) {
+      if (data?.mode === 'spawn' && !gameState.spawnMode && !gameState.geneEditorSpawnMode) {
         this.syncSpawnModeFromTool();
       }
     });

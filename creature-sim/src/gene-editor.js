@@ -1,5 +1,6 @@
 import { makeGenes } from './genetics.js';
-import { Creature } from './creature.js';
+import { eventSystem, GameEvents } from './event-system.js';
+import { CreatureAgentTuning } from './creature-agent-constants.js';
 import { clamp } from './utils.js';
 import { gameState } from './game-state.js';
 
@@ -280,11 +281,10 @@ export class GeneEditor {
     // Create genes object from custom values
     const genes = makeGenes(this.customGenes);
 
-    // Create and add creature
-    const creature = new Creature(x, y, genes, false);
-    world.addCreature(creature, null);
-
-    console.debug(`🧬 Spawned custom creature at (${Math.round(x)}, ${Math.round(y)})`);
+    // The shipping Worker owns the habitat; the same native edited-gene
+    // route creates a founder in either runtime, not a snapshot-only animal.
+    const creature = world.spawnManualWithGenes(x, y, genes, true);
+    if (creature) eventSystem.emit(GameEvents.CREATURE_SPAWN, { x, y, creatureId: creature.id, type: 'custom' });
     return creature;
   }
 
@@ -292,7 +292,14 @@ export class GeneEditor {
     if (!world) return;
 
     const spawned = [];
-    for (let i = 0; i < this.spawnCount; i++) {
+    const remaining = Math.max(0, CreatureAgentTuning.MATING.POPULATION_HARD_CAP - world.creatures.length);
+    const count = Math.min(this.spawnCount, remaining);
+    if (count < this.spawnCount)
+      eventSystem.emit(GameEvents.NOTIFICATION, {
+        message: 'Population limit: fewer custom animals can fit.',
+        type: 'warning'
+      });
+    for (let i = 0; i < count; i++) {
       // Random position within spread radius
       const angle = Math.random() * Math.PI * 2;
       const distance = Math.random() * this.spawnSpread;
@@ -301,10 +308,10 @@ export class GeneEditor {
       const y = centerY + Math.sin(angle) * distance;
 
       const creature = this.spawnCreature(world, x, y);
-      spawned.push(creature);
+      if (creature) spawned.push(creature);
     }
 
-    console.debug(`🧬 Spawned ${spawned.length} custom creatures!`);
+    if (import.meta.env?.DEV) console.debug(`🧬 Requested ${count} custom creatures.`);
     return spawned;
   }
 
@@ -525,10 +532,11 @@ export class GeneEditor {
   }
 
   toggleSpawnMode() {
-    const next = !gameState.geneEditorSpawnMode;
-    gameState.setGeneEditorSpawnMode(next);
-    this.spawnModeActive = next;
+    this.visible = false;
+    gameState.setGeneEditorSpawnMode(true);
+    this.spawnModeActive = true;
     this.updateSpawnButton();
+    eventSystem.emit('gene-editor:arm');
   }
 
   updateSpawnButton() {

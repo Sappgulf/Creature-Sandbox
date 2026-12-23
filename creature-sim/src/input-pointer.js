@@ -503,6 +503,11 @@ export function applyInputPointerMethods(InputManager) {
         if (isDrag) break;
 
         if (gameState.geneEditorSpawnMode) {
+          // Consume the one-shot placement synchronously; async worker
+          // creation must never leave a regular spawn tool armed.
+          gameState.setGeneEditorSpawnMode(false);
+          this.tools.setMode('inspect');
+          eventSystem.emit('tool:changed', { mode: 'inspect' });
           eventSystem.emit('gene-editor:spawn', { x, y });
           break;
         }

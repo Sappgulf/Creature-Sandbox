@@ -235,8 +235,9 @@ export class SimulationProxy {
       this._send('SET_TIME_SCALE', { scale });
     };
 
-    this.spawnManualWithGenes = (x, y, genes) => {
-      this._send('SPAWN_GENES', { x, y, genes });
+    this.spawnManualWithGenes = (x, y, genes, edited = false) => {
+      this._send('SPAWN_GENES', edited ? { x, y, genes, edited: true } : { x, y, genes });
+      if (edited) return null; // Actual worker event confirms successful placement.
       try {
         eventSystem.emit(GameEvents.CREATURE_SPAWN, { x, y });
       } catch {

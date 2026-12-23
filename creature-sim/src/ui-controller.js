@@ -126,6 +126,15 @@ export class UIController {
       this.setGodModeActive(!gameState.godModeActive, { source: data?.source || 'gesture' });
     });
 
+    eventSystem.on('gene-editor:arm', () => {
+      // Close the editor and its mobile scrim before the one-shot map
+      // placement. Preserve the configured genes in the loaded editor.
+      this.setPanelVisibility(document.getElementById('gene-editor-panel'), false);
+      this.tools?.setMode?.('spawn');
+      eventSystem.emit('tool:changed', { mode: 'spawn' });
+      this.updateSandboxUiVisibility();
+    });
+
     eventSystem.on('god:tool-changed', data => {
       const tool = data?.tool;
       if (!tool) return;

@@ -26,6 +26,20 @@ Entries before March 2026 use older `### Notes` / `### Added` / `### Changed` he
 
 ## [UNRELEASED]
 
+### 2026-12-23 — edited-gene-map-placement — Planned
+
+- **Issues:** Gene Editor's “Tap Map to Spawn” changed a flag but not the actual canvas tool, leaving the count unchanged; the editor's panel could also cover the mobile placement surface. Its direct creation path called a main-thread-only method absent in the shipping Worker.
+- **Root causes:** The gene form, tool state and placement lifecycle were disconnected. The existing worker gene restore path was designed for undo/redo and included mutation/juvenile behavior rather than the form's explicit adult founder.
+- **Fixes:** Arm a one-shot custom-gene placement, dismiss the panel through the UI controller, announce the chosen count, consume the placement once, and use the existing gene-spawn transport with a separate edited-founder flag. Respect the current population cap and existing sex-based gene expression.
+- **Verification:** Native exact allele/adult founder test and actual desktop/phone/landscape form-to-map tests in both runtimes, count/spread, cancel, save/mutate/load with exact restored expressed genes, and full release proof.
+
+### 2026-12-23 — edited-gene-map-placement — Implemented
+
+- **Issues → Root causes → fixes:** The actual Gene Editor action now closes the editor, arms the custom placement with its requested count, and allows Done or Observe to cancel without effects. One tap creates the configured adult founder cohort or returns to Observe; a subsequent tap cannot add more. Both runtime paths use the existing gene spawn API with an edited-founder flag, skip random rare mutations for this explicitly configured founder, retain deliberate sex-based expression, count successful manual introductions without reporting births, enforce the existing population cap, and leave undo/redo semantics and the save schema unchanged.
+- **Verification:** The baseline actual map click remained at 30 creatures; the new form flow chooses Pack Hunter, 1.75 speed alleles, diet 1, count 3 and zero spread, then creates exactly three adults with the expected 1.75/1.925 expressed speeds. Desktop Chromium main, phone WebKit Worker and landscape Chromium Worker passed cancel, placement, no false births, and actual download → add another animal → load restoration of the three animals and their expressed genes. The existing save schema records expressed genes; this is not a claim of a new diploid-save schema. Native cap/adult/allele regression and original bundle budget retained.
+
+
+
 ### 2026-12-23 — deliberate-tool-exits — Planned
 
 - **Issues:** A spawned-animal tool stayed armed internally after Observe, Escape appeared to cancel but the next tap spawned another creature, and Observe could leave God Food active. Closing the prop picker without choosing placed the default prop on the next tap. Mobile banner still instructed Inspect when a placement tool was active, while keyboard-style tool prompts and the creature card competed for the habitat.

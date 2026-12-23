@@ -172,8 +172,8 @@ self.onmessage = function (e) {
 
       case 'SPAWN_GENES':
         if (world) {
-          world.spawnManualWithGenes(data.x, data.y, data.genes);
-          eventSystem.emit('creature:spawn', { x: data.x, y: data.y });
+          const creature = world.spawnManualWithGenes(data.x, data.y, data.genes, data.edited);
+          if (creature) eventSystem.emit('creature:spawn', { x: data.x, y: data.y, creatureId: creature.id });
           sendSnapshot();
         }
         break;
