@@ -2,6 +2,7 @@ import { eventSystem, GameEvents } from './event-system.js';
 import { livingFamily, intervention, fieldSnapshot, traitLabel } from './field-biology.js';
 import { createWatch, noteHungryVisit, watchSummary, WATCH_SECONDS } from './field-watch.js';
 import { formatExpeditionTime } from './playable-scenarios.js';
+import { restoreFieldJournal, serializeFieldJournal } from './field-journal-save.js';
 
 export function installFieldStation({
   world,
@@ -28,6 +29,7 @@ export function installFieldStation({
     y: (c.y - camera.y) * camera.zoom + innerHeight / 2
   });
   const parents = new Map();
+  const ancestry = { get: id => parents.get(id) ?? world.lineageTracker?.parents?.get(id) };
   let root = null,
     focal = null,
     candidate = null,
@@ -40,7 +42,9 @@ export function installFieldStation({
     currentRun = null,
     timer = null,
     request = 0,
-    watchToken = 0;
+    watchToken = 0,
+    pendingJournal = null,
+    actionLabel = '';
   const jobs = new Set(),
     genes = new Map();
   function record(s) {
@@ -48,12 +52,14 @@ export function installFieldStation({
     noteLog.length = Math.min(16, noteLog.length);
   }
   function reset() {
+    pendingJournal = null;
     nextSupplyAt = -1;
     parents.clear();
     genes.clear();
     root = null;
     focal = null;
     candidate = null;
+    if (action && world.isWorker) world.worker.postMessage({ type: 'FIELD_WATCH', data: {} });
     action = null;
     noteLog = [];
     lastFamilyCount = null;
@@ -71,15 +77,51 @@ export function installFieldStation({
     el('field-compare').disabled = false;
     if (announce) note('field-result', 'Comparison cancelled. Your live world was not changed.');
   }
+  function sendWatch(ack = null) {
+    if (!world.isWorker) return;
+    const site = action ? { kind: action.kind, x: action.x, y: action.y, time: action.time, token: action.token } : {};
+    world.worker.postMessage({ type: 'FIELD_WATCH', data: { ...site, ...(ack == null ? {} : { ack }) } });
+  }
   function startWatch(fields) {
     action = createWatch({ ...fields, time: world.t, token: ++watchToken });
     gameState.fieldSite = action;
-    if (world.isWorker)
-      world.worker.postMessage({
-        type: 'FIELD_WATCH',
-        data: { kind: action.kind, x: action.x, y: action.y, time: action.time, token: action.token }
-      });
+    sendWatch();
   }
+  function restore(data, habitat = world) {
+    const time = Number(habitat.t ?? world.t);
+    reset();
+    currentRun = playableScenarios?.activeRun || null;
+    lastT = time;
+    const saved = restoreFieldJournal(data, {
+      time,
+      width: habitat.width ?? world.width,
+      height: habitat.height ?? world.height,
+      token: watchToken
+    });
+    if (saved) {
+      ({ root, focal, candidate, nextSupplyAt, action } = saved);
+      noteLog = saved.notes;
+      gameState.fieldSite = action;
+    }
+    // Worker import is asynchronous. Wait for the reply queued behind it,
+    // otherwise an old, in-flight clock could make us erase the new journal.
+    if (world.isWorker) {
+      pendingJournal = watchToken;
+      sendWatch(pendingJournal);
+    } else update();
+  }
+  if (world.isWorker)
+    world.worker.addEventListener('message', ({ data }) => {
+      if (pendingJournal == null || data?.type !== 'FIELD_WATCH_READY' || data.data?.ack !== pendingJournal) return;
+      pendingJournal = null;
+      lastT = world.t;
+      update();
+    });
+  eventSystem.on(GameEvents.SCENARIO_STARTED, () => {
+    reset();
+    currentRun = playableScenarios?.activeRun || null;
+    lastT = world.t;
+  });
   const onMeal = data => {
     if (!action || !data?.hungry || (world.isWorker && data.token !== action.token)) return;
     if (!noteHungryVisit(action, data.creature, data.worldTime ?? world.t)) return;
@@ -96,7 +138,7 @@ export function installFieldStation({
     const c = data?.creature;
     if (!c || data.parentId == null) return;
     parents.set(c.id, data.parentId);
-    if (root != null && livingFamily([c], root, parents).length)
+    if (root != null && livingFamily([c], root, ancestry).length)
       record('New offspring: #' + c.id + ' was born to #' + data.parentId + '.');
   });
   function select(c) {
@@ -193,6 +235,8 @@ export function installFieldStation({
   };
   subject.onclick = () => {
     if (activeTool() !== 'inspect') controlStrip?.activateInspectTool?.();
+    else if (actionLabel === 'feed') activate('food');
+    else if (actionLabel === 'follow') pinFamily();
     else focusSubject(baseSubject());
     update();
   };
@@ -206,7 +250,7 @@ export function installFieldStation({
     dialog.close();
     upgradeController?.setPanelVisible(true, { focusResult: true });
   };
-  el('field-pin').onclick = () => {
+  function pinFamily() {
     const c = baseSubject();
     if (!c) return;
     root = c.id;
@@ -215,9 +259,10 @@ export function installFieldStation({
     lastFamilyCount = null;
     record('Following #' + c.id + ' and its descendants.');
     update();
-  };
+  }
+  el('field-pin').onclick = pinFamily;
   el('field-child').onclick = () => {
-    const kids = livingFamily(all(), root, parents).filter(c => c.id !== root);
+    const kids = livingFamily(all(), root, ancestry).filter(c => c.id !== root);
     if (kids.length) {
       const i = kids.findIndex(c => c.id === focal);
       follow(kids[(i + 1) % kids.length]);
@@ -295,7 +340,7 @@ export function installFieldStation({
     );
   }
   function update() {
-    if (document.hidden || document.body.classList.contains('home-active')) return;
+    if (pendingJournal != null || document.hidden || document.body.classList.contains('home-active')) return;
     const run = playableScenarios?.activeRun || null;
     if (world.t + 0.75 < lastT || (run !== currentRun && run) || (action && action !== gameState.fieldSite)) reset();
     currentRun = run;
@@ -314,7 +359,7 @@ export function installFieldStation({
     }
     const c = baseSubject(),
       selected = live(gameState.selectedId),
-      activeFamily = root == null ? [] : livingFamily(herd, root, parents);
+      activeFamily = root == null ? [] : livingFamily(herd, root, ancestry);
     if (root != null && activeFamily.length && !live(focal)) {
       // A family remains in the field journal after dismissal, but a
       // later worker update or descendant birth must not reopen the card.
@@ -353,6 +398,15 @@ export function installFieldStation({
       scenario ? scenario.name.toUpperCase() + ' · ' + runClock : 'LIVING HABITAT / ' + alive + ' animals'
     );
     const editing = activeTool() !== 'inspect' && !gameState.godModeActive;
+    const steps = snapshot.guidedSteps || [];
+    const guided = scenario?.guidedLoop && !ended;
+    actionLabel = editing
+      ? 'done'
+      : guided && steps.includes('observe') && !steps.includes('influence') && world.t >= nextSupplyAt
+        ? 'feed'
+        : guided && steps.includes('influence') && !steps.includes('discover')
+          ? 'follow'
+          : 'inspect';
     document.body.classList.toggle('field-tool-armed', editing && !gameState.watchModeEnabled);
     note(
       'field-prompt',
@@ -364,26 +418,43 @@ export function installFieldStation({
             ? `${snapshot.metrics.alive} alive at collapse. Open notes for reason and retry.`
             : waitingOnGoals && blockers[0]
               ? `${blockers[0].label}: ${blockers[0].value}. Open notes for goals.`
-              : !selected
-                ? 'Inspect a creature to meet the herd.'
-                : action
-                  ? observation()
-                  : root != null
-                    ? 'Following family #' + root + '. Open notes to compare futures.'
-                    : '#' + selected.id + ' · ' + traitLabel(selected) + '. Open notes to help or follow.'
+              : actionLabel === 'feed'
+                ? 'Plant a patch near the animal you inspected.'
+                : actionLabel === 'follow'
+                  ? 'Follow a family to spot its offspring.'
+                  : !selected
+                    ? 'Inspect a creature to meet the herd.'
+                    : action
+                      ? observation()
+                      : root != null
+                        ? 'Following family #' + root + '. Open notes to compare futures.'
+                        : '#' + selected.id + ' · ' + traitLabel(selected) + '. Open notes to help or follow.'
     );
     subject.hidden =
-      dialog.open || gameState.watchModeEnabled || (!editing && (!(guide || scenario) || !c || !!selected || failed));
+      dialog.open ||
+      gameState.watchModeEnabled ||
+      (!editing && (!(guide || scenario) || !c || failed || (actionLabel === 'inspect' && !!selected)));
+    const name =
+      actionLabel === 'done'
+        ? 'Done'
+        : actionLabel === 'feed'
+          ? 'Plant food'
+          : actionLabel === 'follow'
+            ? 'Follow family'
+            : 'Inspect #' + c?.id;
     subject.setAttribute(
       'aria-label',
-      editing ? 'Finish using tool and return to Observe' : 'Inspect highlighted animal'
+      editing
+        ? 'Finish using tool and return to Observe'
+        : actionLabel === 'inspect'
+          ? 'Inspect highlighted animal'
+          : name
     );
+    if (!subject.hidden) note('field-subject', name);
     const marker = el('field-target-mark');
-    marker.hidden = subject.hidden || editing;
-    if (editing) note('field-subject', 'Done');
-    else if (!subject.hidden) {
+    marker.hidden = subject.hidden || actionLabel !== 'inspect';
+    if (!marker.hidden) {
       const pt = screen(c);
-      note('field-subject', 'Inspect #' + c.id);
       marker.hidden = pt.x < 12 || pt.x > innerWidth - 12 || pt.y < 58 || pt.y > innerHeight - 70;
       marker.style.left = pt.x + 'px';
       marker.style.top = pt.y + 'px';
@@ -662,5 +733,9 @@ export function installFieldStation({
   });
   window.addEventListener('pageshow', schedule);
   el('field-notes-open').addEventListener('click', update);
-  return { reset };
+  return {
+    reset,
+    restore,
+    serialize: () => serializeFieldJournal({ root, focal, candidate, nextSupplyAt, action, notes: noteLog })
+  };
 }

@@ -110,6 +110,7 @@ self.onmessage = function (e) {
           data?.kind === 'food' && Number.isFinite(data.x + data.y + data.time)
             ? { ...data, feeders: new Set() }
             : null;
+        if (data?.ack != null) self.postMessage({ type: 'FIELD_WATCH_READY', data: { ack: data.ack } });
         break;
       }
       case 'FIELD_CAPTURE':
@@ -177,7 +178,7 @@ self.onmessage = function (e) {
       case 'SPAWN_TYPE':
         if (world) {
           if (!Number.isFinite(data.x) || !Number.isFinite(data.y)) {
-            console.warn('👷 Worker: dropping invalid SPAWN_TYPE', data);
+            console.warn('dropping invalid SPAWN_TYPE', data);
             break;
           }
           world.spawnCreatureType(typeof data.type === 'string' ? data.type : 'herbivore', data.x, data.y);
@@ -200,7 +201,7 @@ self.onmessage = function (e) {
       case 'ADD_FOOD':
         if (world) {
           if (!Number.isFinite(data.x) || !Number.isFinite(data.y)) {
-            console.warn('👷 Worker: dropping invalid ADD_FOOD', data);
+            console.warn('dropping invalid ADD_FOOD', data);
             break;
           }
           world.addFood(data.x, data.y, data.r, data.type);
@@ -312,7 +313,7 @@ self.onmessage = function (e) {
           const { tool, x, y } = data || {};
           const validTools = ['bless', 'curse', 'attract', 'repel'];
           if (!validTools.includes(tool) || !Number.isFinite(x) || !Number.isFinite(y)) {
-            console.warn('👷 Worker: dropping invalid GOD_POWER', { tool, x, y });
+            console.warn('Invalid GOD_POWER', { tool, x, y });
             break;
           }
           if (!world.godPowers) world.godPowers = godPowers;
@@ -339,7 +340,7 @@ self.onmessage = function (e) {
             !Number.isFinite(y) ||
             (radius !== undefined && !Number.isFinite(radius))
           ) {
-            console.warn('👷 Worker: dropping invalid ADD_PROP', { type, x, y, radius });
+            console.warn('dropping invalid ADD_PROP', { type, x, y, radius });
             break;
           }
           world.sandbox.addProp(type, x, y, options || {});
@@ -359,7 +360,7 @@ self.onmessage = function (e) {
             world.sandbox.removeNearestProp(x, y, Number.isFinite(radius) ? radius : 48);
             sendSnapshot();
           } else {
-            console.warn('👷 Worker: dropping invalid REMOVE_PROP', data);
+            console.warn('dropping invalid REMOVE_PROP', data);
           }
         }
         break;

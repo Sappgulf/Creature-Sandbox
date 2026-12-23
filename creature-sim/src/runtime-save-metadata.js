@@ -9,6 +9,7 @@ export function buildRuntimeSaveMetadata({
   tools,
   upgradeController,
   gameDirector,
+  fieldStation,
   canvas
 } = {}) {
   const playable = playableScenarios?.serialize?.() ?? null;
@@ -26,6 +27,7 @@ export function buildRuntimeSaveMetadata({
     challenge: challengeSystem?.serialize?.() ?? null,
     director,
     moments: momentState,
+    fieldJournal: fieldStation?.serialize?.() ?? null,
     upgrades: upgradeController?.serialize?.() ?? null,
     uiState: {
       watchModeEnabled: !!gameState?.watchModeEnabled,
@@ -136,8 +138,11 @@ export function restoreRuntimeSaveMetadata(
     if (gameState.watchModeEnabled) gameState.autoDirectorEnabled = true;
     gameState.godModeActive = !!uiState.godModeActive;
     gameState.godModeTool = uiState.godModeTool || gameState.godModeTool || null;
-    gameState.selectedId = uiState.selectedCreatureId ?? metadata.share?.selectedCreatureId ?? gameState.selectedId;
-    gameState.pinnedId = uiState.favoriteCreatureId ?? metadata.share?.favoriteCreatureId ?? gameState.pinnedId;
+    gameState.selectedId =
+      'selectedCreatureId' in uiState ? uiState.selectedCreatureId : (metadata.share?.selectedCreatureId ?? null);
+    gameState.pinnedId =
+      'favoriteCreatureId' in uiState ? uiState.favoriteCreatureId : (metadata.share?.favoriteCreatureId ?? null);
+    gameState.lineageRootId = null;
     gameState.selectedCreatureType = uiState.selectedCreatureType || gameState.selectedCreatureType;
     gameState.selectedPropType = uiState.selectedPropType || gameState.selectedPropType;
     restored.uiState = true;

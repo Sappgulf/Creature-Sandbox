@@ -938,6 +938,7 @@ export async function initializeApp() {
   let upgradeController = null;
   let godToolSystem = null;
   let gameDirector = null;
+  let fieldStation = null;
 
   const getRuntimeSaveMetadata = () =>
     buildRuntimeSaveMetadata({
@@ -951,6 +952,7 @@ export async function initializeApp() {
       tools,
       upgradeController,
       gameDirector,
+      fieldStation,
       canvas
     });
 
@@ -998,6 +1000,7 @@ export async function initializeApp() {
       upgradeController,
       gameDirector
     });
+    fieldStation?.restore(loaded.metadata?.fieldJournal, loaded.saveWorld ?? world);
     if (tutorial) {
       tutorial.loadProgress();
     }
@@ -1767,7 +1770,6 @@ export async function initializeApp() {
           errorHandler.safeExecute(() => {
             initAudioOnInteraction();
             if (audio) audio.playUISound('click');
-            if (saveSystem) saveSystem.clearAutoSave();
             console.debug('🆕 Starting new game...');
 
             setElementHidden(homePage, true);
@@ -1791,7 +1793,6 @@ export async function initializeApp() {
             errorHandler.safeExecute(() => {
               initAudioOnInteraction();
               if (audio) audio.playUISound('click');
-              if (saveSystem) saveSystem.clearAutoSave();
 
               setElementHidden(homePage, true);
               setHomePageActive(false);
@@ -2133,7 +2134,10 @@ export async function initializeApp() {
   }
 
   // Start new game
+  // Starting fresh must not delete the previous automatic checkpoint. The
+  // next normal autosave will advance the rotating history.
   function startNewGame() {
+    fieldStation?.reset();
     playableScenarios?.clearFailure?.();
     moments?.resetHabitat?.();
     // Clear stale session/UI state first: curiosity prompts, god/watch mode,
@@ -3244,7 +3248,7 @@ export async function initializeApp() {
   // EXPORTS FOR DEBUGGING
   // ============================================================================
 
-  installFieldStation({
+  fieldStation = installFieldStation({
     world,
     gameState,
     camera,
