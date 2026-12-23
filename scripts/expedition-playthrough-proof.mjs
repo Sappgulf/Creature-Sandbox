@@ -114,7 +114,9 @@ for (const [label, engine, width, height, touch, worker] of profiles) {
     // Feed the visible herd with the regular brush in addition to the
     // special field kit. These are pointer/touch inputs, never sim writes.
     let reinforcements = 0;
-    for (const target of [12, 26, 40, 54, 68, 82, 96, 110, 125, 140]) {
+    // Keep monitoring the actual goals after the minimum time. A surviving
+    // but stressed herd may still need care rather than a long idle wait.
+    for (const target of [12, 26, 40, 54, 68, 82, 96, 110, 125, 140, 160, 180, 200, 220, 240, 260, 280, 300]) {
       await wait(
         seconds => {
           const x = JSON.parse(render_game_to_text());
@@ -138,19 +140,47 @@ for (const [label, engine, width, height, touch, worker] of profiles) {
       if (reading.ui.tool !== 'food') await click('#ctrl-food');
       for (const [x, y] of pts.length ? pts : [[width / 2, height / 2]]) await tapHabitat(x, y);
 
-      // If a random start lost too much of its herd, use the visible spawn
-      // tool as an ordinary recovery action. Neither the timer nor win rule
-      // is overridden, and the added creatures are not counted as births.
-      if (target >= 54 && reading.playable.metrics.alive < 28) {
-        const add = Math.min(14, 30 - reading.playable.metrics.alive);
-        await click('#ctrl-spawn');
-        await click('#spawn-drawer [data-creature="herbivore"]');
-        await click('#spawn-drawer-confirm');
-        for (let i = 0; i < add; i++) {
-          await tapHabitat(width * (0.3 + (i % 5) * 0.085), height * (0.30 + Math.floor(i / 5) * 0.075));
+      // Only count a real player placement. A fixed phone coordinate can sit
+      // under the dossier or a control; counting the attempted taps hid that.
+      if (target >= 54 && reading.playable.metrics.alive < 35 && reinforcements < 65) {
+        await click('#ctrl-pause');
+        await wait(() => JSON.parse(render_game_to_text()).ui.paused);
+        const before = await state();
+        const add = Math.min(16, 38 - before.playable.metrics.alive, 65 - reinforcements);
+        if (add > 0 && before.playable.state === 'running') {
+          await click('#ctrl-spawn');
+          await click('#spawn-drawer [data-creature="herbivore"]');
+          await click('#spawn-drawer-confirm');
+          const open = await page.evaluate(() => {
+            const canvas = document.querySelector('#view'),
+              points = [];
+            for (let row = 0; row < 5; row++)
+              for (let col = 0; col < 7; col++) {
+                const x = Math.round(innerWidth * (0.2 + 0.09 * col)),
+                  y = Math.round(innerHeight * (0.28 + 0.055 * row));
+                if (document.elementFromPoint(x, y) === canvas) points.push([x, y]);
+              }
+            return points;
+          });
+          assert.ok(open.length >= 3, 'uncovered habitat must remain available to touch');
+          for (let i = 0; i < add; i++) await tapHabitat(...open[Math.floor((i * open.length) / add)]);
+          // The paused world cannot grow through ordinary reproduction. Check
+          // the actual count so a tap eaten by an overlay cannot pass.
+          await wait(
+            n => JSON.parse(render_game_to_text()).summary.totalCreatures >= n,
+            before.summary.totalCreatures + add,
+            8000
+          );
+          reinforcements += add;
+          await click('#ctrl-inspect');
         }
-        reinforcements += add;
-        await click('#ctrl-inspect');
+        await click('#ctrl-pause');
+      }
+      if (target >= 96 && reading.playable.metrics.averageStress > 55) {
+        await notes();
+        await click('[data-field-tab=observe]');
+        if (await page.locator('#field-refuge').isEnabled()) await click('#field-refuge');
+        await click('#field-close');
       }
     }
     await wait(() => JSON.parse(render_game_to_text()).playable.state === 'complete', null, 95000);
@@ -185,7 +215,7 @@ for (const [label, engine, width, height, touch, worker] of profiles) {
       Math.round(Date.now() - realStart),
       'ms wall from',
       startedAt,
-      'sim s | regular spawn support requested:',
+      'sim s | verified player spawns:',
       reinforcements,
       '| actual save/load rewind, pause, 4×, frozen result, zero page errors'
     );
