@@ -32,8 +32,7 @@ export class InputManager {
       onWheel: this.onWheel.bind(this),
       onBlur: this.onBlur.bind(this),
       onFocus: this.onFocus.bind(this),
-      onVisibilityChange: this.onVisibilityChange.bind(this),
-      onMobileTap: this.onMobileTap.bind(this)
+      onVisibilityChange: this.onVisibilityChange.bind(this)
     };
 
     this._autoPausedOnBlur = false;
@@ -101,8 +100,6 @@ export class InputManager {
     this.canvas.addEventListener('pointercancel', this.boundHandlers.onPointerCancel);
     this.canvas.addEventListener('pointerleave', this.boundHandlers.onPointerLeave);
     this.canvas.addEventListener('wheel', this.boundHandlers.onWheel, { passive: false });
-
-    this.canvas.addEventListener('mobiletap', this.boundHandlers.onMobileTap);
   }
 
   /**
@@ -119,7 +116,6 @@ export class InputManager {
     this.canvas.removeEventListener('pointercancel', this.boundHandlers.onPointerCancel);
     this.canvas.removeEventListener('pointerleave', this.boundHandlers.onPointerLeave);
     this.canvas.removeEventListener('wheel', this.boundHandlers.onWheel);
-    this.canvas.removeEventListener('mobiletap', this.boundHandlers.onMobileTap);
   }
 
   /**

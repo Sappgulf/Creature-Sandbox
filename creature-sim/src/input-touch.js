@@ -8,53 +8,6 @@ import { godPowers } from './god-powers.js';
 
 export function applyInputTouchMethods(InputManager) {
   /**
-   * Handle mobile tap events
-   */
-  InputManager.prototype.onMobileTap = function (e) {
-    const detail = e.detail;
-    if (!detail) return;
-    // Second tap of a double-tap is a camera zoom, not a selection.
-    if (detail.tapCount >= 2) return;
-    // The pointer path already selected/poked this tap (and with a better zoom
-    // preference); running both made every mobile tap fire twice.
-    if (performance.now() - (this._lastPointerTapAt || 0) < 350) return;
-    if (this.godHoldTriggered) return;
-    // Match desktop routing: God Mode owns the tap, and non-inspect tools act
-    // as tools instead of selecting/poking a creature.
-    if (gameState.godModeActive) return;
-    const mode = this.tools?.mode || 'inspect';
-    if (mode !== 'inspect') return;
-
-    const rect = this.canvas.getBoundingClientRect();
-    const sx = detail.x - rect.left - rect.width / 2;
-    const sy = detail.y - rect.top - rect.height / 2;
-    const { x, y } = this.camera.screenToWorld(sx, sy);
-
-    let nearest = null;
-    let minDist = 48 / this.camera.zoom;
-
-    for (const c of this.world.creatures) {
-      if (!c.alive) continue;
-      const d = Math.hypot(c.x - x, c.y - y);
-      if (d < minDist) {
-        minDist = d;
-        nearest = c;
-      }
-    }
-
-    if (nearest) {
-      this._selectCreatureWithCamera(nearest, { preferZoom: 1.02 });
-      if (typeof nearest.reactToPoke === 'function') {
-        nearest.reactToPoke({ x, y });
-      }
-      if (gameState.selectionPulseUntil === null) {
-        gameState.selectionPulseUntil = 0;
-      }
-      gameState.selectionPulseUntil = performance.now() + 400;
-    }
-  };
-
-  /**
    * Schedule god mode hold gesture
    */
   InputManager.prototype.scheduleGodHold = function (e) {

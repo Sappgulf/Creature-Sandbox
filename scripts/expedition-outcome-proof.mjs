@@ -43,6 +43,7 @@ for (const [label, engine, touch, w, h] of [
     await p.waitForFunction(() => document.getElementById('field-prompt')?.textContent.includes('82 / max 58'));
     await tap('#field-notes-open');
     await p.locator('#field-goal-list').getByText('Open · Stress: 82 / max 58', { exact: true }).waitFor();
+    assert.match(await p.locator('#field-guidance').innerText(), /refuge.*calm zone/);
     await snapshot('blocker');
     await tap('#field-close');
     await p.evaluate(() => {

@@ -26,6 +26,20 @@ Entries before March 2026 use older `### Notes` / `### Added` / `### Changed` he
 
 ## [UNRELEASED]
 
+### 2026-12-23 — coherent-finger-controls — Planned
+
+- **Issues:** Mobile pinch and canceled touch spawned creatures; two rapid placement taps zoomed the camera; feeding strokes pulled the camera; highlighted inspection could leave the animal over 1,200 world units away; Family follow stayed disabled after a manual pan. Legacy stress card reported 35/58 for true stress 82.
+- **Root causes:** Pointer and native touch listeners both handled the same single-finger gestures. Tools committed on initial contact before a gesture was known. Field selection did not reclaim camera ownership; legacy goal display converted a clamped progress ratio back to a false reading.
+- **Fixes:** One owner per gesture, immediate pinch cancellation, deliberate placement on release, power/tool gestures separated from camera gestures, explicit inspect/follow focus, actual measured goal values and practical goal guidance.
+- **Verification:** Reproduce and compare actual CDP touch sequences (portrait/landscape) before and after, worker and main; confirm single taps in WebKit, unit regressions and the full local release suite.
+
+### 2026-12-23 — coherent-finger-controls — Implemented
+
+- **Issues → Root causes → fixes:** Single-finger Pointer Events now own taps, brush strokes, Observe pan and grabs; the native touch layer only handles two-finger camera movement. Pinching cancels the pending tool or gently releases a grabbed animal, and canceled taps are never placements. Quick consecutive tool taps do not zoom. Observe swipes move with the finger rather than refocusing on release. Highlighted Inspect and explicit Family navigation restore camera focus, while automatic lineage succession respects manual control. Both goal surfaces show measured counts, including stress caps, and Field Notes suggests an actionable recovery step tied to an unmet requirement. No thresholds, scenario biology or save schema changed.
+- **Verification:** Red/green `scripts/touch-ownership-proof.mjs` uses native browser touch dispatch to check pinch, OS cancellation, deliberate taps, drawing without camera drift, Observe pan/double-tap, focus, follow and pinch during an actual grab. Native objective and expedition lifecycle tests require exact readings and recovery guidance; browser outcome proof checks the new hint. Touch emulation does not establish physical-device performance.
+
+
+
 ### 2026-12-23 — expedition-retries-and-touch-clearance — Planned
 
 - **Issues:** An advanced collapse lost its failure reason after the toast; after the time goal, players could not tell which threshold prevented a win. A finish labeled population as a misleading survival percentage. On a 320px touch viewport the opening banner grew to 136px; Station Index clipped Settings, and the landscape dossier extended above the screen.

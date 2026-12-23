@@ -479,6 +479,18 @@ export function buildExpeditionRequirements(scenario, metrics, elapsed) {
     lineage_generation: ['Generation', 'maxGeneration'],
     stress_cap: ['Stress', 'averageStress']
   };
+  const hints = {
+    survival_time: 'Habitat goals are met. Keep watching until the simulation clock reaches its target.',
+    population: 'Introduce grazers with Spawn near a fresh food patch, then watch their survival.',
+    predator_count: 'Spawn a predator away from the center of the herd; keep prey fed.',
+    food_available: 'Use Nudge to paint food in the habitat, especially beside hungry animals.',
+    variant_alive: 'Open Spawn for aquatic, flying and burrowing animals. Keep these roles alive.',
+    baby_count: 'Feed breeding pairs and give young animals a quiet refuge. Babies must be born naturally.',
+    prop_places: 'Open Station Index → Sandbox Props, then place props on open ground.',
+    lineage_generation:
+      'Follow a family and keep it fed and calm. Descendants must mature and reproduce; manual spawns are not generations.',
+    stress_cap: 'Place a refuge beside the stressed herd, or use a calm zone. Give animals time to settle.'
+  };
   return buildScenarioObjectives(scenario).map(goal => {
     const [label, key] = fields[goal.type];
     const actual = key === 'elapsed' ? elapsed : Number(metrics[key] || 0),
@@ -489,7 +501,13 @@ export function buildExpeditionRequirements(scenario, metrics, elapsed) {
         : cap
           ? `${Math.ceil(actual * 10) / 10} / max ${goal.target}`
           : `${actual} / ${goal.target}`;
-    return { id: goal.id, label, value, met: cap ? actual <= goal.target : actual >= goal.target };
+    return {
+      id: goal.id,
+      label,
+      value,
+      hint: hints[goal.type],
+      met: cap ? actual <= goal.target : actual >= goal.target
+    };
   });
 }
 

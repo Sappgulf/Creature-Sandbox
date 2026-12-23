@@ -401,6 +401,16 @@ test('collectGameplayMetrics: centralizes objective metrics', () => {
   assert.equal(getObjectiveProgress('lineage_generation', 8, metrics), 0.5);
 });
 
+test('Objective cards display actual cap and over-target readings rather than inverted progress', () => {
+  const system = new ObjectiveSystem();
+  const stress = system.toCard(system.normalizeObjective({ type: 'stress_cap', target: 58 }), { averageStress: 82 });
+  assert.equal(stress.value, '82 / max 58');
+  assert.equal(stress.completed, false);
+  const population = system.toCard(system.normalizeObjective({ type: 'population', target: 25 }), { population: 32 });
+  assert.equal(population.value, '32 / 25');
+  assert.equal(population.completed, true);
+});
+
 test('ObjectiveSystem: evaluates scenario cards with biome and predator objectives', () => {
   const objectiveSystem = new ObjectiveSystem();
   const world = {

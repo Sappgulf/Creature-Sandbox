@@ -95,9 +95,18 @@ export function installFieldStation({
     gameState.selectCreature(c.id);
     candidate = c.id;
   }
-  function follow(c) {
+  function focusSubject(c) {
     if (!c) return;
     select(c);
+    camera.followMode = 'smooth-follow';
+    camera.followTarget = c.id;
+    camera.clearUserOverride();
+    camera.focusOn(c.x, c.y);
+  }
+  function follow(c, explicit = true) {
+    if (!c) return;
+    if (explicit) focusSubject(c);
+    else select(c);
     focal = c.id;
     camera.followMode = 'smooth-follow';
     camera.followTarget = c.id;
@@ -164,7 +173,7 @@ export function installFieldStation({
       el(b.dataset.fieldLink)?.click();
     };
   subject.onclick = () => {
-    select(baseSubject());
+    focusSubject(baseSubject());
     update();
   };
   el('field-feed').onclick = () => activate('food');
@@ -272,7 +281,7 @@ export function installFieldStation({
       selected = live(gameState.selectedId),
       activeFamily = root == null ? [] : livingFamily(herd, root, parents);
     if (root != null && activeFamily.length && !live(focal)) {
-      follow(activeFamily[0]);
+      follow(activeFamily[0], false);
       record('The family continues through #' + focal + '.');
     }
     if (root != null && lastFamilyCount > 0 && !activeFamily.length) {
@@ -401,6 +410,10 @@ export function installFieldStation({
               ? `Ended at ${clock}. ${snapshot.reason}`
               : `${runClock} simulated · ${alive} alive · ${gameState.paused ? 'Paused' : gameState.fastForward + '× pace'}`
         );
+        const guidance =
+          blockers.find(r => r.label === 'Stress') || blockers.find(r => r.label !== 'Time') || blockers[0];
+        el('field-guidance').hidden = ended || !guidance?.hint;
+        note('field-guidance', guidance?.hint || '');
         const goalList = el('field-goal-list'),
           readings = snapshot.requirements || [];
         const key = JSON.stringify(readings);

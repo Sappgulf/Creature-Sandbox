@@ -12,7 +12,16 @@ export function applyInputPointerMethods(InputManager) {
    * Handle pointer down events
    */
   InputManager.prototype.onPointerDown = function (e) {
-    // A second finger while pinching must not select, grab, or paint.
+    // A second finger must cancel ownership even when the native touchstart
+    // has already marked this as a pinch (Safari and Chromium order differently).
+    const touch = e.pointerType === 'touch';
+    if (touch && e.isPrimary === false) {
+      // A second finger supersedes a pending tap or brush; drop an
+      // existing grab gently, never fling it because a pinch began.
+      this.onPointerCancel({ pointerId: this._activePointerId ?? this._minimapPointerId });
+      gameState.pinchActive = true;
+      return;
+    }
     if (gameState.pinchActive) return;
     // Only one pointer may drive tools/drags at a time; additional fingers are
     // reserved for pinch/pan.
@@ -25,10 +34,14 @@ export function applyInputPointerMethods(InputManager) {
     const sy = canvasY - rect.height / 2;
     const worldPos = this.camera.screenToWorld(sx, sy);
 
-    if (this.handleMiniMapClick(canvasX, canvasY, e)) {
+    if (this.handleMiniMapClick(canvasX, canvasY, e, !touch)) {
       // Remember which pointer was consumed so pointerup does not also run the
       // inspect focusOn and drag the camera back off the travel target.
       this._minimapPointerId = e.pointerId;
+      if (touch) {
+        this.canvas.setPointerCapture(e.pointerId);
+        this._touchStart = { x: e.clientX, y: e.clientY, moved: false };
+      }
       return;
     }
 
@@ -64,10 +77,6 @@ export function applyInputPointerMethods(InputManager) {
       return;
     }
 
-    if (e.pointerType === 'touch' && e.button === 0) {
-      this.scheduleGodHold(e);
-    }
-
     if (e.button === 0) {
       gameState.painting = true;
       this._activePointerId = e.pointerId;
@@ -92,10 +101,21 @@ export function applyInputPointerMethods(InputManager) {
         gameState.travelPreview = null;
       }
 
-      this.handlePointerAction(e, false);
-      // Marks that the pointer path already handled this tap; the touch layer's
-      // `mobiletap` selection must not run a second time.
-      this._lastPointerTapAt = performance.now();
+      if (touch) {
+        // Delay a tap until release: a second finger or an OS cancellation
+        // must never place an animal, erase a creature, or use a power.
+        this._touchStart = {
+          x: e.clientX,
+          y: e.clientY,
+          moved: false,
+          mode: this.tools.mode,
+          god: gameState.godModeActive,
+          godTool: gameState.godModeTool
+        };
+        if (this.tools.mode === 'inspect' && !dragCandidate) this.scheduleGodHold(e);
+      } else {
+        this.handlePointerAction(e, false);
+      }
     }
   };
 
@@ -105,17 +125,53 @@ export function applyInputPointerMethods(InputManager) {
   InputManager.prototype.onPointerMove = function (e) {
     // A pinch owns both pointers: never paint/spawn/fire a god tool while it is
     // active, and only the pointer that started an interaction may drive it.
-    if (gameState.pinchActive) {
-      if (this.dragState.pending) {
-        this.dragState.pending = false;
-        this.dragState.creature = null;
-        this.dragState.pointerId = null;
-        gameState.creatureDragActive = false;
+    if (gameState.pinchActive) return;
+    if (this._activePointerId != null && e.pointerId !== this._activePointerId) return;
+
+    if (e.pointerType === 'touch') {
+      const start = this._touchStart;
+      if (!start) return;
+      const distance = Math.hypot(e.clientX - start.x, e.clientY - start.y);
+      if (distance >= this.grabMoveThresholdTouch) start.moved = true;
+      if (this._minimapPointerId === e.pointerId) return;
+      if (this._activePointerId !== e.pointerId) return;
+      const rect = this.canvas.getBoundingClientRect();
+      const point = this.camera.screenToWorld(
+        e.clientX - rect.left - rect.width / 2,
+        e.clientY - rect.top - rect.height / 2
+      );
+      // Preserve cursor position for brush previews and simulation input.
+      Object.assign(gameState.lastPointerWorld, point);
+      Object.assign(this.world.lastPointerWorld, point);
+      if (start.moved) {
+        this._lastTouchTap = null;
+        this.clearGodHold();
       }
-      this.clearGodHold?.();
+      if (this.dragState.active || this.dragState.pending) {
+        this.camera.travel = null;
+        this.noteCameraOverride();
+        this._updateCreatureDrag(e);
+        return;
+      }
+      if (!start.moved || this.godHoldTriggered || !this._touchToolMatches(start)) return;
+      if (start.mode === 'inspect' && !start.god) {
+        // Follow the finger in Observe; do not focus on its release point.
+        this.camera.travel = null;
+        this.noteCameraOverride();
+        this.camera.pan(gameState.lastPointer.x - e.clientX, gameState.lastPointer.y - e.clientY);
+        gameState.lastPointer.x = e.clientX;
+        gameState.lastPointer.y = e.clientY;
+      } else {
+        const paint = start.god
+          ? ['food', 'calm', 'prop', 'remove'].includes(start.godTool)
+          : ['food', 'prop', 'erase'].includes(start.mode);
+        if (paint) {
+          this.handlePointerAction(e, !start.stroke);
+          start.stroke = true;
+        }
+      }
       return;
     }
-    if (this._activePointerId != null && e.pointerId !== this._activePointerId) return;
 
     if (this.godHoldPointerId === e.pointerId && this.godHoldStart) {
       const dx = e.clientX - this.godHoldStart.x;
@@ -178,6 +234,12 @@ export function applyInputPointerMethods(InputManager) {
    * Handle pointer up events
    */
   InputManager.prototype.onPointerUp = function (e) {
+    if (e.pointerType === 'touch') {
+      if (gameState.pinchActive || (this._activePointerId !== e.pointerId && this._minimapPointerId !== e.pointerId))
+        return;
+      this._finishTouch(e);
+      return;
+    }
     this.canvas.releasePointerCapture?.(e.pointerId);
     this.clearGodHold();
     if (this._activePointerId === e.pointerId) this._activePointerId = null;
@@ -236,12 +298,61 @@ export function applyInputPointerMethods(InputManager) {
     gameState.panning = false;
   };
 
+  InputManager.prototype._touchToolMatches = function (start) {
+    return (
+      start.mode === this.tools.mode &&
+      start.god === gameState.godModeActive &&
+      (!start.god || start.godTool === gameState.godModeTool)
+    );
+  };
+
+  InputManager.prototype._finishTouch = function (e) {
+    const start = this._touchStart;
+    const held = this.godHoldTriggered;
+    if (!start) return;
+    if (Math.hypot(e.clientX - start.x, e.clientY - start.y) >= this.grabMoveThresholdTouch) start.moved = true;
+    const isMap = this._minimapPointerId === e.pointerId;
+    if (isMap || held || start.moved) this._lastTouchTap = null;
+    const wasDragging = this.dragState.active;
+    if (wasDragging) this._releaseCreatureDrag(e);
+    if (!wasDragging && !held && !start.moved) {
+      const rect = this.canvas.getBoundingClientRect();
+      const px = e.clientX - rect.left,
+        py = e.clientY - rect.top;
+      if (isMap) {
+        this.handleMiniMapClick(px, py, e);
+      } else if (this._touchToolMatches(start)) {
+        const observe = start.mode === 'inspect' && !start.god;
+        const now = performance.now(),
+          last = this._lastTouchTap;
+        if (observe && last && now - last.time < 300 && Math.hypot(px - last.x, py - last.y) < 30) {
+          const point = this.camera.screenToWorld(px - rect.width / 2, py - rect.height / 2);
+          this.noteCameraOverride();
+          this.camera.focusOn(point.x, point.y);
+          this.camera.setZoom(this.camera.targetZoom * 1.5);
+          this._lastTouchTap = null;
+        } else {
+          this.handlePointerAction(e, false);
+          this._lastTouchTap = observe ? { x: px, y: py, time: now } : null;
+        }
+      }
+    }
+    // Release pending or completed pointer ownership without emitting another
+    // tap, focus, or throw. A completed grab was already released above.
+    if (wasDragging) this.dragState.active = false;
+    const tapHistory = this._lastTouchTap;
+    this.onPointerCancel(e);
+    this._lastTouchTap = tapHistory;
+  };
+
   /**
    * Handle pointer cancel events (OS gesture, notification, alt-tab)
    * Without this, a cancelled drag left the creature grabbed and
    * gameState.painting stuck true.
    */
   InputManager.prototype.onPointerCancel = function (e) {
+    const owner = this._activePointerId ?? this._minimapPointerId;
+    if (owner != null && e?.pointerId != null && owner !== e.pointerId) return;
     this.clearGodHold();
     // Visibility changes cancel with no pointer id, and releasePointerCapture
     // throws NotFoundError when nothing is captured. Only release a real pointer,
@@ -253,7 +364,9 @@ export function applyInputPointerMethods(InputManager) {
         // Capture already ended, so there is nothing to release.
       }
     }
-    if (this._activePointerId === e?.pointerId) this._activePointerId = null;
+    this._activePointerId = null;
+    this._touchStart = null;
+    this._lastTouchTap = null;
     this._minimapPointerId = null;
 
     if (this.dragState.active || this.dragState.pending) {
@@ -316,7 +429,7 @@ export function applyInputPointerMethods(InputManager) {
   /**
    * Handle mini-map clicks
    */
-  InputManager.prototype.handleMiniMapClick = function (canvasX, canvasY, event) {
+  InputManager.prototype.handleMiniMapClick = function (canvasX, canvasY, event, commit = true) {
     const renderer = this.world?.renderer;
     if (!renderer?.enableMiniMap) return false;
 
@@ -333,6 +446,7 @@ export function applyInputPointerMethods(InputManager) {
     }
 
     if (event.button !== 0) return false;
+    if (!commit) return true;
 
     gameState.travelDrag = null;
     gameState.travelPreview = null;
@@ -342,6 +456,7 @@ export function applyInputPointerMethods(InputManager) {
     const targetX = normalizedX * bounds.worldWidth;
     const targetY = normalizedY * bounds.worldHeight;
 
+    this.noteCameraOverride();
     this.camera.focusOn(targetX, targetY);
     gameState.painting = false;
     gameState.panning = false;

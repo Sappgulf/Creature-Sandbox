@@ -122,12 +122,17 @@ function formatValue(type, target, metrics = {}, progress = 0) {
     return `${Number(metrics.predators || 0)} predators`;
   }
   if (normalized === 'lineage_generation') {
-    return `Gen ${Number(metrics.maxGeneration || 0)} / ${Number(target || 0)}`;
+    return `Gen ${Number(metrics.founderGeneration || metrics.maxGeneration || 0)} / ${Number(target || 0)}`;
   }
   if (normalized === 'food_available') {
     return `${Number(metrics.foodAvailable || metrics.food || 0)} / ${Number(target || 0)}`;
   }
-  return `${Math.round(clamp(progress, 0, 1) * Number(target || 1))} / ${Number(target || 0)}`;
+  if (normalized === 'stress_cap') {
+    return `${Math.ceil(Number(metrics.averageStress ?? metrics.stress ?? 0) * 10) / 10} / max ${Number(target)}`;
+  }
+  // A completion bar is clamped, but its numerical reading must report the
+  // actual quantity, including population or births beyond the target.
+  return `${Math.round(Math.max(0, progress) * Number(target || 1))} / ${Number(target || 0)}`;
 }
 
 export class ObjectiveSystem {
@@ -189,7 +194,7 @@ export class ObjectiveSystem {
       ...objective,
       progress,
       completed,
-      value: formatValue(objective.type, objective.target, metrics, progress),
+      value: formatValue(objective.type, objective.target, metrics, rawProgress),
       level: completed ? 'complete' : progress >= 0.72 ? 'watch' : 'active'
     };
   }

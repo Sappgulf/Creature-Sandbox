@@ -179,6 +179,7 @@ test('Drought displays the real threshold that prevents completion', () => {
   assert.equal(blockers.length, 1);
   assert.equal(blockers[0].label, 'Stress');
   assert.equal(blockers[0].value, '82 / max 58');
+  assert.match(blockers[0].hint, /refuge|calm/i);
   world.creatures.forEach(c => (c.needs.stress = 58));
   scenarios.update(1);
   assert.equal(scenarios.getSnapshot().state, 'complete');
