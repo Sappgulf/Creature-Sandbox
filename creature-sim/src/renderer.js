@@ -13,6 +13,7 @@ import { applyMinimapMethods } from './renderer-minimap.js';
 import { applyCreatureMethods } from './renderer-creatures.js';
 import {
   drawBiomeBase,
+  getTerrainLayer,
   drawBiomeDetail,
   drawWaterBiomes,
   drawCreatureTerritoryZones,
@@ -20,8 +21,8 @@ import {
   drawSeasonOverlay,
   drawMoodOverlay,
   drawWindStreaks,
-  drawDecoration,
-  getBiomeTint
+  getBiomeTint,
+  useLightGround
 } from './renderer-biome.js';
 import { drawDisasterOverlay, drawWeatherEffects } from './renderer-weather.js';
 import {
@@ -32,6 +33,7 @@ import {
   drawGrainOverlay
 } from './renderer-parallax.js';
 import { ghostTrails } from './ecosystem-ghosts.js';
+import { HabitatSceneryLayer, HabitatFoodLayer } from './habitat-render-layer.js';
 
 // SPLIT: biome and weather rendering extracted to renderer-biome.js / renderer-weather.js
 
@@ -124,35 +126,8 @@ export class Renderer {
     this.particles = [];
     this.maxParticles = this.isMobile ? 50 : 200;
 
-    this._foodSpriteAssetByType = {
-      grass: 'food_grass',
-      berries: 'food_berries',
-      fruit: 'food_fruit',
-      golden_fruit: 'food_golden_fruit'
-    };
     this._foodTypeOrder = ['grass', 'berries', 'fruit', 'golden_fruit'];
-    this._foodVisuals = {
-      grass: {
-        color: 'rgba(100,220,90,0.9)',
-        glow: 'rgba(80,200,60,0.35)',
-        pulseSpeed: 1.4
-      },
-      berries: {
-        color: 'rgba(255,80,130,0.9)',
-        glow: 'rgba(255,50,100,0.4)',
-        pulseSpeed: 1.1
-      },
-      fruit: {
-        color: 'rgba(255,160,50,0.9)',
-        glow: 'rgba(255,140,30,0.4)',
-        pulseSpeed: 0.9
-      },
-      golden_fruit: {
-        color: 'rgba(255,230,50,0.95)',
-        glow: 'rgba(255,200,0,0.5)',
-        pulseSpeed: 0.7
-      }
-    };
+    this._foodVisuals = { grass: '#9ec65c', berries: '#d76d73', fruit: '#e9a951', golden_fruit: '#f6d776' };
     this._propSpriteAssetByType = {
       bounce: 'prop_bounce',
       spring: 'prop_spring',
@@ -166,7 +141,8 @@ export class Renderer {
       button: 'prop_button',
       launch: 'prop_launch'
     };
-    this._foodSpriteSize = 48;
+    this._habitatScenery = new HabitatSceneryLayer();
+    this._habitatFood = new HabitatFoodLayer();
     this._propSpriteSize = 96;
   }
 
@@ -438,12 +414,12 @@ export class Renderer {
     this._viewportHeight = opts.viewportHeight;
 
     // Vignette overlay (screen-space, pulls focus to center)
-    drawVignette(this, ctx);
+    if (!useLightGround()) drawVignette(this, ctx);
 
     // Subtle film-grain texture (screen-space, cached noise pattern --
     // effectively free). Skipped on mobile to stay conservative on
     // lower-power GPUs.
-    if (!this.isMobile) {
+    if (!this.isMobile && !useLightGround()) {
       drawGrainOverlay(this, ctx);
     }
 
@@ -553,80 +529,19 @@ export class Renderer {
     ctx.restore();
   }
 
-  /**
-   * Coarse spatial index over the decoration array, rebuilt only when the
-   * array identity changes — decorations are fixed for the life of a seeded
-   * world, so this is once per world rather than once per frame.
-   */
-  _decorationsInView(world, bounds) {
-    const decorations = world.decorations;
-    const cache = this._decorationIndex;
-    if (!cache || cache.source !== decorations) {
-      const cellSize = 512;
-      const buckets = new Map();
-      for (let i = 0; i < decorations.length; i++) {
-        const dec = decorations[i];
-        const key = `${Math.floor(dec.x / cellSize)}:${Math.floor(dec.y / cellSize)}`;
-        let bucket = buckets.get(key);
-        if (!bucket) {
-          bucket = [];
-          buckets.set(key, bucket);
-        }
-        bucket.push(dec);
-      }
-      this._decorationIndex = { source: decorations, cellSize, buckets };
-    }
-
-    const { cellSize, buckets } = this._decorationIndex;
-    const out = this._decorationScratch || (this._decorationScratch = []);
-    out.length = 0;
-    const cx1 = Math.floor(bounds.x1 / cellSize);
-    const cx2 = Math.floor(bounds.x2 / cellSize);
-    const cy1 = Math.floor(bounds.y1 / cellSize);
-    const cy2 = Math.floor(bounds.y2 / cellSize);
-    for (let cx = cx1; cx <= cx2; cx++) {
-      for (let cy = cy1; cy <= cy2; cy++) {
-        const bucket = buckets.get(`${cx}:${cy}`);
-        if (!bucket) continue;
-        for (let i = 0; i < bucket.length; i++) {
-          const dec = bucket[i];
-          if (dec.x < bounds.x1 || dec.x > bounds.x2 || dec.y < bounds.y1 || dec.y > bounds.y2) continue;
-          out.push(dec);
-        }
-      }
-    }
-    return out;
-  }
-
   drawBiomes(world) {
-    // REDESIGNED: Subtle atmospheric biome rendering (player-focused!)
     const ctx = this.ctx;
-    const bounds = this._viewBounds;
-
-    // Opaque base first, then the parallax depth layers, then biome detail.
+    const natural = useLightGround();
+    this._reducedMotion = isReducedMotion();
     drawBiomeBase(this, ctx, world);
-    if (!isReducedMotion()) {
-      drawParallaxBackground(this, ctx, world);
-    }
-    drawBiomeDetail(this, ctx, world);
-
-    // The low-zoom biome washes were removed (renderer-landmarks.js): their tints
-    // would colour the black world.
-
-    // Draw decorations with better visibility (less dense)
-    // The old skip factor was `floor(5 / zoom)`, which is 5 at every zoom the
-    // game is actually played at — four of every five trees, rocks and flowers
-    // were discarded, leaving the field bare. Thin out only when zoomed far
-    // enough back that the layer would read as noise anyway.
-    if (world.decorations && this.camera.zoom > 0.4) {
-      const skipFactor = this.camera.zoom >= 0.75 ? 1 : this.camera.zoom >= 0.55 ? 2 : 3;
-      // Iterate only the buckets the view touches. Scanning all ~3,400
-      // decorations every frame to reject 85% of them was pure overhead once
-      // the layer was actually being drawn.
-      const visible = this._decorationsInView(world, bounds);
-      for (let i = 0; i < visible.length; i += skipFactor) {
-        drawDecoration(this, ctx, visible[i], world);
-      }
+    // The playfield terrain is opaque. Previous star/orb/particle layers
+    // submitted hundreds of operations per frame that were painted over.
+    // Keep them in the explicitly dark analysis themes, never the natural map.
+    if (!natural && !this._reducedMotion) drawParallaxBackground(this, ctx, world);
+    const terrain = natural ? getTerrainLayer(world) : null;
+    if (!terrain || !this._habitatScenery.draw(this, ctx, world, terrain)) {
+      if (natural) drawBiomeDetail(this, ctx, world);
+      this._habitatScenery.draw(this, ctx, world);
     }
 
     // Draw creature territory zones (dominant creature types in regions)
@@ -635,7 +550,7 @@ export class Renderer {
     }
 
     // Draw water biomes with animated waves
-    drawWaterBiomes(this, ctx, world);
+    drawWaterBiomes(this, ctx, world, natural);
 
     // Day/night lighting overlay
     if (this.enableDayNight) {
@@ -647,7 +562,7 @@ export class Renderer {
 
     // Seasonal ambient particles (pollen, leaves, snow). Skipped entirely
     // under reduced-motion; static background layers still draw.
-    if (!isReducedMotion()) {
+    if (!this._reducedMotion) {
       drawSeasonalParticles(this, ctx, world);
     }
 
@@ -668,11 +583,10 @@ export class Renderer {
       drawWeatherEffects(this, ctx, world);
     }
 
-    this._reducedMotion = isReducedMotion();
     drawDisasterOverlay(this, ctx, world);
 
     // Ambient spore particles floating through the scene (motion-only layer).
-    if (!isReducedMotion()) {
+    if (!this._reducedMotion && (this.enableAtmosphere || !natural)) {
       drawAmbientSpores(this, ctx);
     }
   }
@@ -917,145 +831,6 @@ export class Renderer {
     const anchorX = Number.isFinite(Number(anchor?.x)) ? Number(anchor.x) : 0.5;
     const anchorY = Number.isFinite(Number(anchor?.y)) ? Number(anchor.y) : 0.5;
     this.ctx.drawImage(frame, x - size * anchorX, y - size * anchorY, size, size);
-  }
-
-  _shouldUseFoodSprites(visibleFoodCount) {
-    if (visibleFoodCount <= 0) return false;
-    if (this.camera.zoom < 0.75) return false;
-    const quality = this.performance?.getCurrentQuality?.() || this.performance?.currentQuality || 'high';
-    // Sprites are blitted without per-item shadow blur (see _drawFoodSprites),
-    // so a normal field of 200-400 visible items stays cheap. The old caps
-    // (<=82) meant players almost never saw the food art, only dots.
-    const maxByQuality = this.isMobile
-      ? { ultra: 260, high: 220, medium: 160, low: 100 }
-      : { ultra: 520, high: 420, medium: 300, low: 180 };
-    const maxDetailed = maxByQuality[quality] ?? (this.isMobile ? 54 : 90);
-    return visibleFoodCount <= maxDetailed;
-  }
-
-  // Food SVGs are tint-first (currentColor); requesting them untinted
-  // rasterizes the silhouette black.
-  _foodSpriteTint(type) {
-    return (this._foodVisuals[type] || this._foodVisuals.grass).color;
-  }
-
-  _drawFoodSprites(world, visibleFood) {
-    // Food was drawn at `r * 3` (a ~6px dot at default zoom), which read as
-    // confetti rather than forage. Scale to the sprite art so it reads as an
-    // object on the ground.
-    // Food sits at 18 world units or more: the old 12 px minimum shrank the art to a dot.
-    const foodSpriteSize = f => Math.max(18, (f.r || 2) * 10);
-    let needGrass = false;
-    let needBerries = false;
-    let needFruit = false;
-    let needGolden = false;
-    for (let i = 0; i < visibleFood.length; i++) {
-      const type = visibleFood[i].type || 'grass';
-      if (type === 'grass') needGrass = true;
-      else if (type === 'berries') needBerries = true;
-      else if (type === 'fruit') needFruit = true;
-      else if (type === 'golden_fruit') needGolden = true;
-    }
-
-    const grassSprite = needGrass
-      ? this._getSpriteRuntime(this._foodSpriteAssetByType.grass, this._foodSpriteSize, this._foodSpriteTint('grass'))
-      : null;
-    const berriesSprite = needBerries
-      ? this._getSpriteRuntime(
-          this._foodSpriteAssetByType.berries,
-          this._foodSpriteSize,
-          this._foodSpriteTint('berries')
-        )
-      : null;
-    const fruitSprite = needFruit
-      ? this._getSpriteRuntime(this._foodSpriteAssetByType.fruit, this._foodSpriteSize, this._foodSpriteTint('fruit'))
-      : null;
-    const goldenSprite = needGolden
-      ? this._getSpriteRuntime(
-          this._foodSpriteAssetByType.golden_fruit,
-          this._foodSpriteSize,
-          this._foodSpriteTint('golden_fruit')
-        )
-      : null;
-
-    if (
-      (needGrass && !grassSprite) ||
-      (needBerries && !berriesSprite) ||
-      (needFruit && !fruitSprite) ||
-      (needGolden && !goldenSprite)
-    ) {
-      return false;
-    }
-
-    const time = world?.t ?? 0;
-    const ctx = this.ctx;
-
-    const glowColors = {
-      grass: 'rgba(80,200,60,0.4)',
-      berries: 'rgba(255,50,100,0.45)',
-      fruit: 'rgba(255,140,30,0.45)',
-      golden_fruit: 'rgba(255,200,0,0.6)'
-    };
-    const pulseSpeeds = {
-      grass: 1.4,
-      berries: 1.1,
-      fruit: 0.9,
-      golden_fruit: 0.7
-    };
-
-    // Black world: the baked food sprites carry their own glow, so no contact
-    // shadow is drawn here (a black shadow on a black field is invisible work).
-
-    for (let i = 0; i < visibleFood.length; i++) {
-      const f = visibleFood[i];
-      const type = f.type || 'grass';
-      let sprite = grassSprite;
-      let speedScale = 1;
-      if (type === 'berries') {
-        sprite = berriesSprite;
-        speedScale = 0.9;
-      } else if (type === 'fruit') {
-        sprite = fruitSprite;
-        speedScale = 0.8;
-      } else if (type === 'golden_fruit') {
-        sprite = goldenSprite;
-        speedScale = 1.25;
-      }
-      const stock = Math.max(0, Math.min(1, (f.bites ?? f.energy ?? 3) / 6));
-      const frameCount = sprite.frames?.length || 1;
-      const stockFrame = Math.min(frameCount - 1, Math.floor((1 - stock) * Math.max(1, frameCount - 1)));
-      const frameIndex =
-        type === 'golden_fruit' ? assetLoader.getAnimationFrameIndex(sprite, 'idle', time, speedScale) : stockFrame;
-      const frame = sprite.frames[frameIndex] || sprite.frames[0];
-      const pulse = Math.sin(time * pulseSpeeds[type] + i * 0.1) * 0.5 + 0.5;
-      const drawSize = foodSpriteSize(f) * (1 + pulse * 0.035);
-      const bob = Math.sin(time * 1.6 + i * 0.7) * drawSize * 0.05;
-
-      // Per-item shadowBlur is a software-rasterizer killer at play zoom (the
-      // sprite already bakes a soft shadow), so only the rare golden fruit gets
-      // an extra bloom.
-      const useGlow = type === 'golden_fruit';
-      if (useGlow) ctx.save();
-      if (useGlow) {
-        ctx.shadowBlur = 6 + pulse * 4;
-        ctx.shadowColor = glowColors[type] || glowColors.grass;
-      }
-      this._drawSpriteAt(frame, f.x, f.y + bob, drawSize, sprite.anchor);
-      if (useGlow) ctx.restore();
-
-      if (type === 'golden_fruit') {
-        ctx.save();
-        ctx.shadowBlur = 15 + pulse * 10;
-        ctx.shadowColor = 'rgba(255,215,0,0.8)';
-        ctx.strokeStyle = `rgba(255,255,200,${0.3 + pulse * 0.25})`;
-        ctx.lineWidth = 1.3;
-        ctx.beginPath();
-        ctx.arc(f.x, f.y, drawSize * 0.55, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.restore();
-      }
-    }
-    return true;
   }
 
   _shouldUsePropSprites(propCount) {
@@ -1413,6 +1188,14 @@ export class Renderer {
     const ctx = this.ctx;
     const bounds = this._viewBounds;
 
+    // Painting food in a paused native world still updates the derived index.
+    // The worker proxy uses its current snapshot and has no dirty grid to rebuild.
+    if (!world.isWorker && world.foodGridDirty && world.foodGrid.buildIndex) {
+      world.foodGrid.clear();
+      for (const f of world.food) world.foodGrid.add(f);
+      world.foodGrid.buildIndex();
+      world.foodGridDirty = false;
+    }
     // OPTIMIZATION: Use spatial grid for frustum culling
     const visibleFood = world.foodGrid.queryRect(bounds.x1, bounds.y1, bounds.x2, bounds.y2);
 
@@ -1422,7 +1205,7 @@ export class Renderer {
     this.performance.stats.culled += world.food.length - visibleFood.length;
 
     if (visibleFood.length === 0) return;
-    if (this._shouldUseFoodSprites(visibleFood.length) && this._drawFoodSprites(world, visibleFood)) {
+    if (this._habitatFood.draw(this, ctx, visibleFood)) {
       return;
     }
 
@@ -1442,122 +1225,30 @@ export class Renderer {
       }
     }
 
-    const time = world?.t ?? 0;
-    const quality = this.performance?.getCurrentQuality?.() || this.performance?.currentQuality || 'high';
-    const lowDetailFood = quality !== 'ultra' && (visibleFood.length > 160 || this.camera.zoom < 0.55);
-
-    const foodVisuals = this._foodVisuals;
-    const foodTypeOrder = this._foodTypeOrder;
-    for (let typeIndex = 0; typeIndex < foodTypeOrder.length; typeIndex++) {
-      const type = foodTypeOrder[typeIndex];
+    // Low-zoom or cold-start fallback: draw edible types in four batch
+    // paths. The authored, grounded food sprites take over at normal zoom.
+    for (const type of this._foodTypeOrder) {
       const items = byType[type];
-      if (items.length === 0) continue;
-
-      const visual = foodVisuals[type] || foodVisuals.grass;
-      const pulse = Math.sin(time * visual.pulseSpeed + items.length * 0.1) * 0.5 + 0.5;
-      const baseColor = items[0].color || visual.color;
-
-      if (lowDetailFood) {
-        ctx.fillStyle = baseColor;
-        ctx.beginPath();
-        for (let i = 0; i < items.length; i++) {
-          const f = items[i];
-          const radius = Math.max(1.5, Number.isFinite(f.r) ? f.r : 2);
-          ctx.moveTo(f.x + radius, f.y);
-          ctx.arc(f.x, f.y, radius, 0, Math.PI * 2);
-        }
-        ctx.fill();
-
-        // A dark rim keeps food readable against ground cover and the ambient
-        // particle layer even when the glow pass is skipped for performance.
-        ctx.strokeStyle = 'rgba(6, 12, 8, 0.5)';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        for (let i = 0; i < items.length; i++) {
-          const f = items[i];
-          const radius = Math.max(1.5, Number.isFinite(f.r) ? f.r : 2) + 0.75;
-          ctx.moveTo(f.x + radius, f.y);
-          ctx.arc(f.x, f.y, radius, 0, Math.PI * 2);
-        }
-        ctx.stroke();
-
+      if (!items.length) continue;
+      ctx.fillStyle = this._foodVisuals[type];
+      ctx.strokeStyle = 'rgba(34,52,29,.7)';
+      ctx.lineWidth = 0.8;
+      ctx.beginPath();
+      for (const f of items) {
+        const r = Math.max(2, Number.isFinite(f.r) ? f.r : 2);
         if (type === 'golden_fruit') {
-          ctx.strokeStyle = 'rgba(255,255,200,0.38)';
-          ctx.lineWidth = 1.2;
-          ctx.beginPath();
-          for (let i = 0; i < items.length; i++) {
-            const f = items[i];
-            const radius = Math.max(2, (Number.isFinite(f.r) ? f.r : 2) + 1.5);
-            ctx.moveTo(f.x + radius, f.y);
-            ctx.arc(f.x, f.y, radius, 0, Math.PI * 2);
-          }
-          ctx.stroke();
+          ctx.moveTo(f.x, f.y - r - 1);
+          ctx.lineTo(f.x + r + 1, f.y);
+          ctx.lineTo(f.x, f.y + r + 1);
+          ctx.lineTo(f.x - r - 1, f.y);
+          ctx.closePath();
+        } else {
+          ctx.moveTo(f.x + r, f.y);
+          ctx.arc(f.x, f.y, r, 0, Math.PI * 2);
         }
-        continue;
-      }
-
-      const glowSize = 4 + pulse * 2.4;
-      const glowAlpha = 0.28 + pulse * 0.18;
-
-      ctx.save();
-      ctx.shadowBlur = glowSize;
-      ctx.shadowColor = visual.glow;
-
-      ctx.fillStyle = baseColor;
-      ctx.beginPath();
-      for (let i = 0; i < items.length; i++) {
-        const f = items[i];
-        const fr = Number.isFinite(f.r) ? Math.max(1, f.r) : 2;
-        const sizeMod = 1 + pulse * 0.08 + fr * 0.03;
-        ctx.moveTo(f.x + fr * sizeMod, f.y);
-        ctx.arc(f.x, f.y, fr * sizeMod, 0, Math.PI * 2);
       }
       ctx.fill();
-      ctx.restore();
-
-      ctx.save();
-      ctx.globalAlpha = glowAlpha;
-      ctx.fillStyle = visual.glow;
-      ctx.beginPath();
-      for (let i = 0; i < items.length; i++) {
-        const f = items[i];
-        const fr = Number.isFinite(f.r) ? Math.max(1, f.r) : 2;
-        const auraSize = fr + glowSize * 1.5;
-        ctx.moveTo(f.x + auraSize, f.y);
-        ctx.arc(f.x, f.y, auraSize, 0, Math.PI * 2);
-      }
-      ctx.fill();
-      ctx.restore();
-
-      if (type === 'fruit' && this.camera.zoom > 0.5) {
-        ctx.strokeStyle = '#8B4513';
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        for (let i = 0; i < items.length; i++) {
-          const f = items[i];
-          const fr = Number.isFinite(f.r) ? Math.max(1, f.r) : 2;
-          ctx.moveTo(f.x, f.y + fr);
-          ctx.lineTo(f.x, f.y + fr + 2);
-        }
-        ctx.stroke();
-      }
-
-      if (type === 'golden_fruit') {
-        ctx.save();
-        ctx.shadowBlur = 18 + pulse * 6;
-        ctx.shadowColor = 'rgba(255,215,0,0.8)';
-        ctx.strokeStyle = `rgba(255,255,200,${0.3 + pulse * 0.2})`;
-        ctx.lineWidth = 1.5;
-        ctx.beginPath();
-        for (let i = 0; i < items.length; i++) {
-          const f = items[i];
-          const fr = Number.isFinite(f.r) ? Math.max(1, f.r) : 2;
-          ctx.moveTo(f.x + fr + 2, f.y);
-          ctx.arc(f.x, f.y, fr + 2, 0, Math.PI * 2);
-        }
-        ctx.stroke();
-        ctx.restore();
-      }
+      ctx.stroke();
     }
   }
 

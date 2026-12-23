@@ -258,54 +258,27 @@ export function drawAmbientSpores(renderer, ctx) {
  */
 export function drawSeasonalParticles(renderer, ctx, world) {
   const season = world.currentSeason || 'spring';
-  if (season === 'summer') return; // summer is clear
-  if (renderer.camera.zoom < 0.25) return;
-  const time = performance.now() * 0.001;
-  const bounds = renderer._viewBounds;
-  const vpW = bounds.x2 - bounds.x1;
-  const vpH = bounds.y2 - bounds.y1;
-  const count = renderer.isMobile ? 30 : 60;
-  ctx.save();
+  if (season === 'summer' || renderer.camera.zoom < 0.25) return;
+  const time = world.t || 0,
+    b = renderer._viewBounds,
+    w = b.x2 - b.x1,
+    h = b.y2 - b.y1;
+  const count = renderer.isMobile ? 12 : 24;
+  ctx.fillStyle =
+    season === 'winter'
+      ? 'rgba(221,237,230,.63)'
+      : season === 'autumn'
+        ? 'rgba(200,147,78,.54)'
+        : 'rgba(218,231,164,.49)';
+  ctx.beginPath();
   for (let i = 0; i < count; i++) {
     const seed = i * 23.7;
-    const baseX = bounds.x1 + ((seed * 31) % 1) * vpW;
-    const baseY = bounds.y1 + ((seed * 47) % 1) * vpH;
-    if (season === 'spring') {
-      // Pollen drifting upward and sideways
-      const fallSpeed = -8 - ((seed * 13) % 1) * 6;
-      const drift = Math.sin(time * 0.6 + seed) * 20;
-      const x = baseX + drift;
-      const y = ((baseY - time * fallSpeed + seed * 100) % vpH) + bounds.y1;
-      const r = 0.8 + ((seed * 7) % 1) * 0.6;
-      ctx.fillStyle = `rgba(220, 255, 180, ${0.25 + Math.sin(time + seed) * 0.1})`;
-      ctx.beginPath();
-      ctx.arc(x, y, r, 0, Math.PI * 2);
-      ctx.fill();
-    } else if (season === 'autumn') {
-      // Leaves tumbling downward
-      const fallSpeed = 18 + ((seed * 19) % 1) * 12;
-      const drift = Math.sin(time * 1.2 + seed) * 30;
-      const x = baseX + drift;
-      const y = ((baseY + time * fallSpeed + seed * 50) % vpH) + bounds.y1;
-      const r = 1.5 + ((seed * 11) % 1) * 1;
-      const hue = 20 + ((seed * 37) % 1) * 30; // orange to red
-      ctx.fillStyle = `hsla(${hue}, 75%, 55%, 0.45)`;
-      ctx.beginPath();
-      ctx.arc(x, y, r, 0, Math.PI * 2);
-      ctx.fill();
-    } else if (season === 'winter') {
-      // Snowflakes drifting down with sway
-      const fallSpeed = 15 + ((seed * 23) % 1) * 10;
-      const drift = Math.sin(time * 0.8 + seed) * 18;
-      const x = baseX + drift;
-      const y = ((baseY + time * fallSpeed + seed * 30) % vpH) + bounds.y1;
-      const r = 1 + ((seed * 7) % 1) * 1.5;
-      const alpha = 0.3 + Math.sin(time * 2 + seed) * 0.15;
-      ctx.fillStyle = `rgba(240, 248, 255, ${alpha})`;
-      ctx.beginPath();
-      ctx.arc(x, y, r, 0, Math.PI * 2);
-      ctx.fill();
-    }
+    const x = b.x1 + ((seed * 31) % 1) * w + Math.sin(time * 0.7 + seed) * 14;
+    const speed = season === 'spring' ? -7 : season === 'winter' ? 12 : 17;
+    const y = b.y1 + ((((((seed * 47) % 1) * h + time * speed + seed * 37) % h) + h) % h);
+    const r = 0.8 + ((seed * 7) % 1) * (season === 'winter' ? 1.3 : 0.7);
+    ctx.moveTo(x + r, y);
+    ctx.arc(x, y, r, 0, Math.PI * 2);
   }
-  ctx.restore();
+  ctx.fill();
 }

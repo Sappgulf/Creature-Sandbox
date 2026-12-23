@@ -1,19 +1,4 @@
-// Map-style terrain colours for the minimap: distinct and readable at a
-// glance, unlike the low-alpha shading palette the main view uses.
-const MINIMAP_BIOME_COLORS = {
-  grassland: '#4f7a3f',
-  meadow: '#6a8f45',
-  forest: '#2f5f3c',
-  jungle: '#2a6a44',
-  savanna: '#9a8a4a',
-  desert: '#b99a5e',
-  tundra: '#8fa7b8',
-  mountain: '#7a716b',
-  swamp: '#3d6352',
-  wetland: '#4f8a78',
-  water: '#3f78a8',
-  ocean: '#2f6190'
-};
+import { habitatLayoutKey, paintHabitatRaster } from './habitat-terrain.js';
 
 export function applyMinimapMethods(Renderer) {
   const numericDiet = value => {
@@ -77,21 +62,9 @@ export function applyMinimapMethods(Renderer) {
       worldHeight: world.height
     };
 
-    // Panel background: rounded, with a soft top-light so the map reads as a
-    // framed instrument instead of a flat rectangle.
-    ctx.save();
-    ctx.beginPath();
-    if (typeof ctx.roundRect === 'function') {
-      ctx.roundRect(mapX, mapY, mapWCanvas, mapHCanvas, 8 * dpr);
-    } else {
-      ctx.rect(mapX, mapY, mapWCanvas, mapHCanvas);
-    }
-    const panelGradient = ctx.createLinearGradient(0, mapY, 0, mapY + mapHCanvas);
-    panelGradient.addColorStop(0, 'rgba(14, 20, 30, 0.97)');
-    panelGradient.addColorStop(1, 'rgba(6, 9, 14, 0.97)');
-    ctx.fillStyle = panelGradient;
-    ctx.fill();
-    ctx.restore();
+    // Opaque underlay only while the baked map is warming.
+    ctx.fillStyle = '#233b30';
+    ctx.fillRect(mapX, mapY, mapWCanvas, mapHCanvas);
 
     const activeDisaster =
       this.miniMapSettings.disaster && typeof world.getActiveDisaster === 'function' ? world.getActiveDisaster() : null;
@@ -99,7 +72,7 @@ export function applyMinimapMethods(Renderer) {
     // Draw cached static biome layer. Biomes do not change during normal play,
     // so avoid resampling 1000+ cells every frame.
     const biomeLayer = this._getMiniMapBiomeLayer(world, layout);
-    ctx.globalAlpha = 1;
+    ctx.globalAlpha = this.miniMapOpacity;
     if (biomeLayer) {
       ctx.drawImage(biomeLayer, mapX, mapY, mapWCanvas, mapHCanvas);
     }
@@ -111,24 +84,6 @@ export function applyMinimapMethods(Renderer) {
         ctx.fillRect(mapX, mapY, mapWCanvas, mapHCanvas);
       }
     }
-
-    // Region grid every 1000 world units for navigation reference.
-    ctx.save();
-    ctx.strokeStyle = 'rgba(150, 180, 220, 0.1)';
-    ctx.lineWidth = Math.max(1, dpr * 0.75);
-    ctx.beginPath();
-    for (let gx = 1000; gx < world.width; gx += 1000) {
-      const x = mapX + gx * scaleX * dpr;
-      ctx.moveTo(x, mapY);
-      ctx.lineTo(x, mapY + mapHCanvas);
-    }
-    for (let gy = 1000; gy < world.height; gy += 1000) {
-      const y = mapY + gy * scaleY * dpr;
-      ctx.moveTo(mapX, y);
-      ctx.lineTo(mapX + mapWCanvas, y);
-    }
-    ctx.stroke();
-    ctx.restore();
 
     if (this.miniMapSettings.heatmap) {
       // OPTIMIZED: Draw creature population as HEAT MAP with caching
@@ -199,28 +154,34 @@ export function applyMinimapMethods(Renderer) {
       }
     }
 
-    // Faction dots: predators red, herbivores green, omnivores amber. The
-    // population heatmap shows density; these show where the actors are.
-    // Decimate when dense: past 150 dots on a 220px map they overdraw into
-    // a solid mass the heatmap already shows.
+    // Batch the same faction dots into three paths instead of filling and
+    // stroking each individual icon. Exact selected/pinned markers remain.
     ctx.save();
-    const dotSize = Math.max(2.5, 2.6 * dpr);
-    ctx.strokeStyle = 'rgba(5, 10, 8, 0.75)';
-    ctx.lineWidth = Math.max(1, 0.8 * dpr);
+    const radius = Math.max(1.5, 1.6 * dpr),
+      groups = [[], [], []];
     const creatures = Array.isArray(world.creatures) ? world.creatures : [];
-    const dotStep = creatures.length > 150 ? 2 : 1;
-    for (let i = 0; i < creatures.length; i += dotStep) {
+    const step = creatures.length > 150 ? 2 : 1;
+    for (let i = 0; i < creatures.length; i += step) {
       const c = creatures[i];
       if (!c || c.alive === false || !Number.isFinite(c.x) || !Number.isFinite(c.y)) continue;
-      const predator = Boolean(c.genes?.predator) || numericDiet(c.genes?.diet) > 0.7;
-      const omnivore = !predator && numericDiet(c.genes?.diet) > 0.3;
-      ctx.fillStyle = predator
-        ? 'rgba(255, 118, 118, 0.95)'
-        : omnivore
-          ? 'rgba(250, 204, 90, 0.9)'
-          : 'rgba(126, 231, 135, 0.9)';
+      const diet = numericDiet(c.genes?.diet),
+        group = c.genes?.predator || diet > 0.7 ? 2 : diet > 0.3 ? 1 : 0;
+      groups[group].push(c);
+    }
+    const colours = ['#d5ed94', '#f5ca72', '#f29a80'];
+    for (let i = 0; i < groups.length; i++) {
+      const items = groups[i];
+      if (!items.length) continue;
+      ctx.fillStyle = colours[i];
+      ctx.strokeStyle = '#294437';
+      ctx.lineWidth = Math.max(0.7, dpr * 0.6);
       ctx.beginPath();
-      ctx.arc(mapX + c.x * scaleX * dpr, mapY + c.y * scaleY * dpr, dotSize * 0.5, 0, Math.PI * 2);
+      for (const c of items) {
+        const x = mapX + c.x * scaleX * dpr,
+          y = mapY + c.y * scaleY * dpr;
+        ctx.moveTo(x + radius, y);
+        ctx.arc(x, y, radius, 0, Math.PI * 2);
+      }
       ctx.fill();
       ctx.stroke();
     }
@@ -274,7 +235,7 @@ export function applyMinimapMethods(Renderer) {
     const viewX = camera.x - viewW / 2;
     const viewY = camera.y - viewH / 2;
 
-    ctx.strokeStyle = 'rgba(198, 220, 255, 0.82)';
+    ctx.strokeStyle = 'rgba(247, 238, 192, 0.92)';
     ctx.lineWidth = 2;
     // Clamp to the panel: zoomed out past the whole world, the viewport is
     // wider than the map itself and the raw rect sprayed a giant outline
@@ -359,27 +320,15 @@ export function applyMinimapMethods(Renderer) {
     ctx.stroke();
     ctx.restore();
 
-    // Border with slight glow
-    ctx.shadowColor = 'rgba(146, 188, 255, 0.24)';
-    ctx.shadowBlur = 4;
-    ctx.strokeStyle = 'rgba(153, 190, 244, 0.74)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    if (typeof ctx.roundRect === 'function') {
-      ctx.roundRect(mapX - dpr, mapY - dpr, mapWCanvas + 2 * dpr, mapHCanvas + 2 * dpr, 9 * dpr);
-    } else {
-      ctx.rect(mapX - dpr, mapY - dpr, mapWCanvas + 2 * dpr, mapHCanvas + 2 * dpr);
-    }
-    ctx.stroke();
-    ctx.shadowBlur = 0;
+    // A brass-green field instrument frame, not a neon HUD rectangle.
+    ctx.strokeStyle = 'rgba(207,217,177,.95)';
+    ctx.lineWidth = 1.6 * dpr;
+    ctx.strokeRect(mapX - dpr, mapY - dpr, mapWCanvas + 2 * dpr, mapHCanvas + 2 * dpr);
 
     // Label
     ctx.fillStyle = 'rgba(216, 225, 239, 0.8)';
     ctx.font = `bold ${10 * dpr}px sans-serif`;
-    ctx.fillText('WORLD MAP', mapX + 5 * dpr, mapY - 5 * dpr);
-
-    // NEW: Draw biome labels at key locations
-    this._drawBiomeLabels(world, mapX, mapY, scaleX, scaleY, dpr);
+    ctx.fillText('HABITAT MAP', mapX + 4 * dpr, mapY - 6 * dpr);
 
     ctx.restore();
   };
@@ -458,46 +407,44 @@ export function applyMinimapMethods(Renderer) {
   };
 
   Renderer.prototype._getMiniMapBiomeLayer = function (world, layout) {
-    const sampleSize = 100; // Larger samples = less detail, easier to read
     const canvasWidth = Math.max(1, Math.ceil(layout.mapWCanvas));
     const canvasHeight = Math.max(1, Math.ceil(layout.mapHCanvas));
-    const key = [Math.round(world.width), Math.round(world.height), canvasWidth, canvasHeight, sampleSize].join('|');
+    const key = [habitatLayoutKey(world), canvasWidth, canvasHeight].join('|');
     const cache = this._miniMapBiomeCache || (this._miniMapBiomeCache = { key: null, canvas: null, pendingKey: null });
     if (cache.key === key && cache.canvas) return cache.canvas;
     if (cache.pendingKey === key) return null;
-
-    // Building the layer samples the whole biome grid; doing it inline on the
-    // first minimap draw created a startup long task. Build it idle and draw
-    // it from the next frame on.
     cache.pendingKey = key;
     const build = () => {
+      if (cache.pendingKey !== key) return;
       cache.pendingKey = null;
-      if (cache.key === key && cache.canvas) return;
-      const layer = createLayerCanvas(canvasWidth, canvasHeight);
-      const layerCtx = layer.getContext('2d');
+      const layer = createLayerCanvas(canvasWidth, canvasHeight),
+        layerCtx = layer.getContext('2d');
       if (!layerCtx) return;
-      layerCtx.clearRect(0, 0, canvasWidth, canvasHeight);
-      // At 0.2 (and with the world's low-alpha tint palette) the map read as
-      // an empty navy box; paint readable map colours instead.
-      layerCtx.globalAlpha = 0.9;
-      const scaleXPx = layout.scaleX * layout.dpr;
-      const scaleYPx = layout.scaleY * layout.dpr;
-      for (let y = 0; y < world.height; y += sampleSize) {
-        for (let x = 0; x < world.width; x += sampleSize) {
-          const biome = world.getBiomeAt(x, y);
-          // STABILITY: Guard against undefined biome
-          layerCtx.fillStyle = MINIMAP_BIOME_COLORS[biome?.type] || MINIMAP_BIOME_COLORS.grassland;
-          layerCtx.fillRect(
-            x * scaleXPx,
-            y * scaleYPx,
-            // +1px overlap: fractional cell sizes left hairline seams that
-            // read as a grid over the terrain.
-            Math.ceil(sampleSize * scaleXPx) + 1,
-            Math.ceil(sampleSize * scaleYPx) + 1
-          );
-        }
+      paintHabitatRaster(layerCtx, world, canvasWidth, canvasHeight, { map: true });
+      // Fine grid and labels are static terrain annotation, not per-frame work.
+      layerCtx.strokeStyle = 'rgba(242,237,187,.13)';
+      layerCtx.lineWidth = Math.max(0.7, layout.dpr * 0.6);
+      layerCtx.beginPath();
+      for (let x = 1000; x < world.width; x += 1000) {
+        const px = (x / world.width) * canvasWidth;
+        layerCtx.moveTo(px, 0);
+        layerCtx.lineTo(px, canvasHeight);
       }
-      layerCtx.globalAlpha = 1;
+      for (let y = 1000; y < world.height; y += 1000) {
+        const py = (y / world.height) * canvasHeight;
+        layerCtx.moveTo(0, py);
+        layerCtx.lineTo(canvasWidth, py);
+      }
+      layerCtx.stroke();
+      this._drawBiomeLabels(
+        world,
+        0,
+        0,
+        canvasWidth / world.width / layout.dpr,
+        canvasHeight / world.height / layout.dpr,
+        layout.dpr,
+        layerCtx
+      );
       cache.key = key;
       cache.canvas = layer;
     };
@@ -510,8 +457,8 @@ export function applyMinimapMethods(Renderer) {
   };
 
   // NEW: Draw biome labels on mini-map
-  Renderer.prototype._drawBiomeLabels = function (world, mapX, mapY, scaleX, scaleY, dpr = 1) {
-    const ctx = this.ctx;
+  Renderer.prototype._drawBiomeLabels = function (world, mapX, mapY, scaleX, scaleY, dpr = 1, targetCtx = this.ctx) {
+    const ctx = targetCtx;
     const scaleXPx = scaleX * dpr;
     const scaleYPx = scaleY * dpr;
 

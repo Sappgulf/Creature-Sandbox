@@ -1,5 +1,6 @@
 import { clamp } from './utils.js';
 import { assetLoader } from './asset-loader.js';
+import { habitatLayoutKey, paintHabitatRaster } from './habitat-terrain.js';
 
 const LANDSCAPE_LANDMARKS = Object.freeze([
   { u: 0.39, v: 0.39, radius: 170, fallbackFrame: 4 },
@@ -15,87 +16,19 @@ const pendingDecorationRequests = new Set();
 
 // Legible, quiet ground; specialized inspection palettes retain their dark field.
 const DARK_FIELD = '#020304';
-const FIELD_GROUND = '#263d31';
-const PALETTE = {
-  grassland: [64, 86, 58],
-  meadow: [76, 95, 61],
-  forest: [42, 67, 52],
-  jungle: [41, 72, 53],
-  swamp: [45, 70, 58],
-  wetland: [51, 77, 70],
-  water: [45, 72, 82],
-  ocean: [40, 58, 75],
-  mountain: [79, 78, 70],
-  tundra: [80, 91, 88],
-  desert: [105, 90, 65],
-  savanna: [91, 88, 61]
-};
-function useLightGround() {
+const FIELD_GROUND = '#3f5b35';
+export function useLightGround() {
   const mode = typeof document !== 'undefined' && document.body?.dataset?.readabilityMode;
   return !mode || mode === 'normal' || mode === 'cozy';
 }
-function drawHabitatGround(ctx, world, width, height) {
-  if (!world.getBiomeAt) return;
-  // One low-resolution map using the simulation's own habitat and elevation.
-  // It is upsampled onto the cached world layer, never sampled in the frame loop.
-  const cols = Math.max(2, Math.min(44, Math.ceil(world.width / 95)));
-  const rows = Math.max(2, Math.min(32, Math.ceil(world.height / 95)));
-  const terrain = document.createElement('canvas');
-  terrain.width = cols;
-  terrain.height = rows;
-  const tc = terrain.getContext('2d');
-  if (!tc) return;
-  const pixels = tc.createImageData(cols, rows),
-    types = [];
-  for (let y = 0; y < rows; y++)
-    for (let x = 0; x < cols; x++) {
-      const biome = world.getBiomeAt(((x + 0.5) * world.width) / cols, ((y + 0.5) * world.height) / rows) || {};
-      const rgb = PALETTE[biome.type] || PALETTE.grassland,
-        i = (y * cols + x) * 4;
-      const light = (Number(biome.elevation ?? 0.5) - 0.5) * 43;
-      for (let k = 0; k < 3; k++) pixels.data[i + k] = rgb[k] + light;
-      pixels.data[i + 3] = 255;
-      types[y * cols + x] = biome.type;
-    }
-  tc.putImageData(pixels, 0, 0);
-  ctx.drawImage(terrain, 0, 0, width, height);
-  // Sparse contours distinguish wet, rocky and grazing habitat even without hue.
-  ctx.lineWidth = 0.65;
-  ctx.strokeStyle = 'rgba(198,218,186,.2)';
-  ctx.beginPath();
-  for (let y = 0; y < rows; y++)
-    for (let x = 0; x < cols; x++) {
-      const type = types[y * cols + x],
-        phase = (x * 89 + y * 37) % 17;
-      const px = ((x + 0.18 + phase / 32) * width) / cols,
-        py = ((y + 0.15 + ((phase * 7) % 17) / 24) * height) / rows;
-      if (type === 'wetland' || type === 'water' || type === 'ocean') {
-        ctx.moveTo(px - 2, py);
-        ctx.quadraticCurveTo(px, py - 1, px + 3, py);
-      } else if (type === 'mountain' || type === 'tundra') {
-        ctx.moveTo(px - 2, py);
-        ctx.lineTo(px, py - 1.5);
-        ctx.lineTo(px + 2, py);
-      } else {
-        ctx.moveTo(px - 1.3, py - 1.3);
-        ctx.lineTo(px, py);
-        ctx.lineTo(px + 0.7, py - 2);
-      }
-    }
-  ctx.stroke();
-}
 const SEASON_TINT_SCALE = 0.25;
 
-// Ground mottling as a repeating world-space tile: one pattern fill per
-// frame, crisp at every zoom (world units map 1:1 to tile pixels).
-// Baked, world-space ground layer. The per-frame radial-gradient patch pass
-// was the most expensive thing on screen (tens of millions of software-
-// rasterized pixels per second); baking it once per season bucket and drawing
-// it as a single scaled image keeps the look and removes the frame cost.
-const terrainLayerCache = { key: '', canvas: null, pendingKey: '' };
+// The base is one bounded opaque world-space raster. Cache invalidation includes
+// every patch location and biome seed; a late build can never replace a newer map.
+const terrainLayerCache = { key: '', canvas: null, pendingKey: '', water: [] };
 
 function buildTerrainLayer(world, key) {
-  const scale = 0.2;
+  const scale = Math.min(0.39, Math.sqrt(2200000 / Math.max(1, world.width * world.height)));
   const width = Math.max(1, Math.round(world.width * scale));
   const height = Math.max(1, Math.round(world.height * scale));
   const canvas = document.createElement('canvas');
@@ -103,68 +36,29 @@ function buildTerrainLayer(world, key) {
   canvas.height = height;
   const layerCtx = canvas.getContext('2d');
   if (!layerCtx) return null;
-
-  if (useLightGround()) drawHabitatGround(layerCtx, world, width, height);
-  // Meadows always show where the herd can graze.
-  const meadows = world.ecosystem?.foodPatches || [];
-  for (const patch of meadows) {
-    if (!Number.isFinite(patch.x) || !Number.isFinite(patch.y)) continue;
-    const fertility = clamp(Number(patch.fertility ?? 1), 0.5, 1.4);
-    const mx = patch.x * scale;
-    const my = patch.y * scale;
-    const mr = (patch.radius || 90) * 1.25 * scale;
-    const g = layerCtx.createRadialGradient(mx, my, mr * 0.05, mx, my, mr);
-    g.addColorStop(0, `rgba(150, 255, 170, ${(0.34 * fertility).toFixed(3)})`);
-    g.addColorStop(0.45, `rgba(64, 214, 150, ${(0.2 * fertility).toFixed(3)})`);
-    g.addColorStop(0.8, `rgba(40, 160, 120, ${(0.06 * fertility).toFixed(3)})`);
-    g.addColorStop(1, 'rgba(40, 160, 120, 0)');
-    layerCtx.fillStyle = g;
-    layerCtx.fillRect(mx - mr, my - mr, mr * 2, mr * 2);
-  }
-
+  let water = [];
+  if (useLightGround()) water = paintHabitatRaster(layerCtx, world, width, height);
   terrainLayerCache.key = key;
   terrainLayerCache.canvas = canvas;
+  terrainLayerCache.water = water;
   return canvas;
 }
 
-function getTerrainLayer(world) {
-  // Meadow layout is part of the key: the snapshot carries it a tick after the
-  // world is built, and a new sandbox must not keep the previous one's meadows.
-  const meadows = world.ecosystem?.foodPatches || [];
-  const firstMeadow = meadows[0];
-  const meadowLayout = firstMeadow
-    ? `${meadows.length}:${Math.round(firstMeadow.x)},${Math.round(firstMeadow.y)}`
-    : '0';
-  const key = [
-    Math.round(world.width),
-    Math.round(world.height),
-    world.biomeGenerator?.seed,
-    useLightGround(),
-    meadowLayout
-  ].join('|');
-  if (terrainLayerCache.key === key && terrainLayerCache.canvas) {
-    return terrainLayerCache.canvas;
-  }
+export function getTerrainLayer(world) {
+  const key = habitatLayoutKey(world) + '|' + useLightGround();
+  if (terrainLayerCache.key === key && terrainLayerCache.canvas) return terrainLayerCache.canvas;
   if (terrainLayerCache.pendingKey !== key) {
     terrainLayerCache.pendingKey = key;
     const build = () => {
       if (terrainLayerCache.pendingKey !== key) return;
       terrainLayerCache.pendingKey = '';
-      if (terrainLayerCache.key === key) return;
-      buildTerrainLayer(world, key);
+      if (key !== habitatLayoutKey(world) + '|' + useLightGround()) return;
+      if (terrainLayerCache.key !== key) buildTerrainLayer(world, key);
     };
-    // Delay the bake past first paint / world-ready so it never lands inside
-    // the startup long-task window.
-    const schedule = () => {
-      if (typeof requestIdleCallback === 'function') {
-        requestIdleCallback(build, { timeout: 1500 });
-      } else {
-        build();
-      }
-    };
-    setTimeout(schedule, 700);
+    const schedule = () =>
+      typeof requestIdleCallback === 'function' ? requestIdleCallback(build, { timeout: 1200 }) : build();
+    setTimeout(schedule, 300);
   }
-  // Draw the previous layer until the new one is ready.
   return null;
 }
 
@@ -227,142 +121,59 @@ export function getBiomeTint(biomeType) {
 
 export function drawBiomeBase(renderer, ctx, _world) {
   const bounds = renderer._viewBounds;
-
-  // Opaque base fill for the whole view: the living ground tone (mid-tone of
-  // the baked terrain gradient) rather than the near-black canvas color, so
-  // zoomed-out views read as endless field instead of a lit box floating in
-  // a void. Parallax layers draw on top of this fill (and below
-  // drawBiomeDetail) so the depth layers stay visible instead of being
-  // painted over. The baked meadow layer sits on top within the world bounds.
   ctx.fillStyle = useLightGround() ? FIELD_GROUND : DARK_FIELD;
-  const visibleWidth = bounds.x2 - bounds.x1;
-  const visibleHeight = bounds.y2 - bounds.y1;
-  const extendAmount = Math.max(visibleWidth, visibleHeight) * 2;
-  ctx.fillRect(
-    bounds.x1 - extendAmount,
-    bounds.y1 - extendAmount,
-    visibleWidth + extendAmount * 2,
-    visibleHeight + extendAmount * 2
-  );
+  ctx.fillRect(bounds.x1, bounds.y1, bounds.x2 - bounds.x1, bounds.y2 - bounds.y1);
 }
 
 export function drawBiomeDetail(renderer, ctx, world) {
-  // Terrain and meadows share a single cached image beneath weather and lighting.
-  if (renderer.camera.zoom > 0.18) {
-    const layer = getTerrainLayer(world);
-    if (layer) {
-      ctx.drawImage(layer, 0, 0, world.width, world.height);
-    }
-  }
+  if (!useLightGround()) return false;
+  const layer = getTerrainLayer(world);
+  if (!layer) return false;
+  // Submit only the visible crop instead of resampling the entire world.
+  const b = renderer._viewBounds;
+  const x = Math.max(0, b.x1),
+    y = Math.max(0, b.y1);
+  const w = Math.min(world.width, b.x2) - x,
+    h = Math.min(world.height, b.y2) - y;
+  if (w <= 0 || h <= 0) return false;
+  const sx = layer.width / world.width,
+    sy = layer.height / world.height;
+  ctx.drawImage(layer, x * sx, y * sy, w * sx, h * sy, x, y, w, h);
+  return true;
 }
 
-/**
- * Draw water biomes with animated wave effects
- */
-export function drawWaterBiomes(renderer, ctx, world) {
-  const bounds = renderer._viewBounds;
-  const zoom = renderer.camera.zoom;
-
+/** Natural water colour and texture are already in the terrain. Only sparse,
+ * batched ripple lines animate above it. Preserve the dark analysis palette. */
+export function drawWaterBiomes(renderer, ctx, world, natural = useLightGround()) {
+  const b = renderer._viewBounds,
+    zoom = renderer.camera.zoom;
   if (zoom < 0.25) return;
-
-  const worldTime = world.t || 0;
-  const sampleSize = Math.max(40, 100 / zoom);
-
-  const startX = Math.max(0, Math.floor(bounds.x1 / sampleSize) * sampleSize);
-  const startY = Math.max(0, Math.floor(bounds.y1 / sampleSize) * sampleSize);
-  const endX = Math.min(world.width, bounds.x2);
-  const endY = Math.min(world.height, bounds.y2);
-
-  ctx.save();
-
-  for (let y = startY; y < endY; y += sampleSize) {
-    for (let x = startX; x < endX; x += sampleSize) {
-      const biome = world.getBiomeAt(x, y);
-      if (biome?.type !== 'water') continue;
-
-      const depth = biome.depth || 0.5;
-      const isDeep = depth > 0.7;
-      const isShallow = depth < 0.3;
-
-      const baseColor = isDeep
-        ? 'rgba(30, 64, 175, 0.6)'
-        : isShallow
-          ? 'rgba(96, 165, 250, 0.45)'
-          : 'rgba(59, 130, 246, 0.5)';
-      ctx.fillStyle = baseColor;
-      ctx.fillRect(x, y, sampleSize, sampleSize);
-
-      if (zoom > 0.5) {
-        const waveOffset = Math.sin(worldTime * 2 + x * 0.02 + y * 0.01) * 0.5 + 0.5;
-        const waveAlpha = 0.1 + waveOffset * 0.15;
-
-        ctx.fillStyle = `rgba(147, 197, 253, ${waveAlpha})`;
-
-        const waveY = y + sampleSize * 0.3 + Math.sin(worldTime * 1.5 + x * 0.03) * sampleSize * 0.1;
-        ctx.beginPath();
-        ctx.moveTo(x, waveY);
-
-        for (let wx = x; wx < x + sampleSize; wx += 10) {
-          const wy = waveY + Math.sin(worldTime * 2 + wx * 0.05) * 3;
-          ctx.lineTo(wx, wy);
-        }
-
-        ctx.lineTo(x + sampleSize, y + sampleSize);
-        ctx.lineTo(x, y + sampleSize);
-        ctx.closePath();
-        ctx.fill();
-      }
-
-      if (zoom > 0.6) {
-        const t = worldTime * 0.4;
-        const cx = x + sampleSize / 2;
-        const cy = y + sampleSize / 2;
-
-        ctx.strokeStyle = `rgba(147, 197, 253, ${0.12 + Math.sin(t) * 0.04})`;
-        ctx.lineWidth = 1;
-
-        for (let i = 0; i < 3; i++) {
-          const offset = i * Math.PI * 0.66;
-          const radius = sampleSize * (0.2 + i * 0.12);
-          const driftX = Math.sin(t * 1.3 + offset) * 4;
-          const driftY = Math.cos(t * 0.9 + offset) * 4;
-
-          ctx.beginPath();
-          ctx.arc(cx + driftX, cy + driftY, radius, 0, Math.PI * 2);
-          ctx.stroke();
-        }
-      }
-
-      if (zoom > 0.7) {
-        ctx.fillStyle = `rgba(255, 255, 255, ${0.03 + Math.sin(worldTime * 3 + x * 0.1 + y * 0.1) * 0.02})`;
-        const ripplePhase = worldTime * 1.5 + x * 0.05 + y * 0.03;
-        const rippleCount = 2;
-        for (let r = 0; r < rippleCount; r++) {
-          const phase = ripplePhase + r * Math.PI;
-          const rx = x + sampleSize * 0.5 + Math.sin(phase) * sampleSize * 0.25;
-          const ry = y + sampleSize * 0.5 + Math.cos(phase * 0.7) * sampleSize * 0.2;
-          const rr = sampleSize * (0.08 + Math.sin(phase * 2) * 0.04);
-
-          ctx.beginPath();
-          ctx.arc(rx, ry, rr, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
-
-      if (zoom > 0.8 && !isShallow) {
-        ctx.strokeStyle = `rgba(186, 230, 253, ${0.08 + Math.sin(worldTime * 2.5 + x * 0.02) * 0.03})`;
-        ctx.lineWidth = 0.5;
-        ctx.beginPath();
-        const wlx = x + Math.sin(worldTime + x * 0.01) * sampleSize * 0.3;
-        ctx.moveTo(wlx, y);
-        ctx.lineTo(wlx + sampleSize * 0.4, y + sampleSize * 0.6);
-        ctx.lineTo(wlx + sampleSize * 0.1, y + sampleSize);
-        ctx.stroke();
-      }
+  const t = world.t || 0;
+  if (natural) {
+    if (renderer._reducedMotion || zoom < 0.5 || terrainLayerCache.key !== habitatLayoutKey(world) + '|true') return;
+    const water = terrainLayerCache.water;
+    ctx.strokeStyle = 'rgba(177,221,219,.26)';
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    for (const p of water) {
+      if (p.x < b.x1 || p.x > b.x2 || p.y < b.y1 || p.y > b.y2) continue;
+      const move = Math.sin(t * 0.9 + p.phase) * 4;
+      const x = p.x + move,
+        y = p.y + Math.cos(t * 0.7 + p.phase) * 3;
+      ctx.moveTo(x - p.size * 0.16, y);
+      ctx.quadraticCurveTo(x, y - 2, x + p.size * 0.16, y);
     }
+    ctx.stroke();
+    return;
   }
-
-  ctx.restore();
+  // Non-natural inspection palettes still identify real water.
+  const size = Math.max(50, 100 / zoom);
+  ctx.fillStyle = 'rgba(52,101,151,.52)';
+  ctx.beginPath();
+  for (let y = Math.max(0, Math.floor(b.y1 / size) * size); y < Math.min(world.height, b.y2); y += size)
+    for (let x = Math.max(0, Math.floor(b.x1 / size) * size); x < Math.min(world.width, b.x2); x += size)
+      if (['water', 'ocean'].includes(world.getBiomeAt(x, y)?.type)) ctx.rect(x, y, size, size);
+  ctx.fill();
 }
 
 /**

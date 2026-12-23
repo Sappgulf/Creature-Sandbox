@@ -90,7 +90,10 @@ for (const [label, engine, touch, w, h] of [
     await tap('#ctrl-more');
     await tap('#menu-god-mode');
     await tap('#god-tool-food');
-    await p.waitForFunction(() => gameState.godModeActive);
+    // Wait for both the actual God state and the next UI synchronization.
+    await p.waitForFunction(
+      () => gameState.godModeActive && document.getElementById('ctrl-inspect').getAttribute('aria-pressed') === 'false'
+    );
     assert.equal((await snapshot()).marked, 'false');
     await tap('#ctrl-inspect');
     await expectObserve();
@@ -114,6 +117,14 @@ for (const [label, engine, touch, w, h] of [
     await fieldTap();
     await p.waitForTimeout(160);
     assert.ok((await snapshot()).food > food);
+    // Resource painting must update the actual spatial index while paused,
+    // not just increment the count while leaving the new food invisible.
+    await p.waitForFunction(before => {
+      if (!gameState.paused || world.food.length <= before) return false;
+      return world.food
+        .slice(before)
+        .every(f => world.foodGrid.queryRect(f.x - 1, f.y - 1, f.x + 1, f.y + 1).includes(f));
+    }, food);
     await tap('#field-subject');
     await expectObserve();
     const originalProps = (await snapshot()).props;
