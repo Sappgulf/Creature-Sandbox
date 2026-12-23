@@ -26,6 +26,18 @@ Entries before March 2026 use older `### Notes` / `### Added` / `### Changed` he
 
 ## [UNRELEASED]
 
+### 2026-12-23 — expedition-retries-and-touch-clearance — Planned
+
+- **Issues:** An advanced collapse lost its failure reason after the toast; after the time goal, players could not tell which threshold prevented a win. A finish labeled population as a misleading survival percentage. On a 320px touch viewport the opening banner grew to 136px; Station Index clipped Settings, and the landscape dossier extended above the screen.
+- **Root causes:** Failure evidence was discarded with active run state; threshold tests were disconnected from the field HUD; outcome scoring reused the population/target ratio as a display statistic. Width-only mobile layout rules omitted rotated phones, and scrolling removed the journal's Close control.
+- **Fixes:** Persist the terminal failed reading separately from sandbox progress, make Retry explicit before replacing a habitat, expose actual requirement and finish readings, compact the phone banner/navigation and landscape dossier, and keep journal controls reachable during scrolling.
+- **Verification:** Red-to-green expedition lifecycle assertions, compact/typical/landscape real touch geometry and placement probes, and browser save/load/retry confirmation checks; full local release matrix.
+
+### 2026-12-23 — expedition-retries-and-touch-clearance — Implemented
+
+- **Issues → Root causes → fixes:** The same expedition requirement readings now decide completion and are displayed in Field Notes. Failed attempts retain their reason, time and measured population when the habitat proceeds, and the outcome card never invents a medal. Confirmation guards Retry and leaves existing rotating save slots/preferences untouched. Finish cards display actual living population against the objective, plus measured food and stress. A 320px phone gets an uncluttered summary row and five reachable Station Index tabs; the landscape card retains glanceable state and its close button without covering the world. Field Notes keeps Close/navigation sticky with safe-area margins.
+- **Verification:** Added tests for a saved failed receipt, the actual 82/58 stress blocker, and 32/25 alive at finish. Added mobile geometry and exact-one-creature placement proof, and fixture-assisted terminal readings exercised through actual UI retry, download and load controls. No new scenario setup, save schema or paid service.
+
 ### 2026-12-23 — expedition-pace-and-receipts — Planned
 
 - **Issues:** Long guided runs buried the timer and target. The normal food/family flow silently disagreed with the guided steps, result copy drifted after a clear, and a resumed drought could restart its season.

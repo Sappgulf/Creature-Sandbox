@@ -1745,7 +1745,7 @@ export async function initializeApp() {
             setElementHidden(homePage, true);
             setHomePageActive(false);
             gameState.startGame();
-            if (playableScenarios.getActiveScenario()) {
+            if (playableScenarios.getActiveScenario() || playableScenarios.getSnapshot()?.failure) {
               document.body.classList.add('expedition-entry');
               tutorial?.suspend?.();
               uiController?.setSessionMetaVisible?.(false);
@@ -2134,6 +2134,7 @@ export async function initializeApp() {
 
   // Start new game
   function startNewGame() {
+    playableScenarios?.clearFailure?.();
     moments?.resetHabitat?.();
     // Clear stale session/UI state first: curiosity prompts, god/watch mode,
     // spawn mode, selection and debug flags used to leak across sessions and

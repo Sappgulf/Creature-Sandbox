@@ -334,11 +334,11 @@
     <div id="field-banner"><span id="field-mark" aria-hidden="true">◉</span><div><small id="field-kicker">LIVE HABITAT</small><strong id="field-prompt">Choose an animal to observe.</strong></div><button id="field-subject" hidden aria-label="Inspect highlighted animal"><span aria-hidden="true">⌖</span> Inspect</button><button id="field-notes-open" aria-haspopup="dialog">Field notes</button></div>
     <span id="field-target-mark" hidden aria-hidden="true"></span>
   </section>
-  <dialog id="field-notes" aria-labelledby="field-title"><div class="field-page"><header><div><small>NATURAL HISTORY STATION</small><h2 id="field-title">Field notes</h2></div><button id="field-close" aria-label="Close field notes">Close</button></header>
-    <nav aria-label="Field notes sections"><button data-field-tab="observe" aria-pressed="true">Observe</button><button data-field-tab="family" aria-pressed="false">Family</button><button data-field-tab="compare" aria-pressed="false">Compare</button></nav>
+  <dialog id="field-notes" aria-labelledby="field-title"><div class="field-page"><div class="field-tabs-header"><header><div><small>NATURAL HISTORY STATION</small><h2 id="field-title">Field notes</h2></div><button id="field-close" aria-label="Close field notes">Close</button></header>
+    <nav aria-label="Field notes sections"><button data-field-tab="observe" aria-pressed="true">Observe</button><button data-field-tab="family" aria-pressed="false">Family</button><button data-field-tab="compare" aria-pressed="false">Compare</button></nav></div>
     <section data-field-page="observe">
       <section id="field-expedition" hidden aria-label="Expedition progress">
-        <h3>Expedition</h3><p id="field-goals"></p><p id="field-progress" class="field-kit"></p>
+        <h3>Expedition</h3><p id="field-goals"></p><p id="field-progress" class="field-kit"></p><ul id="field-goal-list" aria-label="Expedition goals"></ul>
         <div class="field-actions"><button id="field-pace" type="button">Watch at 4×</button><button id="field-finish" type="button" hidden>See result</button></div>
       </section>
       <h3>Make one change</h3><p>Choose an animal, then feed its patch or create a quiet refuge. Notes record what actually happens nearby, not what the tool promises.</p>

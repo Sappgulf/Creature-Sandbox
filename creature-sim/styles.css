@@ -7599,7 +7599,7 @@ body.drawer-open #field-station {
   bottom: -12px;
   left: 50%;
 }
-body.expedition-entry #field-banner {
+:is(body.expedition-entry, body.field-run-visible) #field-banner {
   background: #112a25f7;
   left: 50%;
   transform: translateX(-50%);
@@ -7609,12 +7609,12 @@ body.expedition-entry #field-banner {
   border-radius: 14px;
   box-sizing: border-box;
 }
-body.expedition-entry #field-banner > div {
+:is(body.expedition-entry, body.field-run-visible) #field-banner > div {
   display: block;
   flex: 1;
   min-width: 0;
 }
-body.expedition-entry #field-mark {
+:is(body.expedition-entry, body.field-run-visible) #field-mark {
   display: block;
   border: 1px solid #68947e;
   color: var(--field-leaf);
@@ -7640,8 +7640,8 @@ body.expedition-entry #field-mark {
   font-size: 13px;
   font-weight: 600;
 }
-body.expedition-entry #objective-rail,
-body.expedition-entry #interaction-hint {
+:is(body.expedition-entry, body.field-run-visible) #objective-rail,
+:is(body.expedition-entry, body.field-run-visible) #interaction-hint {
   display: none !important;
 }
 #field-notes {
@@ -7841,16 +7841,16 @@ body .home-actions .hidden {
   outline-offset: 2px;
 }
 @media (max-width: 620px) {
-  body:not(.expedition-entry) #field-banner {
+  body:not(.expedition-entry):not(.field-run-visible) #field-banner {
     top: auto;
     bottom: calc(96px + env(safe-area-inset-bottom));
     left: 9px;
   }
-  body.expedition-entry #field-banner {
+  :is(body.expedition-entry, body.field-run-visible) #field-banner {
     gap: 7px;
     top: max(7px, env(safe-area-inset-top));
   }
-  body.expedition-entry #field-mark {
+  :is(body.expedition-entry, body.field-run-visible) #field-mark {
     display: none;
   }
   #field-prompt {
@@ -8039,3 +8039,32 @@ body .home-actions .hidden {
   cursor: progress;
   transform: none;
 }
+
+#field-goal-list { list-style: none; margin:8px 0; padding:0; display:grid; gap:4px; }
+#field-goal-list li { padding:5px 8px; border:1px solid #bacdb8; border-radius:7px; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
+#field-goal-list li[data-met="true"] { background:#e3eddb; }
+#field-goal-list li[data-met="false"] { background:#f9eed6; }
+
+/* Mobile field journal: keep the habitat readable even on short, rotated phones. */
+#field-notes .field-tabs-header { position:sticky; top:0; z-index:2; background:var(--field-paper); padding-bottom:6px; }
+#field-notes .field-tabs-header header { margin-bottom:8px; }
+#field-notes .field-tabs-header nav { position:static; }
+#field-notes { width:min(570px, calc(100vw - max(12px, env(safe-area-inset-left)) - max(12px, env(safe-area-inset-right)))); max-height:calc(100dvh - max(16px, env(safe-area-inset-top)) - max(16px, env(safe-area-inset-bottom))); }
+@media (max-width:360px) {
+  :is(body.expedition-entry,body.field-run-visible) #field-banner:has(#field-subject:not([hidden])) { display:grid; grid-template-columns:1fr auto auto; gap:4px; padding:7px 9px; }
+  :is(body.expedition-entry,body.field-run-visible) #field-banner:has(#field-subject:not([hidden])) > div { grid-column:1/-1; }
+  :is(body.expedition-entry,body.field-run-visible) #field-banner:has(#field-subject:not([hidden])) #field-subject { grid-column:2; }
+  #station-nav { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); overflow:visible; gap:3px; padding:3px 5px 9px; }
+  #station-nav button { min-width:0; min-height:44px; padding:4px 1px; font-size:11px; }
+}
+@media (pointer:coarse) { #selected-info .selected-close { width:44px; height:44px; } }
+body.mobile-landscape-ui #selected-info { position:fixed; inset:auto auto calc(84px + env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left)); width:min(252px,32vw); max-width:32vw; box-sizing:border-box; padding:6px; gap:3px; }
+body.mobile-landscape-ui #selected-info :is(.metrics,.memory-trail,.hint,.subline.compact-meta,.subline.quirks,.muted.tiny) { display:none; }
+body.mobile-landscape-ui #selected-info .selected-close { width:44px; height:44px; }
+body.mobile-landscape-ui #selected-info .state-tags span:nth-child(n+5) { display:none; }
+body.mobile-landscape-ui #selected-info.selected-empty { display:none; }
+body.mobile-landscape-ui #hud-bottom-right { position:fixed; inset:auto max(12px,env(safe-area-inset-right)) calc(84px + env(safe-area-inset-bottom)) auto; width:min(360px,42vw); margin:0; }
+body.mobile-landscape-ui #stats { width:100%; min-width:0; padding:6px 8px; gap:6px; font-size:11px; }
+
+body.mobile-landscape-ui #selected-info .state-tags { gap:3px; }
+body.mobile-landscape-ui #selected-info .state-tags span { padding:2px 5px; }

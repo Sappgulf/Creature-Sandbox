@@ -291,8 +291,15 @@ export function buildObjectiveRail(playableSnapshot = null, goals = []) {
 }
 
 export function buildScenarioResult(snapshot = null) {
-  if (!snapshot?.active) return null;
-  const metrics = snapshot.metrics || {};
+  if (!snapshot?.active && snapshot?.failure) snapshot = snapshot.failure;
+  else if (!snapshot?.active) return null;
+  const metrics = { ...(snapshot.metrics || {}) };
+  if (snapshot.state === 'complete' && snapshot.result) {
+    metrics.alive = snapshot.result.alive ?? metrics.alive;
+    metrics.food = snapshot.result.food ?? metrics.food;
+    metrics.averageStress = snapshot.result.stress ?? metrics.averageStress;
+    metrics.foodPerCreature = metrics.alive ? metrics.food / metrics.alive : 0;
+  }
   const state = snapshot.state || 'running';
   const progress = Math.round(clamp(Number(snapshot.progress ?? 0), 0, 100));
   const survival = Math.round(
@@ -306,17 +313,23 @@ export function buildScenarioResult(snapshot = null) {
     metrics.props ? 'Props' : null
   ].filter(Boolean);
   const score =
-    snapshot.result?.score ?? Math.round(clamp(survival * 0.45 + foodStability * 0.25 + stressScore * 0.3, 0, 100));
+    state === 'failed'
+      ? null
+      : (snapshot.result?.score ??
+        Math.round(clamp(survival * 0.45 + foodStability * 0.25 + stressScore * 0.3, 0, 100)));
   const medal =
-    snapshot.result?.medal ?? (score >= 90 ? 'Gold' : score >= 72 ? 'Silver' : score >= 55 ? 'Bronze' : 'Practice');
+    state === 'failed'
+      ? null
+      : (snapshot.result?.medal ??
+        (score >= 90 ? 'Gold' : score >= 72 ? 'Silver' : score >= 55 ? 'Bronze' : 'Practice'));
   const scenarioName = snapshot.scenario?.name || 'Scenario';
   const label =
     state === 'complete' ? `${medal} finish` : state === 'failed' ? 'Run failed' : `${progress}% in progress`;
   const summary =
     state === 'complete'
-      ? `${scenarioName} finished with ${metrics.alive || 0} creatures and ${foodStability}% food stability.`
+      ? `${scenarioName} finished with ${metrics.alive || 0} living creatures.`
       : state === 'failed'
-        ? `${scenarioName} ended early. Reset with a safer recipe or reduce pressure.`
+        ? `${scenarioName} ended early. ${snapshot.reason || 'The ecosystem collapsed.'}`
         : `${scenarioName} is active. Keep survival, food, and stress inside the target range.`;
   const nextAction =
     snapshot.director?.nextAction ||
@@ -324,13 +337,31 @@ export function buildScenarioResult(snapshot = null) {
       ? 'Save the seed or try a harder scenario.'
       : 'Follow the active objective and react to the next pressure point.');
   const statCards = [
-    { id: 'survival', label: 'Survival', value: `${survival}%`, tone: survival >= 100 ? 'stable' : 'watch' },
-    { id: 'food', label: 'Food', value: `${foodStability}%`, tone: foodStability >= 55 ? 'stable' : 'watch' },
-    { id: 'stress', label: 'Stress', value: `${stressScore}%`, tone: stressScore >= 60 ? 'stable' : 'watch' }
+    {
+      id: 'survival',
+      label: 'Alive / goal',
+      value: `${metrics.alive || 0} / ${snapshot.scenario?.minAlive || 25}`,
+      tone: survival >= 100 ? 'stable' : 'watch'
+    },
+    {
+      id: 'food',
+      label: 'Food reserve',
+      value: snapshot.scenario?.minFood
+        ? `${metrics.food || 0} / ${snapshot.scenario.minFood}`
+        : `${metrics.food || 0}`,
+      tone: foodStability >= 55 ? 'stable' : 'watch'
+    },
+    {
+      id: 'stress',
+      label: 'Avg stress',
+      value: Number(metrics.averageStress || 0).toFixed(1),
+      tone: stressScore >= 60 ? 'stable' : 'watch'
+    }
   ];
   return {
     scenarioId: snapshot.scenario?.id || null,
     scenarioName,
+    seconds: Math.floor(snapshot.elapsed || 0),
     survival,
     foodStability,
     stressScore,

@@ -122,8 +122,14 @@ export class UpgradeController {
       if (action === 'readability') this.setReadabilityMode(value);
       if (action === 'quick-action') this.runQuickAction(value);
       if (action === 'start-scenario') {
+        if (
+          !window.confirm(
+            'Start a fresh expedition? This replaces the current habitat. Use Save Game in the Station index first if you want to keep a file copy. Existing preferences and earned records are kept.'
+          )
+        )
+          return;
         this.startScenario(value);
-        this.renderPanel();
+        this.setPanelVisible(false);
         return;
       }
       if (action === 'focus-result') {
@@ -218,7 +224,7 @@ export class UpgradeController {
       nickname: selected ? this.nicknames?.[selected.id] || '' : '',
       scenario: playable?.scenario?.id || null,
       scenarioState: playable?.state || null,
-      result: result ? `${result.state}:${result.score}:${result.medal}` : null,
+      result: result ? `${result.state}:${result.score}:${result.medal}:${result.seconds}:${result.summary}` : null,
       history: history.map(item => `${item.scenarioId}:${item.score}:${item.medal}:${item.completedAt}`).join('|'),
       discoveries: this.discoveryJournal.length,
       seeds: this.seedGallery.length,
@@ -567,7 +573,10 @@ export class UpgradeController {
   }
 
   startScenario(id) {
-    const snapshot = this.playableScenarios?.startScenario?.(id, { announce: true }) ?? null;
+    const snapshot =
+      this.uiController?.gameDirector?.startScenario?.(id, { announce: true }) ||
+      this.playableScenarios?.startScenario?.(id, { announce: true }) ||
+      null;
     this.uiController?.updateSessionMetaVisibility?.();
     this.uiController?.renderPlayableDirector?.(snapshot);
     return snapshot;
@@ -870,7 +879,7 @@ export class UpgradeController {
       <div class="scenario-result-card" data-state="${escapeHtml(result.state)}">
         <div class="scenario-result-head">
           <span>${escapeHtml(result.label)}</span>
-          <strong>${escapeHtml(result.medal)} · ${Number(result.score) || 0}</strong>
+          <strong>${result.state === 'failed' ? 'No medal awarded' : `${escapeHtml(result.medal)} · ${Number(result.score) || 0}`}</strong>
         </div>
         <p>${escapeHtml(result.summary)}</p>
         <div class="scenario-result-stats">

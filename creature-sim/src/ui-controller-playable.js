@@ -84,6 +84,13 @@ export function applyUiPlayableMethods(UIController) {
     // is discarded by startScenario, so it must be left explicitly first.
     const current = this.playableScenarios.getSnapshot?.();
     if (current?.active && current?.state === 'running') return;
+    if (
+      (current?.failure || current?.state === 'complete') &&
+      !window.confirm(
+        'Start a fresh expedition? This replaces the current habitat. Use Save Game in the Station index first if you want to keep a file copy. Existing preferences and earned records are kept.'
+      )
+    )
+      return;
     const select = domCache.get('playableScenarioSelect');
     const id = select?.value || this.playableScenarios.getScenarios()[0]?.id;
     const snapshot = this.gameDirector?.startScenario?.(id) || this.playableScenarios.startScenario(id);
@@ -101,7 +108,7 @@ export function applyUiPlayableMethods(UIController) {
       ? snapshot.playable
       : snapshot || directorSnapshot?.playable || this.playableScenarios.getSnapshot();
     const scenario = data.scenario;
-    const director = data.director || {};
+    const director = data.failure?.director || data.director || {};
     const metrics = data.metrics || {};
     const progress = Math.max(0, Math.min(100, Number(data.progress || 0)));
     const artFrame = Math.max(0, Math.min(6, Number(scenario?.artFrame || 0)));
@@ -134,7 +141,9 @@ export function applyUiPlayableMethods(UIController) {
 
     const stateLabel = data.active
       ? `${renderIcon(scenario.icon, { className: 'director-state-glyph' })} ${escapeHtml(scenario.name)} · ${formatTime(data.elapsed)} / ${formatTime(data.targetSeconds)}`
-      : 'Pick a scenario to start a real run';
+      : data.failure
+        ? `${escapeHtml(data.failure.scenario.name)} · Ended at ${formatTime(data.failure.elapsed)}`
+        : 'Pick a scenario to start a real run';
 
     const guidedStates = this._getGuidedLoopStates(data);
     const guidedDoneCount = guidedStates ? guidedStates.filter(Boolean).length : 0;

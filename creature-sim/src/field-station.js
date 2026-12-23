@@ -149,7 +149,7 @@ export function installFieldStation({
   function open() {
     if (!dialog.open) {
       dialog.showModal();
-      tab(panel);
+      tab(playableScenarios.getSnapshot()?.failure ? 'observe' : panel);
     }
   }
   el('field-notes-open').onclick = open;
@@ -281,19 +281,26 @@ export function installFieldStation({
       camera.followTarget = null;
     }
     lastFamilyCount = root == null ? null : activeFamily.length;
-    const scenario = run?.scenario,
-      snapshot = playableScenarios.getSnapshot(),
-      guide = !!document.body.classList.contains('expedition-entry');
+    const latest = playableScenarios.getSnapshot();
+    const snapshot = latest.active ? latest : latest.failure || latest;
+    const scenario = snapshot.scenario;
+    const guide = !!document.body.classList.contains('expedition-entry');
+    document.body.classList.toggle('field-run-visible', !!scenario);
     const alive = herd.reduce((n, animal) => n + (animal && animal.alive !== false ? 1 : 0), 0);
     const complete = snapshot.state === 'complete' && !!scenario;
+    const failed = snapshot.state === 'failed' && !!scenario;
+    const ended = complete || failed;
     const clock = formatExpeditionTime(snapshot.elapsed);
     const goalTime = formatExpeditionTime(snapshot.targetSeconds);
-    const waitingOnGoals = !complete && !!scenario && snapshot.elapsed >= snapshot.targetSeconds;
+    const waitingOnGoals = !ended && !!scenario && snapshot.elapsed >= snapshot.targetSeconds;
+    const blockers = (snapshot.requirements || []).filter(r => !r.met);
     const runClock = complete
       ? 'Complete · ' + clock
-      : waitingOnGoals
-        ? 'Goals still open · ' + clock
-        : clock + ' / ' + goalTime;
+      : failed
+        ? 'Ended · ' + clock
+        : waitingOnGoals
+          ? 'Goals still open · ' + clock
+          : clock + ' / ' + goalTime;
     note(
       'field-kicker',
       scenario ? scenario.name.toUpperCase() + ' · ' + runClock : 'LIVING HABITAT / ' + alive + ' animals'
@@ -302,17 +309,19 @@ export function installFieldStation({
       'field-prompt',
       complete
         ? `${snapshot.result?.medal || 'Expedition'} finish. Open notes for the result.`
-        : waitingOnGoals
-          ? snapshot.director.nextAction
-          : !selected
-            ? 'Inspect a creature to meet the herd.'
-            : action
-              ? observation()
-              : root != null
-                ? 'Following family #' + root + '. Open notes to compare futures.'
-                : '#' + selected.id + ' · ' + traitLabel(selected) + '. Open notes to help or follow.'
+        : failed
+          ? `${snapshot.metrics.alive} alive at collapse. Open notes for reason and retry.`
+          : waitingOnGoals && blockers[0]
+            ? `${blockers[0].label}: ${blockers[0].value}. Open notes for goals.`
+            : !selected
+              ? 'Inspect a creature to meet the herd.'
+              : action
+                ? observation()
+                : root != null
+                  ? 'Following family #' + root + '. Open notes to compare futures.'
+                  : '#' + selected.id + ' · ' + traitLabel(selected) + '. Open notes to help or follow.'
     );
-    subject.hidden = !guide || !c || !!selected || dialog.open || gameState.watchModeEnabled;
+    subject.hidden = !(guide || scenario) || !c || !!selected || dialog.open || gameState.watchModeEnabled || failed;
     const marker = el('field-target-mark');
     marker.hidden = subject.hidden;
     if (!subject.hidden) {
@@ -379,16 +388,33 @@ export function installFieldStation({
     if (panel === 'observe') {
       el('field-expedition').hidden = !scenario;
       if (scenario) {
-        el('field-pace').hidden = complete || !controlStrip || !!controlStrip.mobilePrefs?.batterySaver;
-        el('field-finish').hidden = !complete;
+        el('field-pace').hidden = ended || !controlStrip || !!controlStrip.mobilePrefs?.batterySaver;
+        el('field-finish').hidden = !ended;
+        note('field-finish', failed ? 'See outcome & retry' : 'See result');
         note('field-pace', gameState.fastForward === 4 ? 'Return to 1×' : 'Watch at 4×');
         note('field-goals', scenario.objective);
         note(
           'field-progress',
           complete
             ? `Recorded at ${clock} · ${snapshot.metrics.alive} animals alive · ${snapshot.result?.medal || 'Finished'}`
-            : `${runClock} simulated · ${alive} alive · ${gameState.paused ? 'Paused' : gameState.fastForward + '× pace'}`
+            : failed
+              ? `Ended at ${clock}. ${snapshot.reason}`
+              : `${runClock} simulated · ${alive} alive · ${gameState.paused ? 'Paused' : gameState.fastForward + '× pace'}`
         );
+        const goalList = el('field-goal-list'),
+          readings = snapshot.requirements || [];
+        const key = JSON.stringify(readings);
+        if (goalList.dataset.signature !== key) {
+          goalList.dataset.signature = key;
+          goalList.replaceChildren(
+            ...readings.map(r => {
+              const li = document.createElement('li');
+              li.dataset.met = String(r.met);
+              li.textContent = `${r.met ? 'Met' : 'Open'} · ${r.label}: ${r.value}`;
+              return li;
+            })
+          );
+        }
       }
       const wait = Math.max(0, Math.ceil(nextSupplyAt - world.t));
       el('field-feed').disabled = el('field-refuge').disabled = wait > 0 || !c;

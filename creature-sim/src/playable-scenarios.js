@@ -466,6 +466,33 @@ export function buildScenarioObjectives(scenario) {
   return goals;
 }
 
+// Actual scenario thresholds drive both completion and the player-facing list.
+export function buildExpeditionRequirements(scenario, metrics, elapsed) {
+  const fields = {
+    survival_time: ['Time', 'elapsed'],
+    population: ['Alive', 'alive'],
+    predator_count: ['Predators', 'predators'],
+    food_available: ['Food', 'food'],
+    variant_alive: ['Variant roles', 'variants'],
+    baby_count: ['Babies', 'babies'],
+    prop_places: ['Props placed', 'propPlacements'],
+    lineage_generation: ['Generation', 'maxGeneration'],
+    stress_cap: ['Stress', 'averageStress']
+  };
+  return buildScenarioObjectives(scenario).map(goal => {
+    const [label, key] = fields[goal.type];
+    const actual = key === 'elapsed' ? elapsed : Number(metrics[key] || 0),
+      cap = goal.type === 'stress_cap';
+    const value =
+      key === 'elapsed'
+        ? `${formatExpeditionTime(actual)} / ${formatExpeditionTime(goal.target)}`
+        : cap
+          ? `${Math.ceil(actual * 10) / 10} / max ${goal.target}`
+          : `${actual} / ${goal.target}`;
+    return { id: goal.id, label, value, met: cap ? actual <= goal.target : actual >= goal.target };
+  });
+}
+
 export class PlayableScenarios {
   constructor({
     world,
@@ -488,6 +515,7 @@ export class PlayableScenarios {
     this.autoDirector = autoDirector;
     this.upgradeController = upgradeController;
     this.activeRun = null;
+    this.lastFailure = null;
     this.lastSnapshot = this._emptySnapshot();
     this._updateTimer = 0;
     this.progress = this._loadProgress();
@@ -508,6 +536,7 @@ export class PlayableScenarios {
     const scenario = PLAYABLE_SCENARIOS.find(item => item.id === id) || PLAYABLE_SCENARIOS[0];
     if (!this.world) return null;
 
+    this.lastFailure = null;
     this.moments?.resetHabitat?.();
     this._resetWorldForScenario(scenario);
     this._applyTuning(scenario);
@@ -603,6 +632,7 @@ export class PlayableScenarios {
   serialize() {
     return {
       progress: this.progress,
+      failure: this.lastFailure,
       activeRun: this.activeRun
         ? {
             id: this.activeRun.id,
@@ -633,9 +663,18 @@ export class PlayableScenarios {
     }
 
     const savedRun = data.activeRun;
+    const failure = data.failure;
+    this.lastFailure =
+      !savedRun?.id &&
+      failure?.state === 'failed' &&
+      failure.metrics &&
+      typeof failure.reason === 'string' &&
+      PLAYABLE_SCENARIOS.some(s => s.id === failure.scenario?.id)
+        ? failure
+        : null;
     if (!savedRun?.id) {
       this.activeRun = null;
-      this.lastSnapshot = this._emptySnapshot();
+      this.lastSnapshot = this._buildSnapshot();
       this._emitUpdate();
       return true;
     }
@@ -679,7 +718,8 @@ export class PlayableScenarios {
     this.lastSnapshot = data.lastSnapshot?.active
       ? {
           ...data.lastSnapshot,
-          scenario: { ...data.lastSnapshot.scenario, minAlive: scenario.minAlive },
+          scenario: { ...data.lastSnapshot.scenario, ...this._scenarioSummary(scenario) },
+          failure: null,
           guidedSteps: [...this.activeRun.guidedSteps]
         }
       : this._buildSnapshot();
@@ -698,6 +738,11 @@ export class PlayableScenarios {
         this.lastSnapshot.result = finish;
       }
     }
+    this.lastSnapshot.requirements = buildExpeditionRequirements(
+      scenario,
+      this.lastSnapshot.metrics || {},
+      this.lastSnapshot.elapsed || 0
+    );
     if (announce) {
       this.notifications?.show?.(`${scenario.icon} ${scenario.name} restored`, 'info', 2200);
     }
@@ -860,30 +905,41 @@ export class PlayableScenarios {
     this.activeRun.progress = progress;
     snapshot.progress = Math.round(progress * 100);
 
-    // A starter herd with living survivors can still be restocked and rescued.
-    // Preserve the collapse threshold for the advanced expeditions.
-    if (
-      (metrics.alive <= 0 && elapsed >= RUN_START_GRACE_SECONDS) ||
-      (!scenario.guidedLoop && elapsed > 20 && metrics.alive < Math.max(6, Math.floor((scenario.minAlive || 20) * 0.35)))
-    ) {
-      this._failRun('The ecosystem collapsed.');
+    const collapseThreshold = Math.max(6, Math.floor((scenario.minAlive || 20) * 0.35));
+    if (metrics.alive <= 0 && elapsed >= RUN_START_GRACE_SECONDS) {
+      this._failRun('No living creatures remained.');
       return;
     }
-
-    const complete =
-      elapsed >= scenario.targetSeconds &&
-      metrics.alive >= (scenario.minAlive || 0) &&
-      (!scenario.minFood || metrics.food >= scenario.minFood) &&
-      (!scenario.minPredators || metrics.predators >= scenario.minPredators) &&
-      (!scenario.maxStress || metrics.averageStress <= scenario.maxStress) &&
-      (!scenario.minVariants || metrics.variants >= scenario.minVariants) &&
-      (!scenario.minBabies || metrics.babies >= scenario.minBabies) &&
-      (!scenario.minProps || metrics.propPlacements >= scenario.minProps) &&
-      (!scenario.minGeneration || metrics.maxGeneration >= scenario.minGeneration);
-
+    if (!scenario.guidedLoop && elapsed > 20 && metrics.alive < collapseThreshold) {
+      this._failRun(`Only ${metrics.alive} creatures remained; this expedition collapses below ${collapseThreshold}.`);
+      return;
+    }
+    const complete = snapshot.requirements.every(r => r.met);
     if (complete) {
       this._completeRun();
     }
+  }
+
+  _scenarioSummary(scenario) {
+    return {
+      id: scenario.id,
+      icon: scenario.icon,
+      name: scenario.name,
+      fantasy: scenario.fantasy,
+      minAlive: scenario.minAlive,
+      minFood: scenario.minFood || null,
+      maxStress: scenario.maxStress || null,
+      objective: scenario.objective,
+      steps: scenario.steps || [],
+      guidedLoop: !!scenario.guidedLoop
+    };
+  }
+
+  clearFailure() {
+    if (!this.lastFailure) return;
+    this.lastFailure = null;
+    this.lastSnapshot = { ...this.lastSnapshot, failure: null };
+    this._emitUpdate();
   }
 
   _buildSnapshot() {
@@ -905,18 +961,9 @@ export class PlayableScenarios {
     return {
       active: !!this.activeRun,
       state: this.activeRun?.state || 'idle',
-      scenario: this.activeRun
-        ? {
-            id: scenario.id,
-            icon: scenario.icon,
-            name: scenario.name,
-            fantasy: scenario.fantasy,
-            minAlive: scenario.minAlive,
-            objective: scenario.objective,
-            steps: scenario.steps || [],
-            guidedLoop: !!scenario.guidedLoop
-          }
-        : null,
+      scenario: this.activeRun ? this._scenarioSummary(scenario) : null,
+      failure: this.lastFailure,
+      requirements: this.activeRun ? buildExpeditionRequirements(scenario, metrics, elapsed) : [],
       elapsed,
       targetSeconds: scenario.targetSeconds || 0,
       progress,
@@ -1052,7 +1099,20 @@ export class PlayableScenarios {
   _failRun(reason) {
     this.activeRun.failed = true;
     this.activeRun.state = 'failed';
-    this.lastSnapshot = this._buildSnapshot();
+    const ended = this._buildSnapshot();
+    this.lastFailure = {
+      ...ended,
+      active: false,
+      failure: null,
+      reason,
+      director: {
+        level: 'critical',
+        headline: 'Expedition ended',
+        why: reason,
+        nextAction: 'Keep observing or retry in a fresh habitat.'
+      }
+    };
+    this.lastSnapshot = { ...ended, failure: this.lastFailure };
     this.notifications?.show?.(`Scenario failed: ${reason}`, 'error', 4200);
     this._emitUpdate();
 
@@ -1098,6 +1158,8 @@ export class PlayableScenarios {
       active: false,
       state: 'idle',
       scenario: null,
+      failure: null,
+      requirements: [],
       elapsed: 0,
       targetSeconds: 0,
       progress: 0,
