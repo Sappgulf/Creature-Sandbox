@@ -36,6 +36,9 @@ for (const [label, engine, width, height, worker, touch] of [
       );
       await press('#field-close');
     }
+    await press('#field-subject');
+    const steps = await page.evaluate(() => JSON.parse(render_game_to_text()).playable.guidedSteps);
+    assert.ok(steps.includes('observe'), 'a real paused Inspect must credit Observe without waiting for a simulation tick');
     await press('#field-notes-open');
     await press('#field-feed');
     await page.waitForFunction(() => /Food patch/.test(document.querySelector('#field-observation').textContent));

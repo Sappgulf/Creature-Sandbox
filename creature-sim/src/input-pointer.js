@@ -855,6 +855,7 @@ export function applyInputPointerMethods(InputManager) {
   InputManager.prototype._selectCreatureWithCamera = function (creature, { preferZoom = 0.9 } = {}) {
     if (!creature) return;
     gameState.selectCreature(creature.id);
+    this.gameLoop?.playableScenarios?.recordGuidedStep('observe');
     this.tutorial?.trackSelection?.();
 
     this.camera.followMode = 'smooth-follow';

@@ -1663,6 +1663,7 @@ export class GameLoop {
       const creature = this.world?.getAnyCreatureById?.(id);
       if (!creature) return;
       gameState.selectCreature(creature.id);
+      this.playableScenarios?.recordGuidedStep('observe');
       gameState.setInspectorVisible(true);
       this.camera?.focusOn?.(creature.x, creature.y);
       this.uiController?.updateInspectorVisibility?.();

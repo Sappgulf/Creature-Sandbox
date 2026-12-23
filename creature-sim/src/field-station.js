@@ -107,6 +107,8 @@ export function installFieldStation({
   function focusSubject(c) {
     if (!c) return;
     select(c);
+    // A fast or paused inspection is still a completed player action.
+    playableScenarios.recordGuidedStep('observe');
     camera.followMode = 'smooth-follow';
     camera.followTarget = c.id;
     camera.clearUserOverride();
