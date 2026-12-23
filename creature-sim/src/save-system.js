@@ -901,6 +901,7 @@ export class SaveSystem {
     for (const entry of data.childrenOf || []) {
       world.childrenOf.set(entry.parentId, new Set(entry.childIds));
     }
+    world.lineageTracker?.restoreParents?.(data.childrenOf);
 
     // Restore disasters
     if (world.disaster) {

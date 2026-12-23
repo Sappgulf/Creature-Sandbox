@@ -7657,6 +7657,14 @@ body.expedition-entry #interaction-hint {
   padding: 0;
   overflow: auto;
 }
+#field-expedition {
+  border-bottom: 1px solid #bacdb8;
+  padding-bottom: 12px;
+  margin-bottom: 12px;
+}
+#field-kicker {
+  font-variant-numeric: tabular-nums;
+}
 #field-notes::backdrop {
   background: #071d19a8;
 }

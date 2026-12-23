@@ -28,6 +28,7 @@ export class LineageTracker {
     this.heroGenerations = new Map();
     this.rootCache = new Map(); // Cache root lookups
     this.generationCache = new Map(); // Cache generation depths
+    this.parents = new Map();
   }
 
   reset() {
@@ -36,6 +37,7 @@ export class LineageTracker {
     this.heroGenerations.clear();
     this.rootCache.clear();
     this.generationCache.clear();
+    this.parents.clear();
   }
 
   /**
@@ -43,6 +45,7 @@ export class LineageTracker {
    * Accepts either (creature, world) or (creature, world, parent).
    */
   onCreatureBorn(creature, world, parent = null) {
+    if (creature?.id != null && creature.parentId !== undefined) this.parents.set(creature.id, creature.parentId);
     const parentCreature =
       parent || (creature?.parentId != null ? world?.getAnyCreatureById(creature.parentId) : null) || null;
     // Reuse existing noteBirth logic
@@ -54,9 +57,9 @@ export class LineageTracker {
    */
   onCreatureDied(creature, world = null) {
     if (!creature) return;
-    // Clear cached lineage/generation for this creature to avoid stale references
-    this.rootCache.delete(creature.id);
-    this.generationCache.delete(creature.id);
+    // Death stops observation, not ancestry. Descendants may outlive
+    // every earlier generation and still retain the same root and depth.
+    if (creature.parentId !== undefined) this.parents.set(creature.id, creature.parentId);
     // Optional: record a short death event
     if (world) {
       const rootId = this.getRoot(world, creature.id);
@@ -135,98 +138,59 @@ export class LineageTracker {
     }
   }
 
+  restoreParents(entries) {
+    const founders = new Set();
+    for (const { parentId, childIds } of Array.isArray(entries) ? entries : []) {
+      if (!Number.isFinite(parentId) || !Array.isArray(childIds)) continue;
+      founders.add(parentId);
+      for (const id of childIds) if (Number.isFinite(id)) this.parents.set(id, parentId);
+    }
+    // Complete saved relationship maps include every non-founder edge.
+    for (const id of founders) if (!this.parents.has(id)) this.parents.set(id, null);
+  }
+
+  resolveAncestry(world, id) {
+    const path = [];
+    const seen = new Set();
+    let node = id;
+    let depth = 0;
+    let root = id;
+    while (!seen.has(node)) {
+      if (this.rootCache.has(node) && this.generationCache.has(node)) {
+        root = this.rootCache.get(node);
+        depth = this.generationCache.get(node);
+        break;
+      }
+      seen.add(node);
+      const liveParent = world.getAnyCreatureById(node)?.parentId;
+      if (liveParent !== undefined) this.parents.set(node, liveParent);
+      const parent = this.parents.get(node);
+      if (parent === undefined) return { root: node, depth: path.length };
+      if (parent === null) {
+        root = node;
+        break;
+      }
+      if (seen.has(parent)) return { root: id, depth: 0 };
+      path.push(node);
+      node = parent;
+    }
+    // Start at the cached (or true) ancestor. Every traversed edge adds one,
+    // even when that ancestor has already been cached by a different animal.
+    this.rootCache.set(node, root);
+    this.generationCache.set(node, depth);
+    for (let i = path.length - 1; i >= 0; i--) {
+      this.rootCache.set(path[i], root);
+      this.generationCache.set(path[i], ++depth);
+    }
+    return { root, depth };
+  }
+
   getRoot(world, id) {
-    // Check cache first
-    if (this.rootCache.has(id)) {
-      return this.rootCache.get(id);
-    }
-
-    let current = world.getAnyCreatureById(id);
-    let last = current;
-    const path = [id]; // Track path to cache all intermediate nodes
-    // Worker snapshots omit `parentId` until the WORLD_EXTRAS merge. Caching a
-    // root derived from missing data locked lineages to the wrong founder even
-    // after the real ancestry arrived.
-    const dataComplete = !!current && current.parentId !== undefined;
-    const cachePath = rootId => {
-      if (!dataComplete) return;
-      for (const nodeId of path) {
-        this.rootCache.set(nodeId, rootId);
-      }
-    };
-
-    while (current && current.parentId) {
-      // Check if we've already cached the parent's root
-      if (this.rootCache.has(current.parentId)) {
-        const rootId = this.rootCache.get(current.parentId);
-        // Cache all nodes in path
-        cachePath(rootId);
-        return rootId;
-      }
-
-      if (path.includes(current.parentId)) return id; // malformed historical graph
-      path.push(current.parentId);
-      const parent = world.getAnyCreatureById(current.parentId);
-      // The worker mirror can omit a dead ancestor. Its recorded ID is
-      // useful, but don't cache an unverified root or spin on the same node.
-      if (!parent) return current.parentId;
-      last = parent;
-      current = last;
-      if (!current) break;
-      if (!current.parentId) {
-        const rootId = current.id;
-        // Cache all nodes in path
-        cachePath(rootId);
-        return rootId;
-      }
-    }
-
-    const rootId = last?.id ?? id;
-    // Cache all nodes in path
-    cachePath(rootId);
-    return rootId;
+    return this.rootCache.get(id) ?? this.resolveAncestry(world, id).root;
   }
 
   generation(world, id) {
-    // Check cache first
-    if (this.generationCache.has(id)) {
-      return this.generationCache.get(id);
-    }
-
-    let depth = 0;
-    let node = world.getAnyCreatureById(id);
-    const path = [id];
-    // Missing `parentId` (worker snapshot before the extras merge) must not be
-    // cached as generation 0: the scenario goals and objective cards would
-    // never recover once the real ancestry arrived.
-    const dataComplete = !!node && node.parentId !== undefined;
-
-    while (node && node.parentId) {
-      // Check if parent's generation is cached
-      if (this.generationCache.has(node.parentId)) {
-        depth = this.generationCache.get(node.parentId) + 1;
-        break;
-      }
-      if (path.includes(node.parentId)) return depth;
-      path.push(node.parentId);
-      node = world.getAnyCreatureById(node.parentId);
-      if (node && node.parentId) depth++;
-      else {
-        depth++;
-        break;
-      }
-    }
-
-    if (!dataComplete) {
-      return depth;
-    }
-
-    // Cache generation for all nodes in path (backfill)
-    for (let i = path.length - 1; i >= 0; i--) {
-      this.generationCache.set(path[i], depth - i);
-    }
-
-    return this.generationCache.get(id) || depth;
+    return this.generationCache.get(id) ?? this.resolveAncestry(world, id).depth;
   }
 
   trim(limit = 12) {

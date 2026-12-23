@@ -202,6 +202,8 @@ export class UIController {
       this.renderPlayableDirector(snapshot);
       if (snapshot?.active) {
         this.updateSessionMetaVisibility();
+      } else {
+        document.body.classList.remove('expedition-entry');
       }
     });
 
@@ -630,14 +632,14 @@ export class UIController {
   }
 
   onSessionMetaToggle() {
-    gameState.sessionMetaVisible = !gameState.sessionMetaVisible;
-    this.updateSessionMetaVisibility();
+    this.setSessionMetaVisible(!gameState.sessionMetaVisible);
   }
 
   setSessionMetaVisible(visible = true) {
     gameState.sessionMetaVisible = !!visible;
     this.updateSessionMetaVisibility();
     if (visible) {
+      this.renderPlayableDirector(this.playableScenarios?.getSnapshot());
       const sessionMeta = domCache.get('sessionMeta');
       const firstFocusable = sessionMeta?.querySelector(
         'button, select, input, a[href], [tabindex]:not([tabindex="-1"])'

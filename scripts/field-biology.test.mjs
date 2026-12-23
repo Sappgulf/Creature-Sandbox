@@ -44,6 +44,38 @@ assert.deepEqual(
 const tracker = new LineageTracker(),
   missing = { getAnyCreatureById: id => (id === 2 ? { id: 2, parentId: 1 } : null) };
 assert.equal(tracker.getRoot(missing, 2), 1);
+// A later specimen can reach a cached grandparent after walking several
+// links. Cache hits must add those links rather than replace their depth.
+const familyNodes = new Map(Array.from({ length: 5 }, (_, i) => [i + 1, { id: i + 1, parentId: i || null }]));
+const familyWorld = { getAnyCreatureById: id => familyNodes.get(id) };
+const familyTracker = new LineageTracker();
+assert.equal(familyTracker.generation(familyWorld, 3), 2);
+assert.equal(familyTracker.generation(familyWorld, 5), 4, 'cached deep ancestor must not erase traveled edges');
+assert.equal(familyTracker.getRoot(familyWorld, 5), 1);
+familyTracker.onCreatureDied(familyNodes.get(4));
+familyNodes.delete(4);
+familyNodes.delete(3);
+familyNodes.delete(2);
+familyNodes.delete(1);
+familyNodes.set(6, { id: 6, parentId: 5 });
+assert.equal(familyTracker.generation(familyWorld, 6), 5, 'dead ancestors must not truncate descendants');
+assert.equal(familyTracker.getRoot(familyWorld, 6), 1);
+
+const outOfOrder = new LineageTracker();
+const partialNodes = new Map([[9, { id: 9, parentId: 8 }]]);
+const partial = { getAnyCreatureById: id => partialNodes.get(id) };
+assert.equal(outOfOrder.generation(partial, 9), 1);
+partialNodes.set(8, { id: 8, parentId: 7 });
+partialNodes.set(7, { id: 7, parentId: null });
+assert.equal(outOfOrder.generation(partial, 9), 2, 'partial lookups must not cache a temporary result');
+
+const restoredTracker = new LineageTracker();
+restoredTracker.restoreParents(Array.from({ length: 5 }, (_, i) => ({ parentId: i + 1, childIds: [i + 2] })));
+assert.equal(restoredTracker.generation(familyWorld, 6), 5);
+assert.equal(restoredTracker.getRoot(familyWorld, 6), 1);
+restoredTracker.reset();
+assert.equal(restoredTracker.generation({ getAnyCreatureById: () => ({ id: 6, parentId: null }) }, 6), 0);
+
 const buf = createCreatureBuffer(1);
 for (const pose of ['idle', 'walking', 'running', 'eating', 'sleeping']) {
   const observed = { ...founder, animation: { state: pose }, socialRank: 'alpha' };

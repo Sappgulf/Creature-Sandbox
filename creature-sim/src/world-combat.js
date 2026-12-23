@@ -14,7 +14,7 @@ export class WorldCombat {
   }
 
   initialize() {
-    console.debug('⚔️ World combat system initialized');
+    if (import.meta.env?.DEV) console.debug('⚔️ World combat system initialized');
   }
 
   // Attempt predation at location

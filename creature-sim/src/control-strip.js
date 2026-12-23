@@ -551,10 +551,16 @@ export class ControlStripController {
     // the 0.5x the cap allows — so on any device that defaults to battery
     // saver both speed buttons were inert. Cycle within the permitted range.
     const maxIndex = this.mobilePrefs.batterySaver ? 1 : SPEED_OPTIONS.length - 1;
-    this.speedIndex = this.speedIndex >= maxIndex ? 0 : this.speedIndex + 1;
-    gameState.fastForward = SPEED_OPTIONS[this.speedIndex];
-    this.updateSpeedButton();
+    this.setSpeed(SPEED_OPTIONS[this.speedIndex >= maxIndex ? 0 : this.speedIndex + 1]);
     this.buzz(8);
+  }
+
+  setSpeed(speed) {
+    const index = SPEED_OPTIONS.indexOf(speed);
+    this.speedIndex = Math.min(index < 0 ? 1 : index, this.mobilePrefs.batterySaver ? 1 : SPEED_OPTIONS.length - 1);
+    gameState.fastForward = SPEED_OPTIONS[this.speedIndex];
+    eventSystem.emit('game:speed', { speed: gameState.fastForward });
+    this.updateSpeedButton();
   }
 
   updateSpeedButton() {

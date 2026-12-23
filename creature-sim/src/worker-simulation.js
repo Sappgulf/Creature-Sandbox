@@ -2,7 +2,7 @@
  * Simulation Worker - Enhanced version with binary state transfer
  */
 
-console.debug('👷 Worker: Simulation script loaded');
+if (import.meta.env?.DEV) console.debug('👷 Worker: Simulation script loaded');
 
 self.onerror = function (message, source, lineno, colno, error) {
   console.error('👷 Worker Global Error:', message, error);
@@ -470,14 +470,12 @@ self.onmessage = function (e) {
                 childIds: Array.from(childIds)
               })),
               // Save-fidelity fields that serialize() needs but the per-tick
-              // binary snapshot drops (sendSnapshot packs a fixed 21-float
-              // layout: no parentId/maxHealth, partial genes, minimal food and
-              // environment). Sent on demand (save only) so the hot per-tick
+              // binary snapshot drops (maxHealth, full genes, and detailed
+              // food and environment). Sent on demand (save only) so the hot per-tick
               // path keeps its layout; SimulationProxy merges these back into
               // the snapshot before serialize reads it.
               creatureExtras: (world.creatures || []).map(c => ({
                 id: c.id,
-                parentId: c.parentId ?? null,
                 maxHealth: c.maxHealth ?? null,
                 genes: { ...(c.genes || {}) },
                 personality: c.personality

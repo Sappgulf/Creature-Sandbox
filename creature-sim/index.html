@@ -336,7 +336,12 @@
   </section>
   <dialog id="field-notes" aria-labelledby="field-title"><div class="field-page"><header><div><small>NATURAL HISTORY STATION</small><h2 id="field-title">Field notes</h2></div><button id="field-close" aria-label="Close field notes">Close</button></header>
     <nav aria-label="Field notes sections"><button data-field-tab="observe" aria-pressed="true">Observe</button><button data-field-tab="family" aria-pressed="false">Family</button><button data-field-tab="compare" aria-pressed="false">Compare</button></nav>
-    <section data-field-page="observe"><h3>Make one change</h3><p>Choose an animal, then feed its patch or create a quiet refuge. Notes record what actually happens nearby, not what the tool promises.</p>
+    <section data-field-page="observe">
+      <section id="field-expedition" hidden aria-label="Expedition progress">
+        <h3>Expedition</h3><p id="field-goals"></p><p id="field-progress" class="field-kit"></p>
+        <div class="field-actions"><button id="field-pace" type="button">Watch at 4×</button><button id="field-finish" type="button" hidden>See result</button></div>
+      </section>
+      <h3>Make one change</h3><p>Choose an animal, then feed its patch or create a quiet refuge. Notes record what actually happens nearby, not what the tool promises.</p>
       <p id="field-kit" class="field-kit"></p><div class="field-actions"><button id="field-feed">Plant a food patch</button><button id="field-refuge">Place a refuge</button></div><p id="field-observation" aria-live="polite"></p>
       <h3>From the field</h3><ol id="field-events"></ol><div class="field-actions"><button data-field-link="menu-moments">Full timeline</button><button data-field-link="menu-achievements">Discoveries</button></div></section>
     <section data-field-page="family" hidden><h3>Portrait of a family</h3><p id="field-family-info"></p><ol id="field-tree" aria-label="Family relationships and inherited traits"></ol><div class="field-actions"><button id="field-pin">Follow this family</button><button id="field-child">Visit offspring</button><button id="field-unpin">Stop following</button><button data-field-link="menu-lineage-album">Family album</button></div></section>
@@ -749,10 +754,10 @@
         <button disabled id="btn-guided-run" class="home-btn home-btn-primary">
           <span class="home-btn-icon"><svg class="btn-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-food"/></svg></span>
           <span class="home-btn-text">Rescue the herd</span>
-          <span class="home-btn-hint">01 / First expedition · 2 min</span>
+          <span class="home-btn-hint">First expedition · 2 sim min</span>
         </button>
-        <button disabled data-field-route="drought_rescue" class="home-btn home-btn-secondary"><span class="home-btn-icon">02</span><span class="home-btn-text">Outlast the drought</span><span class="home-btn-hint">Food &amp; survival · 3½ min</span></button>
-        <button disabled data-field-route="lineage_guardian" class="home-btn home-btn-secondary"><span class="home-btn-icon">03</span><span class="home-btn-text">Follow a family</span><span class="home-btn-hint">Inheritance · 10 min</span></button>
+        <button disabled data-field-route="drought_rescue" class="home-btn home-btn-secondary"><span class="home-btn-icon">02</span><span class="home-btn-text">Outlast the drought</span><span class="home-btn-hint">Food &amp; survival · 3½ sim min</span></button>
+        <button disabled data-field-route="lineage_guardian" class="home-btn home-btn-secondary"><span class="home-btn-icon">03</span><span class="home-btn-text">Follow a family</span><span class="home-btn-hint">Inheritance · Long expedition</span></button>
         <button disabled id="btn-new-game" class="home-btn home-btn-secondary">
           <span class="home-btn-icon"><svg class="btn-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-expedition"/></svg></span>
           <span class="home-btn-text">New Sandbox</span><span class="home-btn-hint">Free play · all 18 expeditions</span>

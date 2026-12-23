@@ -196,6 +196,8 @@ export class SimulationProxy {
     this.reset = () => {
       console.debug('📡 SimProxy: Reset Command Sent [v3]');
       this._biomeCache?.clear?.();
+      this.lineageTracker?.reset?.();
+      this._saveExtras = null;
       this._send('RESET', {});
     };
 
@@ -987,7 +989,7 @@ export class SimulationProxy {
         if (!creature) continue;
         const extra = byId.get(creature.id);
         if (!extra) continue;
-        if (extra.parentId !== undefined) creature.parentId = extra.parentId ?? null;
+        // The current binary snapshot is authoritative for parentId.
         if (extra.maxHealth !== undefined && extra.maxHealth != null) creature.maxHealth = extra.maxHealth;
         if (extra.genes && typeof extra.genes === 'object') {
           creature.genes = { ...(creature.genes || {}), ...extra.genes };
@@ -1107,6 +1109,9 @@ export class SimulationProxy {
 
   importState(saveWorld, version = getCurrentSaveVersion()) {
     if (!saveWorld || typeof saveWorld !== 'object') return;
+    this.lineageTracker?.reset?.();
+    this.lineageTracker?.restoreParents?.(saveWorld.childrenOf);
+    this._saveExtras = null;
     this._send('IMPORT_STATE', { saveWorld, version });
   }
 

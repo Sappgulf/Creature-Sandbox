@@ -305,8 +305,10 @@ export function buildScenarioResult(snapshot = null) {
     metrics.hunts ? 'Hunts' : null,
     metrics.props ? 'Props' : null
   ].filter(Boolean);
-  const score = Math.round(clamp(survival * 0.45 + foodStability * 0.25 + stressScore * 0.3, 0, 100));
-  const medal = score >= 90 ? 'Gold' : score >= 72 ? 'Silver' : score >= 55 ? 'Bronze' : 'Practice';
+  const score =
+    snapshot.result?.score ?? Math.round(clamp(survival * 0.45 + foodStability * 0.25 + stressScore * 0.3, 0, 100));
+  const medal =
+    snapshot.result?.medal ?? (score >= 90 ? 'Gold' : score >= 72 ? 'Silver' : score >= 55 ? 'Bronze' : 'Practice');
   const scenarioName = snapshot.scenario?.name || 'Scenario';
   const label =
     state === 'complete' ? `${medal} finish` : state === 'failed' ? 'Run failed' : `${progress}% in progress`;

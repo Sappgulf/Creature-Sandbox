@@ -2,6 +2,7 @@ import { domCache } from './dom-cache.js';
 import { gameState } from './game-state.js';
 import { eventSystem, GameEvents } from './event-system.js';
 import { renderIcon } from './icon-glyphs.js';
+import { GUIDED_EXPEDITION_STEPS } from './playable-scenarios.js';
 
 function formatTime(seconds = 0) {
   const safe = Math.max(0, Math.floor(seconds));
@@ -25,16 +26,9 @@ export function applyUiPlayableMethods(UIController) {
     const startBtn = domCache.get('playableScenarioStart');
     if (!this.playableScenarios) return;
 
-    // Guided-loop checklist state. The steps used to render as static
-    // decoration; these flags let the panel check them off as the player acts.
-    this._guidedInfluenceDone = false;
     this._playableOptionSignature = '';
-    eventSystem.on(GameEvents.SCENARIO_STARTED, () => {
-      this._guidedInfluenceDone = false;
-    });
-    eventSystem.on(GameEvents.FOOD_DROP, () => {
-      this._guidedInfluenceDone = true;
-    });
+    this._lastRenderedRun = null;
+    eventSystem.on(GameEvents.FOOD_DROP, () => this.playableScenarios.recordGuidedStep('influence'));
 
     if (select) {
       this._renderPlayableOptions();
@@ -81,9 +75,7 @@ export function applyUiPlayableMethods(UIController) {
 
   UIController.prototype._getGuidedLoopStates = function (data) {
     if (!data?.active || !data?.scenario?.guidedLoop) return null;
-    const calmZones = this.world?.environment?.calmZones?.length || 0;
-    const restZones = this.world?.restZones?.length || 0;
-    return [!!gameState.selectedId, !!this._guidedInfluenceDone, !!gameState.pinnedId, calmZones > 0 || restZones > 0];
+    return GUIDED_EXPEDITION_STEPS.map(step => data.guidedSteps?.includes(step) || false);
   };
 
   UIController.prototype.onPlayableScenarioStart = function () {
@@ -131,9 +123,14 @@ export function applyUiPlayableMethods(UIController) {
       startBtn.title = liveRun ? 'Leave the active run before starting another' : 'Start selected scenario';
     }
 
-    if (select && scenario?.id) {
+    const run = this.playableScenarios.activeRun;
+    if (select && scenario?.id && run !== this._lastRenderedRun) {
       select.value = scenario.id;
     }
+    this._lastRenderedRun = run;
+    // Keep selector and buttons current, but don't rebuild a hidden HUD.
+    this._renderPlayableOptions();
+    if (gameState.sessionMetaVisible === false) return;
 
     const stateLabel = data.active
       ? `${renderIcon(scenario.icon, { className: 'director-state-glyph' })} ${escapeHtml(scenario.name)} · ${formatTime(data.elapsed)} / ${formatTime(data.targetSeconds)}`
@@ -145,7 +142,7 @@ export function applyUiPlayableMethods(UIController) {
     // One primary objective is visible at a time: the first unfinished card.
     // The rest, the full expedition checklist and the other steps sit behind
     // the Details disclosure, so the director fits the right column.
-    const objectiveList = objectiveCards.slice(0, 4);
+    const objectiveList = objectiveCards;
     const primaryIndex = Math.max(
       0,
       objectiveList.findIndex(card => card.level !== 'complete')
@@ -219,6 +216,10 @@ export function applyUiPlayableMethods(UIController) {
       );
     }
 
+    const currentDetails = root.querySelector('.director-details');
+    const detailsFocused = currentDetails?.querySelector('summary') === document.activeElement;
+    const currentDetailsOpen = currentDetails?.open ?? this._directorDetailsOpen;
+
     root.innerHTML = `
       <div class="director-art" style="--scenario-frame:${artFrame}" aria-hidden="true"></div>
       ${primaryObjective}
@@ -240,7 +241,11 @@ export function applyUiPlayableMethods(UIController) {
       ${details}
     `;
 
-    // Keep the scenario picker's clear counts fresh after a finished run.
-    this._renderPlayableOptions();
+    // Preserve the actual disclosure/focus during fast live updates.
+    const insertedDetails = root.querySelector('.director-details');
+    if (insertedDetails) {
+      insertedDetails.open = !!currentDetailsOpen;
+      if (detailsFocused) insertedDetails.querySelector('summary')?.focus({ preventScroll: true });
+    }
   };
 }

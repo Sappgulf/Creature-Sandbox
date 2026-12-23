@@ -2,6 +2,14 @@ import { gameState } from './game-state.js';
 import { eventSystem, GameEvents } from './event-system.js';
 import { clamp } from './utils.js';
 import { collectGameplayMetrics } from './gameplay-objectives.js';
+import { buildScenarioResult } from './upgrade-data.js';
+
+export const GUIDED_EXPEDITION_STEPS = ['observe', 'influence', 'discover', 'preserve'];
+
+export function formatExpeditionTime(seconds) {
+  const whole = Math.max(0, Math.floor(Number(seconds) || 0));
+  return Math.floor(whole / 60) + ':' + String(whole % 60).padStart(2, '0');
+}
 
 function randAround(center, radius) {
   const angle = Math.random() * Math.PI * 2;
@@ -45,7 +53,7 @@ export const PLAYABLE_SCENARIOS = [
       'Observe · Inspect the herd before acting',
       'Influence · Paint food near the herd',
       'Discover · Pin one family line',
-      'Preserve · Place a calm zone if stress rises'
+      'Preserve · Finish the rescue with 25+ animals and low stress'
     ]
   },
   {
@@ -148,9 +156,9 @@ export const PLAYABLE_SCENARIOS = [
     name: 'Lineage Guardian',
     fantasy: 'Protect one family line long enough for a fourth generation to emerge.',
     objective: 'Reach generation 4 while keeping 26+ creatures alive.',
-    // Generation 4 arrived at 420-885 s in probes (6 runs, idle and assisted); 600 s
-    // finished 4 of 6 within the probe's 60 s grace.
-    targetSeconds: 600,
+    // An actual fourth generation remains the limiting condition. Do not
+    // make a successful lineage idle until an unrelated ten-minute clock.
+    targetSeconds: 180,
     minAlive: 26,
     minGeneration: 4,
     setup: { herbivore: 30, omnivore: 8, predator: 3, food: 250, props: ['calm', 'spring'] },
@@ -380,7 +388,7 @@ export function buildScenarioObjectives(scenario) {
       type: 'survival_time',
       icon: '⏳',
       target: scenario.targetSeconds,
-      description: `Survive ${Math.round((scenario.targetSeconds || 0) / 60)} minutes`
+      description: `Run for ${formatExpeditionTime(scenario.targetSeconds)}`
     },
     {
       id: `${scenario.id}_population`,
@@ -512,13 +520,13 @@ export class PlayableScenarios {
       completed: false,
       failed: false,
       state: 'running',
+      guidedSteps: [],
       elapsed: 0,
       progress: 0
     };
 
     gameState.sessionMetaVisible = true;
-    gameState.selectedId = null;
-    gameState.pinnedId = null;
+    gameState.clearSelection();
     // AutoDirector.canDirect() checks autoDirectorEnabled; scenario runs keep
     // the authored cinematic camera without forcing the Watch Mode UI. A short
     // grace keeps the authored opening framing stable before cinematics begin.
@@ -565,11 +573,24 @@ export class PlayableScenarios {
     return this.getSnapshot();
   }
 
+  recordGuidedStep(step) {
+    const run = this.activeRun;
+    if (!run?.scenario.guidedLoop || run.state !== 'running' || !GUIDED_EXPEDITION_STEPS.includes(step)) return;
+    if (!run.guidedSteps.includes(step)) {
+      run.guidedSteps.push(step);
+      this.lastSnapshot = { ...this.lastSnapshot, guidedSteps: [...run.guidedSteps] };
+    }
+  }
+
   update(dt = 0) {
+    // A result is a receipt; the habitat can continue without rewriting it.
+    if (this.activeRun?.completed) return;
     this._updateTimer += dt;
     if (this._updateTimer < 0.35) return;
     this._updateTimer = 0;
 
+    if (gameState.selectedId != null) this.recordGuidedStep('observe');
+    if (gameState.lineageRootId != null) this.recordGuidedStep('discover');
     this.lastSnapshot = this._buildSnapshot();
     this._evaluateRun();
     this._emitUpdate();
@@ -591,6 +612,7 @@ export class PlayableScenarios {
             completed: !!this.activeRun.completed,
             failed: !!this.activeRun.failed,
             state: this.activeRun.state || 'running',
+            guidedSteps: this.activeRun.guidedSteps,
             scenario: {
               id: this.activeRun.scenario?.id,
               name: this.activeRun.scenario?.name,
@@ -627,7 +649,8 @@ export class PlayableScenarios {
       ? Number(savedRun.startedAt)
       : Math.max(0, worldTime - elapsed);
 
-    this._applyTuning(scenario);
+    // Season, phase and weather came from the save, not the opening preset.
+    this._applyTuning(scenario, { setStartingSeason: false });
     this.activeRun = {
       id: scenario.id,
       scenario,
@@ -635,6 +658,11 @@ export class PlayableScenarios {
       completed: !!savedRun.completed,
       failed: !!savedRun.failed,
       state: savedRun.state || 'running',
+      guidedSteps: GUIDED_EXPEDITION_STEPS.filter(
+        step =>
+          (Array.isArray(savedRun.guidedSteps) && savedRun.guidedSteps.includes(step)) ||
+          (step === 'preserve' && savedRun.completed && scenario.guidedLoop)
+      ),
       elapsed,
       progress: Number(savedRun.progress ?? 0)
     };
@@ -648,7 +676,28 @@ export class PlayableScenarios {
       this.sessionGoals.setGoals?.(this._scenarioGoals(scenario), { announce: false });
     }
 
-    this.lastSnapshot = data.lastSnapshot?.active ? data.lastSnapshot : this._buildSnapshot();
+    this.lastSnapshot = data.lastSnapshot?.active
+      ? {
+          ...data.lastSnapshot,
+          scenario: { ...data.lastSnapshot.scenario, minAlive: scenario.minAlive },
+          guidedSteps: [...this.activeRun.guidedSteps]
+        }
+      : this._buildSnapshot();
+    if (savedRun.completed && !this.lastSnapshot.result) {
+      // Older saves may have stored live measurements taken after the win.
+      const finish = data.progress?.[scenario.id]?.lastResult || this.progress[scenario.id]?.lastResult;
+      if (finish) {
+        this.lastSnapshot.elapsed = finish.seconds;
+        this.lastSnapshot.metrics = {
+          ...this.lastSnapshot.metrics,
+          alive: finish.alive,
+          food: finish.food,
+          averageStress: finish.stress,
+          foodPerCreature: foodPerCreature(finish)
+        };
+        this.lastSnapshot.result = finish;
+      }
+    }
     if (announce) {
       this.notifications?.show?.(`${scenario.icon} ${scenario.name} restored`, 'info', 2200);
     }
@@ -710,7 +759,7 @@ export class PlayableScenarios {
     this.world.ensureSpatial?.();
   }
 
-  _applyTuning(scenario) {
+  _applyTuning(scenario, { setStartingSeason = true } = {}) {
     const tuning = scenario.tuning || {};
     if (tuning.mode && this.gameplayModes) {
       this.gameplayModes.applyMode(tuning.mode, { announce: false });
@@ -724,7 +773,7 @@ export class PlayableScenarios {
     if (typeof tuning.autoBalance === 'boolean' && this.world.autoBalanceSettings) {
       this.world.autoBalanceSettings.enabled = tuning.autoBalance;
     }
-    if (tuning.season) {
+    if (setStartingSeason && tuning.season) {
       // Worker mode: apply via the worker command so the real environment
       // changes. The old gate on environment.seasonCycle was never present on
       // the proxy snapshot, so scenario start-seasons silently did nothing.
@@ -809,10 +858,13 @@ export class PlayableScenarios {
 
     this.activeRun.elapsed = elapsed;
     this.activeRun.progress = progress;
+    snapshot.progress = Math.round(progress * 100);
 
+    // A starter herd with living survivors can still be restocked and rescued.
+    // Preserve the collapse threshold for the advanced expeditions.
     if (
       (metrics.alive <= 0 && elapsed >= RUN_START_GRACE_SECONDS) ||
-      (elapsed > 20 && metrics.alive < Math.max(6, Math.floor((scenario.minAlive || 20) * 0.35)))
+      (!scenario.guidedLoop && elapsed > 20 && metrics.alive < Math.max(6, Math.floor((scenario.minAlive || 20) * 0.35)))
     ) {
       this._failRun('The ecosystem collapsed.');
       return;
@@ -839,7 +891,15 @@ export class PlayableScenarios {
     const metrics = this._collectMetrics();
     metrics.foodPerCreature = Number(foodPerCreature(metrics).toFixed(2));
     const elapsed = this._elapsedSeconds();
-    const risk = this._risk(metrics, scenario);
+    const risk =
+      this.activeRun?.state === 'complete'
+        ? {
+            level: 'stable',
+            headline: 'Expedition complete',
+            why: 'The recorded result is final.',
+            nextAction: 'Keep watching or choose another expedition.'
+          }
+        : this._risk(metrics, scenario);
     const progress = this.activeRun ? Math.round((this.activeRun.progress || 0) * 100) : 0;
 
     return {
@@ -851,6 +911,7 @@ export class PlayableScenarios {
             icon: scenario.icon,
             name: scenario.name,
             fantasy: scenario.fantasy,
+            minAlive: scenario.minAlive,
             objective: scenario.objective,
             steps: scenario.steps || [],
             guidedLoop: !!scenario.guidedLoop
@@ -859,6 +920,7 @@ export class PlayableScenarios {
       elapsed,
       targetSeconds: scenario.targetSeconds || 0,
       progress,
+      guidedSteps: [...(this.activeRun?.guidedSteps || [])],
       metrics,
       director: risk
     };
@@ -932,6 +994,7 @@ export class PlayableScenarios {
   }
 
   _completeRun() {
+    this.recordGuidedStep('preserve');
     this.activeRun.completed = true;
     this.activeRun.state = 'complete';
     this.activeRun.progress = 1;
@@ -939,6 +1002,7 @@ export class PlayableScenarios {
     const seconds = Math.round(this.activeRun.elapsed);
     this.lastSnapshot = this._buildSnapshot();
     const result = this._buildResultSummary(this.lastSnapshot);
+    this.lastSnapshot.result = result;
     const existing = this.progress[id] || { completions: 0, bestSeconds: null };
     const history = Array.isArray(existing.history) ? existing.history : [];
     this.progress[id] = {
@@ -968,11 +1032,7 @@ export class PlayableScenarios {
   _buildResultSummary(snapshot = this.lastSnapshot) {
     const scenario = this.activeRun?.scenario || snapshot?.scenario || {};
     const metrics = snapshot?.metrics || {};
-    const survival = Math.round(clamp((metrics.alive || 0) / Math.max(1, scenario.minAlive || 25), 0, 1.4) * 100);
-    const foodStability = Math.round(clamp((metrics.foodPerCreature || 0) / 6, 0, 1) * 100);
-    const stressScore = Math.round(clamp(1 - (metrics.averageStress || 0) / 100, 0, 1) * 100);
-    const score = Math.round(clamp(survival * 0.45 + foodStability * 0.25 + stressScore * 0.3, 0, 100));
-    const medal = score >= 90 ? 'Gold' : score >= 72 ? 'Silver' : score >= 55 ? 'Bronze' : 'Practice';
+    const { score, medal } = buildScenarioResult(snapshot);
 
     return {
       id: `${scenario.id || 'scenario'}-${Date.now()}`,

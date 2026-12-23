@@ -1,5 +1,6 @@
 import { eventSystem, GameEvents } from './event-system.js';
 import { livingFamily, intervention, fieldSnapshot, traitLabel } from './field-biology.js';
+import { formatExpeditionTime } from './playable-scenarios.js';
 
 export function installFieldStation({
   world,
@@ -8,6 +9,8 @@ export function installFieldStation({
   saveSystem,
   playableScenarios,
   moments,
+  controlStrip,
+  upgradeController,
   SimulationWorker
 }) {
   const el = id => document.getElementById(id),
@@ -120,6 +123,7 @@ export function installFieldStation({
     if (world.t < nextSupplyAt) return;
     select(c);
     if (!intervention(world, c, kind)) return;
+    if (kind === 'food') playableScenarios.recordGuidedStep('influence');
     nextSupplyAt = world.t + 30;
     action = {
       kind,
@@ -165,11 +169,20 @@ export function installFieldStation({
   };
   el('field-feed').onclick = () => activate('food');
   el('field-refuge').onclick = () => activate('refuge');
+  el('field-pace').onclick = () => {
+    controlStrip?.setSpeed(gameState.fastForward === 4 ? 1 : 4);
+    update();
+  };
+  el('field-finish').onclick = () => {
+    dialog.close();
+    upgradeController?.setPanelVisible(true, { focusResult: true });
+  };
   el('field-pin').onclick = () => {
     const c = baseSubject();
     if (!c) return;
     root = c.id;
     follow(c);
+    playableScenarios.recordGuidedStep('discover');
     lastFamilyCount = null;
     record('Following #' + c.id + ' and its descendants.');
     update();
@@ -268,18 +281,36 @@ export function installFieldStation({
       camera.followTarget = null;
     }
     lastFamilyCount = root == null ? null : activeFamily.length;
-    const scenario = playableScenarios?.activeRun?.scenario,
+    const scenario = run?.scenario,
+      snapshot = playableScenarios.getSnapshot(),
       guide = !!document.body.classList.contains('expedition-entry');
-    note('field-kicker', (scenario?.name || 'Living habitat').toUpperCase() + '  /  ' + herd.length + ' animals');
+    const alive = herd.reduce((n, animal) => n + (animal && animal.alive !== false ? 1 : 0), 0);
+    const complete = snapshot.state === 'complete' && !!scenario;
+    const clock = formatExpeditionTime(snapshot.elapsed);
+    const goalTime = formatExpeditionTime(snapshot.targetSeconds);
+    const waitingOnGoals = !complete && !!scenario && snapshot.elapsed >= snapshot.targetSeconds;
+    const runClock = complete
+      ? 'Complete · ' + clock
+      : waitingOnGoals
+        ? 'Goals still open · ' + clock
+        : clock + ' / ' + goalTime;
+    note(
+      'field-kicker',
+      scenario ? scenario.name.toUpperCase() + ' · ' + runClock : 'LIVING HABITAT / ' + alive + ' animals'
+    );
     note(
       'field-prompt',
-      !selected
-        ? 'Inspect a creature to meet the herd.'
-        : action
-          ? observation()
-          : root != null
-            ? 'Following family #' + root + '. Open notes to compare futures.'
-            : '#' + selected.id + ' · ' + traitLabel(selected) + '. Open notes to help or follow.'
+      complete
+        ? `${snapshot.result?.medal || 'Expedition'} finish. Open notes for the result.`
+        : waitingOnGoals
+          ? snapshot.director.nextAction
+          : !selected
+            ? 'Inspect a creature to meet the herd.'
+            : action
+              ? observation()
+              : root != null
+                ? 'Following family #' + root + '. Open notes to compare futures.'
+                : '#' + selected.id + ' · ' + traitLabel(selected) + '. Open notes to help or follow.'
     );
     subject.hidden = !guide || !c || !!selected || dialog.open || gameState.watchModeEnabled;
     const marker = el('field-target-mark');
@@ -346,6 +377,19 @@ export function installFieldStation({
       el('field-pin').disabled = !c || root === c.id;
     }
     if (panel === 'observe') {
+      el('field-expedition').hidden = !scenario;
+      if (scenario) {
+        el('field-pace').hidden = complete || !controlStrip || !!controlStrip.mobilePrefs?.batterySaver;
+        el('field-finish').hidden = !complete;
+        note('field-pace', gameState.fastForward === 4 ? 'Return to 1×' : 'Watch at 4×');
+        note('field-goals', scenario.objective);
+        note(
+          'field-progress',
+          complete
+            ? `Recorded at ${clock} · ${snapshot.metrics.alive} animals alive · ${snapshot.result?.medal || 'Finished'}`
+            : `${runClock} simulated · ${alive} alive · ${gameState.paused ? 'Paused' : gameState.fastForward + '× pace'}`
+        );
+      }
       const wait = Math.max(0, Math.ceil(nextSupplyAt - world.t));
       el('field-feed').disabled = el('field-refuge').disabled = wait > 0 || !c;
       note(

@@ -25,7 +25,7 @@ export class WorldCreatureManager {
     this.gridDirty = true;
     this.lineageTracker = null;
 
-    console.debug('🧬 World creature manager initialized');
+    if (import.meta.env?.DEV) console.debug('🧬 World creature manager initialized');
   }
 
   // Add creature to world

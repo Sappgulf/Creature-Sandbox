@@ -70,7 +70,7 @@ export class WorldEcosystem {
     this.seedRestZones();
     this.seedFoodPatches();
 
-    console.debug('🌱 World ecosystem system initialized');
+    if (import.meta.env?.DEV) console.debug('🌱 World ecosystem system initialized');
   }
 
   seedRestZones() {

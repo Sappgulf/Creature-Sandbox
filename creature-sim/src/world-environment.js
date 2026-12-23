@@ -167,7 +167,7 @@ export class WorldEnvironment {
     this.diseaseProbability = 0.02; // 2% chance per check
 
     this.updateDayNightState();
-    console.debug('🌤️ World environment system initialized');
+    if (import.meta.env?.DEV) console.debug('🌤️ World environment system initialized');
   }
 
   update(dt) {
@@ -204,7 +204,7 @@ export class WorldEnvironment {
     this.seasonPhase = 0;
 
     this.applySeasonConfig(this.seasonConfigs[this.currentSeason]);
-    console.debug(`🍂 Season changed to: ${this.seasonConfigs[this.currentSeason].label}`);
+    if (import.meta.env?.DEV) console.debug(`🍂 Season changed to: ${this.seasonConfigs[this.currentSeason].label}`);
   }
 
   applySeasonConfig(config, { announce = true } = {}) {
@@ -428,7 +428,7 @@ export class WorldEnvironment {
         contagiousness: 0.2
       });
 
-      console.debug('🦠 Disease outbreak affects creature');
+      if (import.meta.env?.DEV) console.debug('🦠 Disease outbreak affects creature');
     }
   }
 

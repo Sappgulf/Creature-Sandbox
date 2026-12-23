@@ -277,7 +277,7 @@ export class World {
     this.disasterCooldown = 180;
     this.disasterIntensity = 1.0;
 
-    console.debug('🌍 World core initialized with subsystems');
+    if (import.meta.env?.DEV) console.debug('🌍 World core initialized with subsystems');
   }
 
   _sanitizeSpawnPoint(x, y) {
@@ -932,7 +932,7 @@ export class World {
       });
     }
 
-    console.debug(`🌿 Generated ${this.decorations.length} environmental decorations`);
+    if (import.meta.env?.DEV) console.debug(`🌿 Generated ${this.decorations.length} environmental decorations`);
   }
 
   // Reset world to empty state
@@ -977,6 +977,10 @@ export class World {
     this.environment.initialize();
     this.ecosystem.initialize();
     this.creatureManager.initialize();
+    if (this.lineageTracker) {
+      this.lineageTracker.reset?.();
+      this.creatureManager.attachLineageTracker(this.lineageTracker);
+    }
     this.combat.initialize();
     this.disaster.initialize();
     this.sandbox?.clear();
@@ -1004,7 +1008,7 @@ export class World {
     this._initRegions();
     this._migrationSettleCooldowns?.clear();
 
-    console.debug('🔄 World reset to initial state');
+    if (import.meta.env?.DEV) console.debug('🔄 World reset to initial state');
   }
 
   // Attach external systems
@@ -2166,6 +2170,6 @@ export class World {
     // Rebuild family links
     this.creatureManager.rebuildFamilyLinks();
 
-    console.debug('📦 World state imported');
+    if (import.meta.env?.DEV) console.debug('📦 World state imported');
   }
 }

@@ -26,6 +26,18 @@ Entries before March 2026 use older `### Notes` / `### Added` / `### Changed` he
 
 ## [UNRELEASED]
 
+### 2026-12-23 — expedition-pace-and-receipts — Planned
+
+- **Issues:** Long guided runs buried the timer and target. The normal food/family flow silently disagreed with the guided steps, result copy drifted after a clear, and a resumed drought could restart its season.
+- **Root causes:** The title station hid the live objective controls, progress depended on transient UI flags, the journal rescored live measurements, and restore reused the scenario's initial season setter.
+- **Fixes:** Make the run clock, goal, speed and final result reachable from the station. Persist actual guided steps, keep the finish transaction immutable, and restore the saved season. Retain all 18 scenarios and their objectives.
+- **Verification:** Cover the lifecycle with focused assertions and desktop/touch runs through the normal inspect, intervene, pause, save, load and completion controls.
+
+### 2026-12-23 — expedition-pace-and-receipts — Implemented
+
+- **Issues → Root causes → fixes:** Added the exact simulation clock and result entry point, quicker curated openings where the device allows it, persistent observe/food/family/preserve steps, authoritative finish metrics and medal, and season-aware restore. A failed Continue now stays on the home screen instead of entering a new world by accident. Herd Rescue remains recoverable while any animals survive, instead of silently dropping the player into the sandbox after a population dip. Scenario selection no longer resets while goals refresh. Lineage depth now adds the edges before a cache hit and retains ancestry after deaths or reloads. Lineage Guardian keeps its fourth-generation and 26-survivor goals but no longer forces a ten-minute wait after they are met. Routine startup/season debug lines stay in development so the production worker fits the original byte budget without hiding warnings or errors.
+- **Verification:** `npm test` covers the scenario contract, old save migrations and seven expedition lifecycle regressions and fourth-generation ancestry through cache hits, deaths and saves. `scripts/expedition-playthrough-proof.mjs` checks a timed run from the actual browser controls, not a synthetic clear. Touch coverage uses browser emulation, not a physical phone.
+
 ### 2026-12-22 — living-field-station — Planned
 
 - **Issues → Root causes:** Founder introductions were being emitted as reproduction; some missing-parent lookups could loop. A disabled profiler showed zero FPS while the simulation was rendering. Several simultaneous onboarding surfaces and a flat tool list crowded out the actual habitat.

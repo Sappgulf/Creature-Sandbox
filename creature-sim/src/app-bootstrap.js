@@ -1727,24 +1727,31 @@ export async function initializeApp() {
               BiomeGenerator,
               typeof world.importState === 'function' ? world : null
             );
-            if (loaded) {
-              applyLoadedState(loaded, 'autosave');
+            if (loaded && applyLoadedState(loaded, 'autosave')) {
               console.debug('✅ Auto-save loaded successfully!');
               notifyUI('✅ Continue loaded', 'success');
               if (audio) audio.playUISound('success');
+            } else {
+              throw new Error('No valid auto-save was loaded');
             }
           } catch (err) {
             console.error('Failed to load auto-save:', err);
-            notifyUI('Failed to load save. Starting new game.', 'error', 4000);
+            notifyUI('Could not load this save. Try again or start a new sandbox.', 'error', 4000);
             if (audio) audio.playUISound('error');
-            showHomePage();
+            return;
           }
 
           errorHandler.safeExecute(() => {
             setElementHidden(homePage, true);
             setHomePageActive(false);
             gameState.startGame();
-            startTutorialIfNeeded();
+            if (playableScenarios.getActiveScenario()) {
+              document.body.classList.add('expedition-entry');
+              tutorial?.suspend?.();
+              uiController?.setSessionMetaVisible?.(false);
+            } else {
+              startTutorialIfNeeded();
+            }
           }, 'Post-load setup');
         });
         continueBtn.disabled = false;
@@ -1801,6 +1808,9 @@ export async function initializeApp() {
                 gameDirector?.startScenario?.(route, { announce: false }) ||
                 playableScenarios?.startScenario?.(route, { announce: false }) ||
                 null;
+              // Guided routes get moving sooner; the player can slow down or
+              // pause at any point. The control strip honors battery saver.
+              controlStrip?.setSpeed(2);
               uiController?.setSessionMetaVisible?.(false);
               uiController?.renderPlayableDirector?.(snapshot?.playable || snapshot);
             }, 'Guided run setup');
@@ -3240,7 +3250,8 @@ export async function initializeApp() {
     saveSystem,
     playableScenarios,
     moments,
-    uiController,
+    controlStrip,
+    upgradeController,
     SimulationWorker
   });
   setupDevExports({

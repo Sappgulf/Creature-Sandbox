@@ -813,6 +813,7 @@ test('control-strip: battery saver caps speed instead of freezing it at 1x', () 
     const seen = [];
     const ctx = {
       speedIndex: 1, // 1x, the startup speed
+      setSpeed: ControlStripController.prototype.setSpeed,
       mobilePrefs: { batterySaver },
       syncSpeedIndexFromState() {},
       updateSpeedButton() {

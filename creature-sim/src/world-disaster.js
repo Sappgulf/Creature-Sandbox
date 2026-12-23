@@ -53,7 +53,7 @@ export class WorldDisaster {
       }
     };
 
-    console.debug('🌪️ World disaster system initialized');
+    if (import.meta.env?.DEV) console.debug('🌪️ World disaster system initialized');
   }
 
   update(dt) {
@@ -354,7 +354,7 @@ export class WorldDisaster {
     const disaster = this.activeDisaster;
     const cancelled = options.cancelled || false;
 
-    console.debug(`${cancelled ? '🚫' : '✅'} Disaster ended: ${disaster.name}`);
+    if (import.meta.env?.DEV) console.debug(`${cancelled ? '🚫' : '✅'} Disaster ended: ${disaster.name}`);
 
     // Record in history
     this.disasterHistory.push({

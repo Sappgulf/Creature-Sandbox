@@ -194,6 +194,7 @@ assert.equal(CURRENT, '3.0', 'CURRENT_SAVE_VERSION should be 3.0');
     packCreature(
       {
         id: 7,
+        parentId: 3,
         x: 100,
         y: 200,
         dir: 1,
@@ -218,11 +219,7 @@ assert.equal(CURRENT, '3.0', 'CURRENT_SAVE_VERSION should be 3.0');
       corpses: [{ x: 30, y: 40, age: 5 }],
       environment: { timeOfDay: 18.5, seasonPhase: 0.1, currentSeason: 'autumn', dayLight: 0.8, dayPhase: 'dusk' }
     });
-    assert.equal(
-      proxy.worldSnapshot.creatures[0].parentId,
-      null,
-      'binary snapshot should carry parentId (null for a root) so worker lineage works before extras'
-    );
+    assert.equal(proxy.worldSnapshot.creatures[0].parentId, 3, 'live lineage must work before save extras arrive');
     assert.equal(proxy.worldSnapshot.food[0].energy, undefined, 'binary snapshot alone carries no food energy');
 
     proxy.handleMessage({
@@ -240,7 +237,7 @@ assert.equal(CURRENT, '3.0', 'CURRENT_SAVE_VERSION should be 3.0');
           creatureExtras: [
             {
               id: 7,
-              parentId: 3,
+              parentId: 999, // stale legacy extras must not override the live snapshot
               maxHealth: 14,
               genes,
               personality: { packInstinct: 0.91, aggression: 1.8, idleTempo: 1.25, playfulness: 0.88 },
@@ -291,7 +288,7 @@ assert.equal(CURRENT, '3.0', 'CURRENT_SAVE_VERSION should be 3.0');
     });
 
     const merged = proxy.worldSnapshot.creatures[0];
-    assert.equal(merged.parentId, 3, 'merge should restore parentId');
+    assert.equal(merged.parentId, 3, 'merge cannot replace the current parent ID with stale save extras');
     assert.equal(merged.maxHealth, 14, 'merge should restore maxHealth');
     assert.equal(merged.genes.sense, 90, 'merge should restore full genes');
     assert.equal(merged.genes.speed.expressed, 0.4, 'merge should preserve allele-structured genes');
@@ -319,6 +316,7 @@ assert.equal(CURRENT, '3.0', 'CURRENT_SAVE_VERSION should be 3.0');
     packCreature(
       {
         id: 7,
+        parentId: 3,
         x: 101,
         y: 201,
         dir: 1,
@@ -344,7 +342,7 @@ assert.equal(CURRENT, '3.0', 'CURRENT_SAVE_VERSION should be 3.0');
       corpses: [{ x: 30, y: 40, age: 6 }],
       environment: null
     });
-    assert.equal(proxy.worldSnapshot.creatures[0].parentId, 3, 'post-extras snapshots should re-apply fidelity fields');
+    assert.equal(proxy.worldSnapshot.creatures[0].parentId, 3, 'new snapshots must retain their own parent link');
 
     const saveData = new SaveSystem().serialize(
       proxy,
