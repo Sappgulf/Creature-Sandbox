@@ -193,3 +193,11 @@ export const RendererConfig = {
 };
 
 export default RendererConfig;
+
+// The terrain tiles and species sprites are already filtered into size-specific
+// atlases. Bilinear interpolation at their display scale avoids resampling the
+// whole habitat with a multi-tap kernel on *every* frame. Keep the original
+// preferred filter for the zoomed-out map, where real minification is useful.
+export function fieldSampler(zoom, backingScale, preferred) {
+  return Number.isFinite(zoom * backingScale) && zoom * backingScale >= 0.85 ? 'low' : preferred;
+}

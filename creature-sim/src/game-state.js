@@ -42,6 +42,7 @@ export class GameState {
     this.selectedId = null;
     this.pinnedId = null;
     this.lineageRootId = null;
+    this.fieldSite = null;
     this.selectionPulseUntil = null;
     this.hoveredId = null;
 

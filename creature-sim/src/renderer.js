@@ -1,6 +1,6 @@
 import { clamp } from './utils.js';
 import { isMobileDevice } from './device-profile.js';
-import { RendererConfig } from './renderer-config.js';
+import { RendererConfig, fieldSampler } from './renderer-config.js';
 import { RendererFeatureManager } from './renderer-features.js';
 import { RendererPerformanceMonitor } from './renderer-performance.js';
 import { getDebugFlags } from './debug-flags.js';
@@ -33,6 +33,7 @@ import {
   drawGrainOverlay
 } from './renderer-parallax.js';
 import { ghostTrails } from './ecosystem-ghosts.js';
+import { drawFieldSite } from './field-watch.js';
 import { HabitatSceneryLayer, HabitatFoodLayer } from './habitat-render-layer.js';
 
 // SPLIT: biome and weather rendering extracted to renderer-biome.js / renderer-weather.js
@@ -203,6 +204,12 @@ export class Renderer {
     const spawnDebug = debugFlags.spawnDebug;
 
     ctx.save();
+
+    ctx.imageSmoothingQuality = fieldSampler(
+      camera.zoom,
+      ctx.canvas.width / opts.viewportWidth,
+      ctx.imageSmoothingQuality
+    );
 
     // Apply screen shake offset (for dramatic effects)
     const shakeOffset =
@@ -407,6 +414,8 @@ export class Renderer {
       this.drawTravelIndicator(travelPreview, { preview: true });
     }
 
+    if (opts.fieldSite)
+      drawFieldSite(ctx, opts.fieldSite, { zoom: camera.zoom, bounds: this._viewBounds, worldTime, nowMs });
     ctx.restore();
 
     // Store viewport size for screen-space overlays

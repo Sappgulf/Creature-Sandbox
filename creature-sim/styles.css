@@ -8116,3 +8116,16 @@ body.mobile-device.field-tool-armed #tool-indicator.persistent {
 }
 body.mobile-device.field-tool-armed #tool-indicator :is(.tool-hint,.tool-brush-caption) { display:none; }
 body.mobile-device.field-tool-armed #tool-indicator .tool-adjust-btn { min-width:44px; min-height:44px; }
+
+/* A single field card in the notebook; the habitat itself gets only a world-space pennant. */
+#field-site { margin: 12px 0; padding: 12px; background: #e5e8d6; border: 1px solid #a2af91; color: #1d352b; border-radius: 9px; }
+#field-site[hidden], #field-last-visitor[hidden] { display: none; }
+#field-site .site-heading { display:flex; align-items:center; gap:10px; }
+#field-site small { font:700 10px/1.2 ui-monospace,monospace; letter-spacing:.1em; }
+#field-site h4 { font:700 17px/1.2 Georgia,serif; margin:2px 0 0; }
+#field-site .site-symbol { width:16px; height:20px; flex:none; border-left:2px solid currentColor; }
+#field-site .site-symbol::before { content:''; display:block; height:10px; width:100%; background:#94713c; clip-path:polygon(0 0,100% 0,74% 50%,100% 100%,0 100%); }
+#field-site[data-kind=refuge] .site-symbol::before { background:#427d6a;clip-path:none; }
+#field-site-clock { margin-left:auto; font:600 12px/1.2 ui-monospace,monospace; white-space:nowrap; }
+#field-site .field-actions { flex-wrap:wrap; }
+#field-site button { min-height:44px; }

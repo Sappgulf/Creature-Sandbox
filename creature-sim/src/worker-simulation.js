@@ -23,6 +23,7 @@ import { eventSystem } from './event-system.js';
 import { fillSnapshotPool } from './snapshot-pool.js';
 import { godPowers } from './god-powers.js';
 import { setWorldSeed } from './utils.js';
+import { noteHungryVisit, WATCH_SECONDS } from './field-watch.js';
 import { fieldSnapshot } from './field-biology.js';
 
 const saveSystem = new SaveSystem();
@@ -105,8 +106,10 @@ self.onmessage = function (e) {
 
     switch (type) {
       case 'FIELD_WATCH': {
-        if (world && Number.isFinite(data.x) && Number.isFinite(data.y))
-          mealWatch = { x: data.x, y: data.y, until: world.t + 45, seen: new Set(), last: -1 };
+        mealWatch =
+          data?.kind === 'food' && Number.isFinite(data.x + data.y + data.time)
+            ? { ...data, feeders: new Set() }
+            : null;
         break;
       }
       case 'FIELD_CAPTURE':
@@ -120,29 +123,22 @@ self.onmessage = function (e) {
           .catch(e => self.postMessage({ type: 'ERROR', data: { message: e.message } }));
         break;
       case 'INIT':
+        mealWatch = null;
         if (data?.seed != null) setWorldSeed(data.seed);
         world = new World(data.width, data.height, { seed: data?.seed });
         eventSystem.on('creature:eat', p => {
           const w = mealWatch,
             c = p?.creature;
           if (!w || !c || !p.hungry) return;
-          if (world.t > w.until) {
+          if (world.t > w.time + WATCH_SECONDS) {
             mealWatch = null;
             return;
           }
-          if (
-            w.seen.size >= 64 ||
-            w.seen.has(c.id) ||
-            world.t - w.last < 0.125 ||
-            Math.hypot(c.x - w.x, c.y - w.y) > 110
-          )
-            return;
-          w.last = world.t;
-          w.seen.add(c.id);
+          if (!noteHungryVisit(w, c, world.t)) return;
           self.postMessage({
             type: 'EVENT',
             eventType: 'field:meal',
-            data: { creature: { id: c.id, x: c.x, y: c.y } }
+            data: { creature: { id: c.id, x: c.x, y: c.y }, hungry: true, token: w.token, worldTime: world.t }
           });
         });
         // Bridge events back to main thread

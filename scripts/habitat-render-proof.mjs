@@ -213,6 +213,12 @@ for (const profile of [
       assert.ok(scene.sceneryChunks > 0 && scene.sceneryChunks <= 24, 'bounded scenery tile cache');
       assert.ok(scene.foodAtlasReady && scene.foodChunks <= 38, 'loaded food art and bounded tile cache');
     }
+    const moving = process.env.CREATURE_HABITAT_MOVING === '1';
+    const motionStart = await page.evaluate(() => ({ time: world.t, population: world.creatures.length }));
+    if (moving) {
+      await tap('#ctrl-pause');
+      await page.waitForFunction(() => !gameState.paused);
+    }
     const sample = await page.evaluate(async () => {
       const r = gameLoop.renderer,
         ctx = r.ctx;
@@ -294,7 +300,9 @@ for (const profile of [
     });
     assert.ok(sample.frames > 10);
     assert.deepEqual(errors, []);
-    results.push({ profile: profile.id, scene, sample });
+    const motionEnd = await page.evaluate(() => ({ time: world.t, population: world.creatures.length }));
+    if (moving) assert.ok(motionEnd.time > motionStart.time, 'live simulation must advance during the measurement');
+    results.push({ profile: profile.id, scene, sample, motion: { moving, start: motionStart, end: motionEnd } });
     console.log(
       profile.id,
       JSON.stringify({ scene, frameMs: sample.frameMs, scopes: sample.scopes, calls: sample.callsPerFrame })

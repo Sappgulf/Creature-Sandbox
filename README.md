@@ -6,6 +6,9 @@ An advanced evolutionary simulation featuring autonomous creatures with genetic 
 
 [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/Sappgulf/Creature-Sandbox)
 
+### Try a feeding watch
+Start **Herd Rescue**, open **Field notes → Observe**, and plant a food patch. Try to spot two different hungry animals eating nearby during the next 45 simulated seconds. Pan away and **Revisit site** to find its pennant, or **See visitor** to follow the last living animal observed. A refuge instead shows whether the animal you helped is still inside it. These are observations, not promised outcomes, and pausing freezes the clock.
+
 ## 🎮 [Live Demo](https://creature-sandbox.vercel.app)
 
 Run the current hosted build, or deploy your own instance with the button above.

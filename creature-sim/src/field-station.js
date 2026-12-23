@@ -1,5 +1,6 @@
 import { eventSystem, GameEvents } from './event-system.js';
 import { livingFamily, intervention, fieldSnapshot, traitLabel } from './field-biology.js';
+import { createWatch, noteHungryVisit, watchSummary, WATCH_SECONDS } from './field-watch.js';
 import { formatExpeditionTime } from './playable-scenarios.js';
 
 export function installFieldStation({
@@ -26,8 +27,7 @@ export function installFieldStation({
     x: (c.x - camera.x) * camera.zoom + innerWidth / 2,
     y: (c.y - camera.y) * camera.zoom + innerHeight / 2
   });
-  const parents = new Map(),
-    feedWindow = 45;
+  const parents = new Map();
   let root = null,
     focal = null,
     candidate = null,
@@ -40,7 +40,7 @@ export function installFieldStation({
     currentRun = null,
     timer = null,
     request = 0,
-    lastInput = null;
+    watchToken = 0;
   const jobs = new Set(),
     genes = new Map();
   function record(s) {
@@ -57,7 +57,8 @@ export function installFieldStation({
     action = null;
     noteLog = [];
     lastFamilyCount = null;
-    lastInput = null;
+    gameState.fieldSite = null;
+    watchToken++;
     cancel(false);
     el('field-table').replaceChildren();
     note('field-result', 'Your live world is not changed.');
@@ -70,19 +71,27 @@ export function installFieldStation({
     el('field-compare').disabled = false;
     if (announce) note('field-result', 'Comparison cancelled. Your live world was not changed.');
   }
-  function nearby(c) {
-    return action && world.t - action.time <= feedWindow && Math.hypot(c.x - action.x, c.y - action.y) <= 110;
+  function startWatch(fields) {
+    action = createWatch({ ...fields, time: world.t, token: ++watchToken });
+    gameState.fieldSite = action;
+    if (world.isWorker)
+      world.worker.postMessage({
+        type: 'FIELD_WATCH',
+        data: { kind: action.kind, x: action.x, y: action.y, time: action.time, token: action.token }
+      });
   }
   const onMeal = data => {
-    const c = data?.creature;
-    if (!c || !nearby(c)) return;
-    action.feeders.add(c.id);
-    action.last = c.id;
+    if (!action || !data?.hungry || (world.isWorker && data.token !== action.token)) return;
+    if (!noteHungryVisit(action, data.creature, data.worldTime ?? world.t)) return;
+    if (action.feeders.size <= 2)
+      record(
+        'Feeding watch: #' +
+          data.creature.id +
+          ' seen eating nearby' +
+          (action.feeders.size === 2 ? '. Two different visitors observed.' : '.')
+      );
   };
   eventSystem.on(world.isWorker ? 'field:meal' : GameEvents.CREATURE_EAT, onMeal);
-  const watchMeals = () => {
-    if (world.isWorker && action) world.worker.postMessage({ type: 'FIELD_WATCH', data: { x: action.x, y: action.y } });
-  };
   eventSystem.on(GameEvents.CREATURE_BORN, data => {
     const c = data?.creature;
     if (!c || data.parentId == null) return;
@@ -134,17 +143,7 @@ export function installFieldStation({
     if (!intervention(world, c, kind)) return;
     if (kind === 'food') playableScenarios.recordGuidedStep('influence');
     nextSupplyAt = world.t + 30;
-    action = {
-      kind,
-      x: c.x,
-      y: c.y,
-      time: world.t,
-      feeders: new Set(),
-      last: null,
-      startStress: c.needs?.stress ?? 0,
-      subject: c.id
-    };
-    watchMeals();
+    startWatch({ kind, x: c.x, y: c.y, startStress: c.needs?.stress ?? 0, subject: c.id });
     record(kind === 'food' ? 'Planted 16 food near #' + c.id + '.' : 'Created a 45-second refuge near #' + c.id + '.');
     update();
   }
@@ -232,28 +231,43 @@ export function installFieldStation({
     gameState.pinnedId = null;
     update();
   };
-  // A food brush stroke is an observation window too; use the actual input coordinate.
-  el('view').addEventListener('pointerup', e => {
-    if (gameState.tool !== 'food' && !el('ctrl-food').classList.contains('active')) return;
-    const r = el('view').getBoundingClientRect();
-    lastInput = {
-      x: camera.x + (e.clientX - r.left - r.width / 2) / camera.zoom,
-      y: camera.y + (e.clientY - r.top - r.height / 2) / camera.zoom
-    };
-    action = {
-      kind: 'food',
-      ...lastInput,
-      time: world.t,
-      feeders: new Set(),
-      last: null,
-      subject: gameState.selectedId
-    };
-    watchMeals();
-    update();
+  // Observe committed, world-space placements, not pointerup. A pan, pinch,
+  // minimap tap or cancelled tool gesture can also end on the canvas.
+  eventSystem.on(GameEvents.FOOD_DROP, data => {
+    if (!(data?.count > 0) || !Number.isFinite(data.x) || !Number.isFinite(data.y)) return;
+    if (
+      action?.kind === 'food' &&
+      world.t >= action.time &&
+      world.t - action.time < 1 &&
+      Math.hypot(data.x - action.x, data.y - action.y) < 40
+    )
+      return;
+    startWatch({ kind: 'food', x: data.x, y: data.y, subject: gameState.selectedId });
   });
+  el('field-revisit').onclick = () => {
+    if (!action || gameState.fieldSite !== action) return;
+    dialog.close();
+    camera.followMode = 'free';
+    camera.followTarget = null;
+    camera.setUserOverride(true);
+    if (document.body.classList.contains('reduced-motion')) camera.jumpTo(action.x, action.y);
+    else camera.focusOn(action.x, action.y);
+    action.spotlightUntil = performance.now() + 4500;
+    update();
+  };
+  el('field-last-visitor').onclick = () => {
+    const visitor = live(action?.last);
+    if (!visitor) {
+      update();
+      return;
+    }
+    dialog.close();
+    focusSubject(visitor);
+    update();
+  };
   function observation() {
     if (!action) return 'No intervention yet.';
-    const expired = world.t - action.time > feedWindow,
+    const expired = world.t - action.time > WATCH_SECONDS,
       c = live(action.subject);
     if (action.kind === 'refuge')
       return (
@@ -281,7 +295,7 @@ export function installFieldStation({
   function update() {
     if (document.hidden || document.body.classList.contains('home-active')) return;
     const run = playableScenarios?.activeRun || null;
-    if (world.t + 0.75 < lastT || (run !== currentRun && run)) reset();
+    if (world.t + 0.75 < lastT || (run !== currentRun && run) || (action && action !== gameState.fieldSite)) reset();
     currentRun = run;
     lastT = world.t;
     const herd = all();
@@ -470,6 +484,18 @@ export function installFieldStation({
           : 'One rescue supply: feed hungry animals or give a stressed herd shelter. Refills in 30 simulated seconds.'
       );
       note('field-observation', observation());
+      const site = el('field-site');
+      site.hidden = !action;
+      if (action) {
+        const summary = watchSummary(action, world.t, live(action.subject));
+        site.dataset.kind = action.kind;
+        note('field-site-title', action.kind === 'food' ? 'Feeding visitors' : 'Refuge watch');
+        note('field-site-clock', summary.remaining ? summary.remaining + ' sim s' : 'Ended');
+        note('field-trail', summary.detail);
+        const visitor = live(action.last);
+        el('field-last-visitor').hidden = !visitor;
+        if (visitor) note('field-last-visitor', 'See visitor #' + visitor.id);
+      }
       const items = [...noteLog, ...(moments?.moments || []).slice(0, 5).map(m => m.text)].slice(0, 6);
       const list = el('field-events'),
         key = items.join('|');

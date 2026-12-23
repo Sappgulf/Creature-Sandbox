@@ -996,6 +996,7 @@ export class GameLoop {
     opts.selectionPulseUntil = gameState.selectionPulseUntil;
     opts.hoveredId = gameState.hoveredId;
     opts.worldTime = this.world.t;
+    opts.fieldSite = gameState.fieldSite;
     opts.lineageTracker = this.world.lineageTracker;
     opts.world = this.world;
     opts.travelPreview = gameState.travelPreview;

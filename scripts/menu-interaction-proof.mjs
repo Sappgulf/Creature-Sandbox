@@ -8,6 +8,9 @@ import { chromium } from 'playwright';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = Number(process.env.CREATURE_MENU_PROOF_PORT || 4177);
+// Existing built candidate or production alias: do not start a second Vite
+// server or allow unrelated HMR reloads to interrupt a multi-step menu tour.
+const existing = process.env.CREATURE_MENU_URL?.replace(/\/$/, '');
 const results = [];
 const pageErrors = [];
 
@@ -42,20 +45,25 @@ async function step(name, fn) {
   }
 }
 
-const server = spawn('npm', ['run', 'dev', '--', '--host', '127.0.0.1', '--port', String(PORT), '--strictPort'], {
-  cwd: REPO,
-  stdio: 'ignore'
-});
+const server = existing
+  ? null
+  : spawn('npm', ['run', 'dev', '--', '--host', '127.0.0.1', '--port', String(PORT), '--strictPort'], {
+      cwd: REPO,
+      stdio: 'ignore'
+    });
 let browser;
 try {
-  await waitPort(PORT);
+  if (!existing) await waitPort(PORT);
   browser = await chromium.launch({ headless: true });
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
   page.on('pageerror', e => pageErrors.push(String((e && e.stack) || e).slice(0, 600)));
 
   // Main-thread mode: exercises the real prop/god/sim paths (worker transport
   // for props + god powers is a separate, unit-tested layer).
-  await page.goto(`http://127.0.0.1:${PORT}/?smoke=1&worker=0`, { waitUntil: 'domcontentloaded', timeout: 15000 });
+  await page.goto((existing || `http://127.0.0.1:${PORT}`) + '/?smoke=1&worker=0', {
+    waitUntil: 'domcontentloaded',
+    timeout: 15000
+  });
   await page.waitForFunction(() => typeof window.render_game_to_text === 'function', null, { timeout: 20000 });
   await page.waitForFunction(
     () => {
@@ -357,7 +365,7 @@ try {
   });
 } finally {
   await browser?.close();
-  server.kill('SIGTERM');
+  server?.kill('SIGTERM');
 }
 
 console.log(results.join('\n'));

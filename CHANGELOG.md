@@ -27,6 +27,20 @@ Entries before March 2026 use older `### Notes` / `### Added` / `### Changed` he
 ## [UNRELEASED]
 
 
+### 2026-12-23 — field-watches-and-dense-frame-pacing — Planned
+
+- **Issues:** A crowded habitat was slow on desktop. A minimap click with the food brush armed could log food that was never planted. A genuine intervention left no location to return to, and closely timed visits could disappear in the worker runtime.
+- **Root causes:** Full-frame canvas resampling repeatedly filtered already sized artwork; a raw pointer release was treated as a completed intervention; worker meal observations shared one cooldown across every animal.
+- **Fixes:** Use the existing artwork at its natural display scale; preserve filtering when zoomed out. Record actual placements and meals, then give the player a small, optional field watch at that location.
+- **Verification:** Replay identical dense worlds paused and running, compare matched imagery and actual population; tour desktop and touch journeys, including map navigation without placement, two real animals eating, journal controls, all scenario starts and advanced menus.
+
+### 2026-12-23 — field-watches-and-dense-frame-pacing — Implemented
+
+- **Issues → root causes → fixes:** At normal field magnification the renderer now chooses bilinear interpolation for its already filtered tiles and sprites. Zoomed-out views keep their preferred filter. There is no change to canvas resolution, entity counts, the creature drawings or simulation rules. Field notes now respond to a real food-drop event, not a canvas pointer release. Neighboring brush updates within one simulation second share a watch. A small map pennant marks the feeding/refuge site: revisit it without disturbing pause or selection, spot two distinct hungry animals eating nearby within 45 simulated seconds, or follow the last living visitor. The worker records each genuinely different animal once instead of discarding distinct visits close in time. A refuge reports whether the selected animal is present; the journal does not claim a nearby meal or change in stress was caused by the player. These watches do not change the save format.
+- **Verification:** On the same Chromium desktop setup at 1280×800 with 270 animals, 1,480 food, 11 props and 2,800 decorations, paused mean frame interval fell **52.71 → 16.67 ms** (p95 **66.7 → 16.8**), with 91 animals and 355 foods visible in both. Running the same initial world yielded **68.30 → 24.70 ms** (p95 **83.4 → 33.4**); both worlds advanced, and both retained all 270 animals. Dense phone-landscape emulation stayed at **16.67 ms**. This is one desktop/browser and emulated mobile, not a universal hardware guarantee. Captures at matching coordinates retain the terrain, species silhouettes, food, and scenery. Desktop and touch WebKit/native-worker browser tests saw two actual hungry grazers eat, registered both on the same watch, and followed the last visitor; the desktop regression also confirmed that a minimap trip produces neither food nor a fictitious note. All 18 release gates, all 18 scenario starts at both sizes, 38 advanced menu checks, and four selection/close/reselection profiles passed.
+
+
+
 ### 2026-12-23 — living-habitat-rendering — Planned
 
 - **Issues:** Guided expeditions had bare ground, forage and props looked like tiny neon markers, world map was hard to read, and frame pacing collapsed in crowded habitats. Painting food while paused could update the model without making it queryable by the render index.
