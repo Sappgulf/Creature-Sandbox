@@ -500,6 +500,7 @@ export class PlayableScenarios {
     const scenario = PLAYABLE_SCENARIOS.find(item => item.id === id) || PLAYABLE_SCENARIOS[0];
     if (!this.world) return null;
 
+    this.moments?.resetHabitat?.();
     this._resetWorldForScenario(scenario);
     this._applyTuning(scenario);
 
@@ -538,7 +539,11 @@ export class PlayableScenarios {
       this.camera.targetY = this.camera.y;
       // 0.8 keeps food above the sprite threshold (0.75) so scenario openings
       // show authored assets instead of flat fallback circles.
-      this.camera.zoom = Math.max(this.camera.minZoom || 0.1, Math.min(1.15, this.camera.maxZoom || 3));
+      const compact = Number(this.camera.viewportWidth) > 0 && this.camera.viewportWidth <= 520;
+      this.camera.zoom = Math.max(
+        this.camera.minZoom || 0.1,
+        Math.min(compact ? 0.87 : 1.15, this.camera.maxZoom || 3)
+      );
       this.camera.targetZoom = this.camera.zoom;
     }
 

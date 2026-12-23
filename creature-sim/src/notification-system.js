@@ -340,11 +340,7 @@ export class NotificationSystem {
       const notif = this.notifications[i];
       const priority = notif.priority ?? this._priorityForType(notif.type);
       const useEdgeLane = objectiveRailVisible && railAwareTypes.has(notif.type) && priority <= 4;
-      const cssX = useEdgeLane
-        ? compactViewport
-          ? layoutWidth / 2
-          : Math.max(150, layoutWidth - 172)
-        : layoutWidth / 2;
+      const cssX = useEdgeLane ? (compactViewport ? layoutWidth / 2 : layoutWidth / 2) : layoutWidth / 2;
       const cssY = useEdgeLane
         ? Math.max(
             compactViewport ? 150 : 132,

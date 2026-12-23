@@ -330,6 +330,19 @@
   <main id="main-content" tabindex="-1">
   <!-- MAIN GAME CANVAS -->
   <canvas id="view" role="img" aria-label="Creature Sandbox simulation view — interactive evolution ecosystem. Use mouse, touch, or keyboard controls to observe and influence creatures." style="display: block;"></canvas>
+  <section id="field-station" aria-label="Field station">
+    <div id="field-banner"><span id="field-mark" aria-hidden="true">◉</span><div><small id="field-kicker">LIVE HABITAT</small><strong id="field-prompt">Choose an animal to observe.</strong></div><button id="field-subject" hidden aria-label="Inspect highlighted animal"><span aria-hidden="true">⌖</span> Inspect</button><button id="field-notes-open" aria-haspopup="dialog">Field notes</button></div>
+    <span id="field-target-mark" hidden aria-hidden="true"></span>
+  </section>
+  <dialog id="field-notes" aria-labelledby="field-title"><div class="field-page"><header><div><small>NATURAL HISTORY STATION</small><h2 id="field-title">Field notes</h2></div><button id="field-close" aria-label="Close field notes">Close</button></header>
+    <nav aria-label="Field notes sections"><button data-field-tab="observe" aria-pressed="true">Observe</button><button data-field-tab="family" aria-pressed="false">Family</button><button data-field-tab="compare" aria-pressed="false">Compare</button></nav>
+    <section data-field-page="observe"><h3>Make one change</h3><p>Choose an animal, then feed its patch or create a quiet refuge. Notes record what actually happens nearby, not what the tool promises.</p>
+      <p id="field-kit" class="field-kit"></p><div class="field-actions"><button id="field-feed">Plant a food patch</button><button id="field-refuge">Place a refuge</button></div><p id="field-observation" aria-live="polite"></p>
+      <h3>From the field</h3><ol id="field-events"></ol><div class="field-actions"><button data-field-link="menu-moments">Full timeline</button><button data-field-link="menu-achievements">Discoveries</button></div></section>
+    <section data-field-page="family" hidden><h3>Portrait of a family</h3><p id="field-family-info"></p><ol id="field-tree" aria-label="Family relationships and inherited traits"></ol><div class="field-actions"><button id="field-pin">Follow this family</button><button id="field-child">Visit offspring</button><button id="field-unpin">Stop following</button><button data-field-link="menu-lineage-album">Family album</button></div></section>
+    <section data-field-page="compare" hidden><h3>One habitat, two futures</h3><p>Fork this live habitat. Leave one copy alone; make one change in the other. Both run for the same amount of simulated time. Your world and saves stay untouched.</p>
+    <label>Intervention <select id="field-treatment"><option value="food">Plant a food patch</option><option value="refuge">Create a refuge</option><option value="winter">Shift into winter</option><option value="none">None · repeatability check</option></select></label>
+    <label>Observe for <select id="field-duration"><option value="45">45 s · immediate response</option><option value="180">3 min · longer-term traits</option></select></label><div class="field-actions"><button id="field-compare">Compare futures</button><button id="field-cancel" hidden>Cancel</button></div><p id="field-result" aria-live="polite"></p><div id="field-table"></div></section></div></dialog>
   <!-- UNIFIED CONTROL STRIP - Bottom Center (Thumb Zone) -->
   <div id="control-strip" class="control-strip" role="toolbar" aria-label="Main controls">
     <!-- Primary Controls (Always Visible) -->
@@ -359,7 +372,7 @@
       </button>
       <button id="ctrl-more" class="ctrl-btn" title="Remember · Field Journal and more" aria-label="Remember: open Field Journal and more" aria-haspopup="dialog"
         aria-controls="overflow-drawer" aria-expanded="false">
-        <span class="ctrl-icon"><svg class="ctrl-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-more"/></svg></span><span class="ctrl-label">Journal</span>
+        <span class="ctrl-icon"><svg class="ctrl-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-more"/></svg></span><span class="ctrl-label">Index</span>
       </button>
     </div>
   </div>
@@ -438,12 +451,13 @@
       <div class="drawer-handle"></div>
       <div class="drawer-header">
         <div class="drawer-title-wrap">
-          <span class="drawer-title">Menu</span>
-          <span class="drawer-subtitle">Observe · Nudge · Remember</span>
+          <span class="drawer-title">Station index</span>
+          <span class="drawer-subtitle">Field notes, world tools &amp; settings</span>
         </div>
         <button id="overflow-drawer-close" class="drawer-close" aria-label="Close">×</button>
       </div>
-      <div class="drawer-body drawer-menu">
+      <nav id="station-nav" aria-label="Station index categories"><button data-station-section="0" aria-pressed="true">Habitat</button><button data-station-section="1" aria-pressed="false">Journal</button><button data-station-section="2" aria-pressed="false">Workshop</button><button data-station-section="3" aria-pressed="false">Analysis</button><button data-station-section="4" aria-pressed="false">Settings</button></nav>
+      <div class="drawer-body drawer-menu" id="station-shelves">
         <div class="menu-section menu-section-featured">
           <div class="menu-section-title">Simulation</div>
           <button class="menu-item" data-action="step"><svg class="menu-item-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-step"/></svg><span class="menu-item-label">Single Step</span></button>
@@ -452,8 +466,8 @@
           <button class="menu-item" data-action="props"><svg class="menu-item-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-prop"/></svg><span class="menu-item-label">Sandbox Props</span><kbd class="menu-kbd">P</kbd></button>
         </div>
         <div class="menu-section">
-          <div class="menu-section-title">Remember</div>
-          <button class="menu-item" id="menu-upgrades" data-action="upgrades"><svg class="menu-item-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-journal"/></svg><span class="menu-item-label">Field Journal</span></button>
+          <div class="menu-section-title">Field archive</div>
+          <button class="menu-item" id="menu-upgrades" data-action="upgrades"><svg class="menu-item-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-journal"/></svg><span class="menu-item-label">Collection &amp; rewards</span></button>
           <button class="menu-item" id="menu-mode" data-action="mode"><svg class="menu-item-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-expedition"/></svg><span class="menu-item-label">Expedition</span></button>
           <button class="menu-item" id="menu-campaign" data-action="campaign"><svg class="menu-item-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-medal"/></svg><span class="menu-item-label">Expedition medals</span></button>
           <button class="menu-item" id="menu-achievements" data-action="achievements"><svg class="menu-item-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-discoveries"/></svg><span class="menu-item-label">Discoveries</span></button>
@@ -718,31 +732,13 @@
     <div class="home-content">
       <!-- Hero Section -->
       <header class="home-hero">
-        <span class="home-eyebrow">FIELD JOURNAL <span aria-hidden="true">/</span> LIVING SYSTEM</span>
+        <span class="home-eyebrow">NATURAL HISTORY STATION <span aria-hidden="true">/</span> NO. 01</span>
         <img class="home-hero-banner" src="./assets/sprites/ui/home_hero.svg" alt="" aria-hidden="true" width="720" height="180" />
         <h1 class="home-title">Creature Sandbox</h1>
-        <p class="home-tagline">Observe a living world, make one meaningful nudge, and discover what adapts.</p>
+        <p class="home-tagline">Follow one animal. Change its habitat. See what survives.</p>
       </header>
 
-      <!-- Feature Highlights -->
-      <div class="home-features">
-        <div class="home-feature home-feature-creatures">
-          <span class="home-feature-art home-feature-art-creatures" aria-hidden="true"></span>
-          <h3>Read the traits</h3>
-          <p>Genes, quirks, and family lines shape every generation.</p>
-        </div>
-        <div class="home-feature home-feature-ecosystem">
-          <span class="home-feature-art home-feature-art-ecosystem" aria-hidden="true"></span>
-          <h3>Shape the habitat</h3>
-          <p>Seasons, food, and pressure keep the field in motion.</p>
-        </div>
-        <div class="home-feature home-feature-goals">
-          <span class="home-feature-art home-feature-art-goals" aria-hidden="true"></span>
-          <h3>Keep the story</h3>
-          <p>Follow expeditions, log discoveries, and preserve a seed.</p>
-        </div>
-      </div>
-
+      <div class="field-title-rule"><span>FIELD EXPEDITIONS</span><i></i><span>01 — 03</span></div>
       <!-- Action Buttons -->
       <div class="home-actions">
         <button id="btn-continue" class="home-btn home-btn-primary hidden">
@@ -752,12 +748,14 @@
         </button>
         <button id="btn-guided-run" class="home-btn home-btn-primary">
           <span class="home-btn-icon"><svg class="btn-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-food"/></svg></span>
-          <span class="home-btn-text">Guided Run</span>
-          <span class="home-btn-hint">Herd Rescue · 2 min</span>
+          <span class="home-btn-text">Rescue the herd</span>
+          <span class="home-btn-hint">01 / First expedition · 2 min</span>
         </button>
+        <button data-field-route="drought_rescue" class="home-btn home-btn-secondary"><span class="home-btn-icon">02</span><span class="home-btn-text">Outlast the drought</span><span class="home-btn-hint">Food &amp; survival · 3½ min</span></button>
+        <button data-field-route="lineage_guardian" class="home-btn home-btn-secondary"><span class="home-btn-icon">03</span><span class="home-btn-text">Follow a family</span><span class="home-btn-hint">Inheritance · 10 min</span></button>
         <button id="btn-new-game" class="home-btn home-btn-secondary">
           <span class="home-btn-icon"><svg class="btn-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-expedition"/></svg></span>
-          <span class="home-btn-text">New Sandbox</span>
+          <span class="home-btn-text">New Sandbox</span><span class="home-btn-hint">Free play · all 18 expeditions</span>
         </button>
       </div>
 

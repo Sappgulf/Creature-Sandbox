@@ -157,6 +157,7 @@ function copyRuntimeAssets() {
 }
 
 export default defineConfig(({ mode }) => ({
+  worker: { format: 'es' },
   root: 'creature-sim',
   server: {
     port: 8000

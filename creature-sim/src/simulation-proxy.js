@@ -513,7 +513,7 @@ export class SimulationProxy {
       case 'WORLD_EXTRAS':
         this._saveExtras = e.data.data;
         if (this._saveExtras?.biomeSeed != null && this.biomeGenerator) {
-          this.biomeGenerator.seed = this._saveExtras.biomeSeed;
+          this._syncBiomeSeed(this._saveExtras.biomeSeed);
         }
         // The merge target below includes the proxied environment object,
         // so hold the internal-update flag (as updateSnapshot does) to keep
@@ -560,6 +560,13 @@ export class SimulationProxy {
       lineno: error?.lineno ?? null,
       at: Date.now()
     };
+  }
+
+  _syncBiomeSeed(seed) {
+    if (Number.isFinite(seed) && seed !== this.biomeGenerator?.seed) {
+      this.biomeGenerator = new BiomeGenerator(seed);
+      this._biomeCache.clear();
+    }
   }
 
   updateSnapshot(payload) {
@@ -620,6 +627,7 @@ export class SimulationProxy {
     }
 
     // Flag this as an internal update to prevent Proxies from echoing back to worker
+    this._syncBiomeSeed(payload.biomeSeed);
     this._isInternalUpdate = true;
 
     try {

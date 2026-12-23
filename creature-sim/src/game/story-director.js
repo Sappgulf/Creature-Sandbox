@@ -27,7 +27,7 @@ export class StoryDirector {
     const metrics = collectGameplayMetrics(world);
     const creatures = (world.creatures || []).filter(creature => creature?.alive !== false);
 
-    if ((this.moments?.summary?.births || metrics.births) > 0) {
+    if (metrics.births > 0 || creatures.some(creature => creature.parentId != null)) {
       this.emitOnce('first_birth', {
         icon: '🐣',
         text: 'The first new generation hatched',
@@ -58,7 +58,9 @@ export class StoryDirector {
       });
     }
 
-    const mutant = creatures.find(creature => creature.rareMutations?.length || creature.mutations?.length);
+    const mutant = creatures.find(
+      creature => creature.rareMutations?.length || creature.mutations?.length || creature.mutationBits > 0
+    );
     if (mutant) {
       this.emitOnce(`rare_mutation_${mutant.id}`, {
         icon: '✨',

@@ -29,3 +29,12 @@ if (import.meta.env.PROD && !skipServiceWorker && 'serviceWorker' in navigator) 
   }
   await initializeApp();
 })();
+
+// Non-playfield panel styles don't block first paint. A first input promotes
+// the load immediately, including keyboard-only and restored sessions.
+let panelStyles;
+const warmPanels = () => (panelStyles ||= import('../field-panels.css'));
+for (const type of ['pointerdown', 'keydown'])
+  window.addEventListener(type, warmPanels, { once: true, capture: true, passive: true });
+if ('requestIdleCallback' in window) window.requestIdleCallback(warmPanels, { timeout: 1800 });
+else setTimeout(warmPanels, 650);

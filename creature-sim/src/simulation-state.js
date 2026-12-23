@@ -55,6 +55,8 @@ export const LAYOUT = {
   PARENT_ID: 26
 };
 
+// Packed in spare upper status bits: no new per-creature transfer or event.
+const POSES = ['idle', 'walking', 'running', 'eating', 'sleeping'];
 const ELEMENTAL_IDS = [null, 'fire', 'ice', 'electric', 'earth'];
 const ELEMENTAL_ENUM = { fire: 1, ice: 2, electric: 3, earth: 4 };
 // Hoisted: unpackCreature runs per creature per snapshot, so rebuilding this
@@ -141,7 +143,8 @@ export function packCreature(creature, buffer, index) {
   if (creature.statuses?.has?.('venom')) statusBits |= STATUS_BITS.VENOM;
   if (creature.statuses?.has?.('bleeding')) statusBits |= STATUS_BITS.BLEEDING;
   if (creature.statuses?.has?.('golden-feast')) statusBits |= STATUS_BITS.GOLDEN;
-  buffer[o + LAYOUT.STATUSES] = statusBits;
+  const pose = Math.max(0, POSES.indexOf(creature.animation?.state));
+  buffer[o + LAYOUT.STATUSES] = statusBits | (pose << 4) | (creature.socialRank === 'alpha' ? 128 : 0);
 
   // Float32 represents integers exactly up to 2^24; ids are far below that.
   // Encode "no parent" as -1 so null and 0 stay distinguishable.
@@ -214,7 +217,9 @@ export function unpackCreature(buffer, index) {
       _luckyMutation: buffer[o + LAYOUT.LUCKY] > 0.5
     },
     mutationBits: Math.round(buffer[o + LAYOUT.MUTATIONS]) || 0,
-    statusBits: Math.round(buffer[o + LAYOUT.STATUSES]) || 0,
+    statusBits: buffer[o + LAYOUT.STATUSES] & 15,
+    state: POSES[(buffer[o + LAYOUT.STATUSES] >> 4) & 7] || 'idle',
+    socialRank: buffer[o + LAYOUT.STATUSES] & 128 ? 'alpha' : null,
     parentId: buffer[o + LAYOUT.PARENT_ID] >= 0 ? Math.round(buffer[o + LAYOUT.PARENT_ID]) : null,
     aquaticAffinity: buffer[o + LAYOUT.AQUATIC],
     flyingAffinity: buffer[o + LAYOUT.FLYING],

@@ -29,7 +29,7 @@ export class WorldCreatureManager {
   }
 
   // Add creature to world
-  addCreature(creature, parentId = null) {
+  addCreature(creature, parentId = null, reproduced = parentId != null) {
     const debugFlags = getDebugFlags();
     const safeX = Number.isFinite(creature.x) ? creature.x : this.world.width * 0.5;
     const safeY = Number.isFinite(creature.y) ? creature.y : this.world.height * 0.5;
@@ -82,12 +82,12 @@ export class WorldCreatureManager {
 
     // Emit creature born event for other systems (achievements, audio, etc.)
     try {
-      eventSystem.emit(GameEvents.CREATURE_BORN, {
+      eventSystem.emit(reproduced ? GameEvents.CREATURE_BORN : GameEvents.CREATURE_INTRODUCED, {
         creature,
         parentId,
         worldTime: this.world.t
       });
-      if (parentId !== null) {
+      if (reproduced) {
         eventSystem.emit(GameEvents.CREATURE_REPRODUCE, {
           creature,
           parentId,
@@ -234,7 +234,7 @@ export class WorldCreatureManager {
     clone.quirks = source.quirks ? [...source.quirks] : rollQuirks();
     // Parent linkage for lineage
     clone.parents = [source.id];
-    return this.addCreature(clone, source.id);
+    return this.addCreature(clone, source.id, false);
   }
 
   // Spawn omnivore creature

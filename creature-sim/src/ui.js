@@ -429,7 +429,10 @@ export function renderSelectedInfo(
     // It used to hold a full card in the bottom-left corner for the whole
     // session to say that nothing was selected — prime real estate spent on
     // the absence of information.
-    if (hasInspectedBefore()) {
+    if (
+      hasInspectedBefore() ||
+      (typeof document !== 'undefined' && document.body?.classList?.contains('expedition-entry'))
+    ) {
       el.classList.add('hidden');
       _setInnerHtmlIfChanged(_selectedHtmlByEl, el, '');
       return;

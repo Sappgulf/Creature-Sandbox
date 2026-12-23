@@ -6,6 +6,7 @@ import { World, Creature, makeGenes, BiomeGenerator } from './core/index.js';
 import { Renderer, ParticleSystem, HeatmapSystem, MiniGraphs } from './render/index.js';
 import { SimulationProxy } from './simulation-proxy.js';
 import SimulationWorker from './worker-simulation.js?worker';
+import { installFieldStation } from './field-station.js';
 import './creature-features.js'; // Load feature extensions
 import { renderIcon } from './icon-glyphs.js';
 import { Camera } from './camera.js';
@@ -930,6 +931,7 @@ export async function initializeApp() {
   };
 
   const setHomePageActive = active => {
+    if (active) document.body.classList.remove('expedition-entry');
     document.body.classList.toggle('home-active', !!active);
   };
 
@@ -1775,29 +1777,32 @@ export async function initializeApp() {
     // never met it and instead opened on a random session goal.
     errorHandler.safeExecute(() => {
       if (guidedRunBtn) {
-        guidedRunBtn.addEventListener('click', () => {
-          errorHandler.safeExecute(() => {
-            initAudioOnInteraction();
-            if (audio) audio.playUISound('click');
-            if (saveSystem) saveSystem.clearAutoSave();
+        for (const launch of [guidedRunBtn, ...document.querySelectorAll('[data-field-route]')])
+          launch.addEventListener('click', () => {
+            errorHandler.safeExecute(() => {
+              initAudioOnInteraction();
+              if (audio) audio.playUISound('click');
+              if (saveSystem) saveSystem.clearAutoSave();
 
-            setElementHidden(homePage, true);
-            setHomePageActive(false);
-            startNewGame();
-            // The expedition's own four-step loop is the onboarding here, so the
-            // generic tutorial card must not stack on top of it.
-            tutorial?.suspend?.();
+              setElementHidden(homePage, true);
+              setHomePageActive(false);
+              startNewGame();
+              // The expedition's own four-step loop is the onboarding here, so the
+              // generic tutorial card must not stack on top of it.
+              tutorial?.suspend?.();
 
-            // startScenario reseeds the world from the scenario's own setup,
-            // so it has to run after the new game exists.
-            const snapshot =
-              gameDirector?.startScenario?.('first_ecosystem', { announce: true }) ||
-              playableScenarios?.startScenario?.('first_ecosystem', { announce: true }) ||
-              null;
-            uiController?.updateSessionMetaVisibility?.();
-            uiController?.renderPlayableDirector?.(snapshot?.playable || snapshot);
-          }, 'Guided run setup');
-        });
+              // startScenario reseeds the world from the scenario's own setup,
+              // so it has to run after the new game exists.
+              const route = launch.dataset.fieldRoute || 'first_ecosystem';
+              document.body.classList.add('expedition-entry');
+              const snapshot =
+                gameDirector?.startScenario?.(route, { announce: false }) ||
+                playableScenarios?.startScenario?.(route, { announce: false }) ||
+                null;
+              uiController?.setSessionMetaVisible?.(false);
+              uiController?.renderPlayableDirector?.(snapshot?.playable || snapshot);
+            }, 'Guided run setup');
+          });
       }
     }, 'Guided run button setup');
 
@@ -2106,6 +2111,7 @@ export async function initializeApp() {
 
   // Start new game
   function startNewGame() {
+    moments?.resetHabitat?.();
     // Clear stale session/UI state first: curiosity prompts, god/watch mode,
     // spawn mode, selection and debug flags used to leak across sessions and
     // permanently suppress events like the curiosity nudges.
@@ -3214,6 +3220,16 @@ export async function initializeApp() {
   // EXPORTS FOR DEBUGGING
   // ============================================================================
 
+  installFieldStation({
+    world,
+    gameState,
+    camera,
+    saveSystem,
+    playableScenarios,
+    moments,
+    uiController,
+    SimulationWorker
+  });
   setupDevExports({
     renderGameToText,
     advanceTime,

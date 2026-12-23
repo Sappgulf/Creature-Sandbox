@@ -13,10 +13,77 @@ const LANDSCAPE_LANDMARKS = Object.freeze([
 
 const pendingDecorationRequests = new Set();
 
-// Black world: the ground and its atmosphere are off, so creatures, food,
-// props, water and meadows carry the colour. Seasonal tints are scaled back so
-// they do not grey the black.
-const WORLD_BLACK = '#020304';
+// Legible, quiet ground; specialized inspection palettes retain their dark field.
+const DARK_FIELD = '#020304';
+const FIELD_GROUND = '#263d31';
+const PALETTE = {
+  grassland: [64, 86, 58],
+  meadow: [76, 95, 61],
+  forest: [42, 67, 52],
+  jungle: [41, 72, 53],
+  swamp: [45, 70, 58],
+  wetland: [51, 77, 70],
+  water: [45, 72, 82],
+  ocean: [40, 58, 75],
+  mountain: [79, 78, 70],
+  tundra: [80, 91, 88],
+  desert: [105, 90, 65],
+  savanna: [91, 88, 61]
+};
+function useLightGround() {
+  const mode = typeof document !== 'undefined' && document.body?.dataset?.readabilityMode;
+  return !mode || mode === 'normal' || mode === 'cozy';
+}
+function drawHabitatGround(ctx, world, width, height) {
+  if (!world.getBiomeAt) return;
+  // One low-resolution map using the simulation's own habitat and elevation.
+  // It is upsampled onto the cached world layer, never sampled in the frame loop.
+  const cols = Math.max(2, Math.min(44, Math.ceil(world.width / 95)));
+  const rows = Math.max(2, Math.min(32, Math.ceil(world.height / 95)));
+  const terrain = document.createElement('canvas');
+  terrain.width = cols;
+  terrain.height = rows;
+  const tc = terrain.getContext('2d');
+  if (!tc) return;
+  const pixels = tc.createImageData(cols, rows),
+    types = [];
+  for (let y = 0; y < rows; y++)
+    for (let x = 0; x < cols; x++) {
+      const biome = world.getBiomeAt(((x + 0.5) * world.width) / cols, ((y + 0.5) * world.height) / rows) || {};
+      const rgb = PALETTE[biome.type] || PALETTE.grassland,
+        i = (y * cols + x) * 4;
+      const light = (Number(biome.elevation ?? 0.5) - 0.5) * 43;
+      for (let k = 0; k < 3; k++) pixels.data[i + k] = rgb[k] + light;
+      pixels.data[i + 3] = 255;
+      types[y * cols + x] = biome.type;
+    }
+  tc.putImageData(pixels, 0, 0);
+  ctx.drawImage(terrain, 0, 0, width, height);
+  // Sparse contours distinguish wet, rocky and grazing habitat even without hue.
+  ctx.lineWidth = 0.65;
+  ctx.strokeStyle = 'rgba(198,218,186,.2)';
+  ctx.beginPath();
+  for (let y = 0; y < rows; y++)
+    for (let x = 0; x < cols; x++) {
+      const type = types[y * cols + x],
+        phase = (x * 89 + y * 37) % 17;
+      const px = ((x + 0.18 + phase / 32) * width) / cols,
+        py = ((y + 0.15 + ((phase * 7) % 17) / 24) * height) / rows;
+      if (type === 'wetland' || type === 'water' || type === 'ocean') {
+        ctx.moveTo(px - 2, py);
+        ctx.quadraticCurveTo(px, py - 1, px + 3, py);
+      } else if (type === 'mountain' || type === 'tundra') {
+        ctx.moveTo(px - 2, py);
+        ctx.lineTo(px, py - 1.5);
+        ctx.lineTo(px + 2, py);
+      } else {
+        ctx.moveTo(px - 1.3, py - 1.3);
+        ctx.lineTo(px, py);
+        ctx.lineTo(px + 0.7, py - 2);
+      }
+    }
+  ctx.stroke();
+}
 const SEASON_TINT_SCALE = 0.25;
 
 // Ground mottling as a repeating world-space tile: one pattern fill per
@@ -37,8 +104,8 @@ function buildTerrainLayer(world, key) {
   const layerCtx = canvas.getContext('2d');
   if (!layerCtx) return null;
 
-  // Food meadows are the only baked ground detail. On the black field they
-  // read as lime-teal clearings, which shows where the herd can graze.
+  if (useLightGround()) drawHabitatGround(layerCtx, world, width, height);
+  // Meadows always show where the herd can graze.
   const meadows = world.ecosystem?.foodPatches || [];
   for (const patch of meadows) {
     if (!Number.isFinite(patch.x) || !Number.isFinite(patch.y)) continue;
@@ -68,13 +135,20 @@ function getTerrainLayer(world) {
   const meadowLayout = firstMeadow
     ? `${meadows.length}:${Math.round(firstMeadow.x)},${Math.round(firstMeadow.y)}`
     : '0';
-  const key = [Math.round(world.width), Math.round(world.height), meadowLayout].join('|');
+  const key = [
+    Math.round(world.width),
+    Math.round(world.height),
+    world.biomeGenerator?.seed,
+    useLightGround(),
+    meadowLayout
+  ].join('|');
   if (terrainLayerCache.key === key && terrainLayerCache.canvas) {
     return terrainLayerCache.canvas;
   }
   if (terrainLayerCache.pendingKey !== key) {
     terrainLayerCache.pendingKey = key;
     const build = () => {
+      if (terrainLayerCache.pendingKey !== key) return;
       terrainLayerCache.pendingKey = '';
       if (terrainLayerCache.key === key) return;
       buildTerrainLayer(world, key);
@@ -91,7 +165,7 @@ function getTerrainLayer(world) {
     setTimeout(schedule, 700);
   }
   // Draw the previous layer until the new one is ready.
-  return terrainLayerCache.canvas;
+  return null;
 }
 
 export function getLandscapeLandmarks(width, height) {
@@ -160,7 +234,7 @@ export function drawBiomeBase(renderer, ctx, _world) {
   // a void. Parallax layers draw on top of this fill (and below
   // drawBiomeDetail) so the depth layers stay visible instead of being
   // painted over. The baked meadow layer sits on top within the world bounds.
-  ctx.fillStyle = WORLD_BLACK;
+  ctx.fillStyle = useLightGround() ? FIELD_GROUND : DARK_FIELD;
   const visibleWidth = bounds.x2 - bounds.x1;
   const visibleHeight = bounds.y2 - bounds.y1;
   const extendAmount = Math.max(visibleWidth, visibleHeight) * 2;
@@ -173,8 +247,7 @@ export function drawBiomeBase(renderer, ctx, _world) {
 }
 
 export function drawBiomeDetail(renderer, ctx, world) {
-  // Black world: the baked meadow layer is the only ground detail. It is drawn
-  // as one image, and the browser clips it to the viewport.
+  // Terrain and meadows share a single cached image beneath weather and lighting.
   if (renderer.camera.zoom > 0.18) {
     const layer = getTerrainLayer(world);
     if (layer) {

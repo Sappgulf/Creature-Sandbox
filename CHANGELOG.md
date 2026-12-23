@@ -26,6 +26,18 @@ Entries before March 2026 use older `### Notes` / `### Added` / `### Changed` he
 
 ## [UNRELEASED]
 
+### 2026-12-22 — living-field-station — Planned
+
+- **Issues → Root causes:** Founder introductions were being emitted as reproduction; some missing-parent lookups could loop. A disabled profiler showed zero FPS while the simulation was rendering. Several simultaneous onboarding surfaces and a flat tool list crowded out the actual habitat.
+- **Fixes planned:** Give observation, ancestry, intervention and matched native simulations a single field-station front door. Preserve all scenarios, saves and live sandbox tools.
+- **Verification planned:** Native life-cycle assertions; desktop and touch interaction journeys, identical/control and modified forecast pairs, menu/save regressions and bundle gates.
+
+### 2026-12-22 — living-field-station — Implemented
+
+- **Issues → Root causes → fixes:** Distinguish founders and manual clones from reproduction, deterministic bounded ancestry, child succession and observed extinction. Report real frame pacing. Give rescues a choice between food and shelter, and compare counterfactuals in isolated workers. Introduce three curated expeditions, a legible biome map and a unified journal; keep the full sandbox. Worker habitats now follow the actual biome seed and carry all five animation poses without increasing the binary creature stride.
+- **Verification:** See [the field guide and reproducible checks](docs/FIELD-STATION.md). The audited build's initial CSS was 168,542 bytes; the redesigned initial stylesheet is 149,408 bytes (11.4% less). Non-startup panel rules were split into a separate lazy stylesheet rather than removed. No FPS, power or physical-device performance improvement is claimed.
+
+
 ### 2026-10-18 — scenario-tuning-open-cases — Planned
 
 - **Date:** 2026-10-18

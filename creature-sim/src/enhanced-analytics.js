@@ -601,7 +601,7 @@ export class AnalyticsDashboard {
     const populationTrend = Number(trends.populationGrowth) || 0;
     const diversityTrend = Number(trends.geneDiversity) || 0;
     const healthTrend = Number(trends.ecosystemHealth) || 0;
-    const fps = Number(performanceStats?.current?.fps);
+    const fps = performanceStats?.current?.fps;
 
     if (!Number.isFinite(total) || total <= 0) {
       return 'Collecting ecosystem trends while the world initializes.';
@@ -794,7 +794,7 @@ export class AdvancedStatsCalculator {
     });
   }
 
-  calculateEcosystemStats(creatures, food, world) {
+  calculateEcosystemStats(creatures, food, _world) {
     const ecosystem = this.stats.ecosystem;
 
     // Diversity based on gene variation
@@ -804,14 +804,10 @@ export class AdvancedStatsCalculator {
       ecosystem.diversity = (speedVariance + senseVariance) / 2;
     }
 
-    // Food availability. The worker-side world mirror carries no maxFood (only
-    // width, height and the food list), so derive the same capacity the world
-    // uses (world-core.js: width * height / 180). Without this, Math.max(undefined, 1)
-    // is NaN and the whole ecosystem health score turned NaN in worker mode.
-    const foodCapacity = Number.isFinite(world.maxFood)
-      ? world.maxFood
-      : Math.floor(((Number(world.width) || 0) * (Number(world.height) || 0)) / 180);
-    ecosystem.foodAvailability = food.length / Math.max(foodCapacity, 1);
+    // This gauges food per living animal, not the theoretical map capacity.
+    // It is a supply indicator, not proof that every creature can reach food.
+    const foodTarget = Math.max(1, creatures.length * 4);
+    ecosystem.foodAvailability = Math.min(1, food.length / foodTarget);
 
     // Stability based on population consistency
     if (this.history.length > 20) {

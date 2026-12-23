@@ -303,6 +303,7 @@ export const GameEvents = {
 
   // Creature events
   CREATURE_BORN: 'creature:born',
+  CREATURE_INTRODUCED: 'creature:introduced',
   CREATURE_DIED: 'creature:died',
   CREATURE_EAT: 'creature:eat',
   CREATURE_MOVE: 'creature:move',

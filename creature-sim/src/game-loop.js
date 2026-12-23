@@ -190,7 +190,7 @@ export class GameLoop {
     // enabled and never substitutes a healthy default for missing samples.
     this._fpsAccum = 0;
     this._fpsFrames = 0;
-    this._measuredFps = 60;
+    this._measuredFps = 0;
 
     // Profiling report controls
     this.profileReportEnabled = !!configManager.get('performance', 'profiling.enabled', false);
@@ -1226,7 +1226,10 @@ export class GameLoop {
     if (analyticsDashboard?.isVisible) {
       const now = performance.now();
       if (now - this.lastDashboardUpdate > 250) {
-        analyticsDashboard.update(advancedStatsCalculator?.stats || null, this.world, performanceProfiler.getStats());
+        const fps = this._measuredFps;
+        analyticsDashboard.update(advancedStatsCalculator?.stats || null, this.world, {
+          current: { fps: Number.isFinite(fps) && fps > 0 ? fps : null }
+        });
         this.lastDashboardUpdate = now;
       }
     }

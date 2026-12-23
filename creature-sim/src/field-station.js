@@ -1,0 +1,523 @@
+import { eventSystem, GameEvents } from './event-system.js';
+import { livingFamily, intervention, fieldSnapshot, traitLabel } from './field-biology.js';
+
+export function installFieldStation({
+  world,
+  gameState,
+  camera,
+  saveSystem,
+  playableScenarios,
+  moments,
+  SimulationWorker
+}) {
+  const el = id => document.getElementById(id),
+    dialog = el('field-notes'),
+    subject = el('field-subject');
+  const note = (id, v) => {
+    const n = el(id);
+    if (n.textContent !== v) n.textContent = v;
+  };
+  const all = () => world.creatures || [],
+    live = id => (id == null ? null : all().find(c => c.id === id && c.alive !== false));
+  const screen = c => ({
+    x: (c.x - camera.x) * camera.zoom + innerWidth / 2,
+    y: (c.y - camera.y) * camera.zoom + innerHeight / 2
+  });
+  const parents = new Map(),
+    feedWindow = 45;
+  let root = null,
+    focal = null,
+    candidate = null,
+    lastT = -1,
+    action = null,
+    noteLog = [],
+    panel = 'observe',
+    lastFamilyCount = null;
+  let nextSupplyAt = -1,
+    currentRun = null,
+    timer = null,
+    request = 0,
+    lastInput = null;
+  const jobs = new Set(),
+    genes = new Map();
+  function record(s) {
+    noteLog.unshift(s);
+    noteLog.length = Math.min(16, noteLog.length);
+  }
+  function reset() {
+    nextSupplyAt = -1;
+    parents.clear();
+    genes.clear();
+    root = null;
+    focal = null;
+    candidate = null;
+    action = null;
+    noteLog = [];
+    lastFamilyCount = null;
+    lastInput = null;
+    cancel(false);
+    el('field-table').replaceChildren();
+    note('field-result', 'Your live world is not changed.');
+  }
+  function cancel(announce = true) {
+    request++;
+    for (const job of jobs) job();
+    jobs.clear();
+    el('field-cancel').hidden = true;
+    el('field-compare').disabled = false;
+    if (announce) note('field-result', 'Comparison cancelled. Your live world was not changed.');
+  }
+  function nearby(c) {
+    return action && world.t - action.time <= feedWindow && Math.hypot(c.x - action.x, c.y - action.y) <= 110;
+  }
+  const onMeal = data => {
+    const c = data?.creature;
+    if (!c || !nearby(c)) return;
+    action.feeders.add(c.id);
+    action.last = c.id;
+  };
+  eventSystem.on(world.isWorker ? 'field:meal' : GameEvents.CREATURE_EAT, onMeal);
+  const watchMeals = () => {
+    if (world.isWorker && action) world.worker.postMessage({ type: 'FIELD_WATCH', data: { x: action.x, y: action.y } });
+  };
+  eventSystem.on(GameEvents.CREATURE_BORN, data => {
+    const c = data?.creature;
+    if (!c || data.parentId == null) return;
+    parents.set(c.id, data.parentId);
+    if (root != null && livingFamily([c], root, parents).length)
+      record('New offspring: #' + c.id + ' was born to #' + data.parentId + '.');
+  });
+  function select(c) {
+    if (!c) return;
+    gameState.selectCreature(c.id);
+    candidate = c.id;
+  }
+  function follow(c) {
+    if (!c) return;
+    select(c);
+    focal = c.id;
+    camera.followMode = 'smooth-follow';
+    camera.followTarget = c.id;
+  }
+  function baseSubject() {
+    let c = live(gameState.selectedId) || live(candidate);
+    if (c) return c;
+    let best = Infinity;
+    for (const animal of all()) {
+      if (animal.alive === false) continue;
+      const dist = Math.hypot(animal.x - camera.x, animal.y - camera.y);
+      if (dist < best) {
+        best = dist;
+        c = animal;
+      }
+    }
+    candidate = c?.id ?? null;
+    return c;
+  }
+  function activate(kind) {
+    const c = live(gameState.selectedId) || baseSubject();
+    if (!c) return;
+    if (world.t < nextSupplyAt) return;
+    select(c);
+    if (!intervention(world, c, kind)) return;
+    nextSupplyAt = world.t + 30;
+    action = {
+      kind,
+      x: c.x,
+      y: c.y,
+      time: world.t,
+      feeders: new Set(),
+      last: null,
+      startStress: c.needs?.stress ?? 0,
+      subject: c.id
+    };
+    watchMeals();
+    record(kind === 'food' ? 'Planted 16 food near #' + c.id + '.' : 'Created a 45-second refuge near #' + c.id + '.');
+    update();
+  }
+  function tab(name) {
+    panel = name;
+    for (const b of dialog.querySelectorAll('[data-field-tab]'))
+      b.setAttribute('aria-pressed', String(b.dataset.fieldTab === name));
+    for (const p of dialog.querySelectorAll('[data-field-page]')) p.hidden = p.dataset.fieldPage !== name;
+    update();
+  }
+  function open() {
+    if (!dialog.open) {
+      dialog.showModal();
+      tab(panel);
+    }
+  }
+  el('field-notes-open').onclick = open;
+  el('field-close').onclick = () => dialog.close();
+  dialog.addEventListener('close', () => {
+    if (el('field-compare').disabled) cancel();
+  });
+  for (const b of dialog.querySelectorAll('[data-field-tab]')) b.onclick = () => tab(b.dataset.fieldTab);
+  for (const b of dialog.querySelectorAll('[data-field-link]'))
+    b.onclick = () => {
+      dialog.close();
+      el(b.dataset.fieldLink)?.click();
+    };
+  subject.onclick = () => {
+    select(baseSubject());
+    update();
+  };
+  el('field-feed').onclick = () => activate('food');
+  el('field-refuge').onclick = () => activate('refuge');
+  el('field-pin').onclick = () => {
+    const c = baseSubject();
+    if (!c) return;
+    root = c.id;
+    follow(c);
+    lastFamilyCount = null;
+    record('Following #' + c.id + ' and its descendants.');
+    update();
+  };
+  el('field-child').onclick = () => {
+    const kids = livingFamily(all(), root, parents).filter(c => c.id !== root);
+    if (kids.length) {
+      const i = kids.findIndex(c => c.id === focal);
+      follow(kids[(i + 1) % kids.length]);
+      update();
+    }
+  };
+  el('field-unpin').onclick = () => {
+    root = null;
+    focal = null;
+    lastFamilyCount = null;
+    camera.followMode = 'free';
+    camera.followTarget = null;
+    gameState.pinnedId = null;
+    update();
+  };
+  // A food brush stroke is an observation window too; use the actual input coordinate.
+  el('view').addEventListener('pointerup', e => {
+    if (gameState.tool !== 'food' && !el('ctrl-food').classList.contains('active')) return;
+    const r = el('view').getBoundingClientRect();
+    lastInput = {
+      x: camera.x + (e.clientX - r.left - r.width / 2) / camera.zoom,
+      y: camera.y + (e.clientY - r.top - r.height / 2) / camera.zoom
+    };
+    action = {
+      kind: 'food',
+      ...lastInput,
+      time: world.t,
+      feeders: new Set(),
+      last: null,
+      subject: gameState.selectedId
+    };
+    watchMeals();
+    update();
+  });
+  function observation() {
+    if (!action) return 'No intervention yet.';
+    const expired = world.t - action.time > feedWindow,
+      c = live(action.subject);
+    if (action.kind === 'refuge')
+      return (
+        'Refuge ' +
+        (expired ? 'ended.' : 'active.') +
+        ' #' +
+        action.subject +
+        ': stress at placement ' +
+        Math.round(action.startStress) +
+        (c ? ', now ' + Math.round(c.needs?.stress ?? 0) + '.' : '; no longer observed.') +
+        ' Other conditions also affect stress.'
+      );
+    return (
+      (expired ? 'Observation ended. ' : 'Food patch: ') +
+      (action.feeders.size
+        ? action.feeders.size +
+          ' hungry animal' +
+          (action.feeders.size === 1 ? '' : 's') +
+          ' seen eating nearby. Last: #' +
+          action.last +
+          '.'
+        : 'No hungry animal seen eating nearby yet.')
+    );
+  }
+  function update() {
+    if (document.hidden || document.body.classList.contains('home-active')) return;
+    const run = playableScenarios?.activeRun || null;
+    if (world.t + 0.75 < lastT || (run !== currentRun && run)) reset();
+    currentRun = run;
+    lastT = world.t;
+    const herd = all();
+    if (root != null || dialog.open) {
+      for (const c of herd)
+        if (c?.id != null) {
+          parents.set(c.id, c.parentId ?? parents.get(c.id) ?? null);
+          if (!genes.has(c.id))
+            genes.set(c.id, {
+              speed: Number(c.genes?.speed?.value ?? c.genes?.speed),
+              sense: Number(c.genes?.sense?.value ?? c.genes?.sense)
+            });
+        }
+    }
+    const c = baseSubject(),
+      selected = live(gameState.selectedId),
+      activeFamily = root == null ? [] : livingFamily(herd, root, parents);
+    if (root != null && activeFamily.length && !live(focal)) {
+      follow(activeFamily[0]);
+      record('The family continues through #' + focal + '.');
+    }
+    if (root != null && lastFamilyCount > 0 && !activeFamily.length) {
+      record('No living descendants remain in the followed family.');
+      camera.followMode = 'free';
+      camera.followTarget = null;
+    }
+    lastFamilyCount = root == null ? null : activeFamily.length;
+    const scenario = playableScenarios?.activeRun?.scenario,
+      guide = !!document.body.classList.contains('expedition-entry');
+    note('field-kicker', (scenario?.name || 'Living habitat').toUpperCase() + '  /  ' + herd.length + ' animals');
+    note(
+      'field-prompt',
+      !selected
+        ? 'Inspect a creature to meet the herd.'
+        : action
+          ? observation()
+          : root != null
+            ? 'Following family #' + root + '. Open notes to compare futures.'
+            : '#' + selected.id + ' · ' + traitLabel(selected) + '. Open notes to help or follow.'
+    );
+    subject.hidden = !guide || !c || !!selected || dialog.open || gameState.watchModeEnabled;
+    const marker = el('field-target-mark');
+    marker.hidden = subject.hidden;
+    if (!subject.hidden) {
+      const pt = screen(c);
+      note('field-subject', 'Inspect #' + c.id);
+      marker.hidden = pt.x < 12 || pt.x > innerWidth - 12 || pt.y < 58 || pt.y > innerHeight - 70;
+      marker.style.left = pt.x + 'px';
+      marker.style.top = pt.y + 'px';
+    }
+    if (!dialog.open) return;
+    if (panel === 'family') {
+      note(
+        'field-family-info',
+        root == null
+          ? c
+            ? 'Selected #' + c.id + ' · ' + traitLabel(c) + '. Follow to keep this animal and its descendants in view.'
+            : 'No living animal is selected.'
+          : 'Family #' +
+              root +
+              ' · ' +
+              activeFamily.length +
+              ' living. ' +
+              (live(focal)
+                ? 'Watching #' + focal + ' · ' + traitLabel(live(focal)) + '.'
+                : 'No living descendant in this habitat.')
+      );
+      const rows = activeFamily.slice(0, 16).map(a => {
+        const g = genes.get(a.id) || {},
+          parent = genes.get(a.parentId);
+        const v = n => (Number.isFinite(n) ? n.toFixed(1) : 'unknown');
+        const arc = a.id === root ? 'Focal animal #' + a.id : 'Parent #' + a.parentId + ' → offspring #' + a.id;
+        return (
+          arc +
+          ' · ' +
+          traitLabel(a) +
+          ' · Speed gene ' +
+          (parent ? v(parent.speed) + ' → ' : '') +
+          v(g.speed) +
+          ' · Sensing gene ' +
+          (parent ? v(parent.sense) + ' → ' : '') +
+          v(g.sense)
+        );
+      });
+      if (activeFamily.length > 16)
+        rows.push(
+          'Another ' + (activeFamily.length - 16) + ' living relatives. Open the family album for the full tree.'
+        );
+      const tree = el('field-tree'),
+        key = rows.join('|');
+      if (tree.dataset.signature !== key) {
+        tree.dataset.signature = key;
+        tree.replaceChildren(
+          ...rows.map(s => {
+            const li = document.createElement('li');
+            li.textContent = s;
+            return li;
+          })
+        );
+      }
+      el('field-child').disabled = !activeFamily.some(a => a.id !== root);
+      el('field-unpin').disabled = root == null;
+      el('field-pin').disabled = !c || root === c.id;
+    }
+    if (panel === 'observe') {
+      const wait = Math.max(0, Math.ceil(nextSupplyAt - world.t));
+      el('field-feed').disabled = el('field-refuge').disabled = wait > 0 || !c;
+      note(
+        'field-kit',
+        wait
+          ? 'Rescue kit replenishes in ' + wait + ' simulated seconds.'
+          : 'One rescue supply: feed hungry animals or give a stressed herd shelter. Refills in 30 simulated seconds.'
+      );
+      note('field-observation', observation());
+      const items = [...noteLog, ...(moments?.moments || []).slice(0, 5).map(m => m.text)].slice(0, 6);
+      const list = el('field-events'),
+        key = items.join('|');
+      if (list.dataset.signature !== key) {
+        list.dataset.signature = key;
+        list.replaceChildren(
+          ...(items.length ? items : ['No field events yet.']).map(s => {
+            const li = document.createElement('li');
+            li.textContent = s;
+            return li;
+          })
+        );
+      }
+    }
+  }
+  function exchange(worker, payload, expected, disposable) {
+    return new Promise((resolve, reject) => {
+      let done = false;
+      function finish(err, data) {
+        if (done) return;
+        done = true;
+        clearTimeout(guard);
+        jobs.delete(abort);
+        worker.removeEventListener('message', read);
+        worker.removeEventListener('error', fail);
+        if (disposable) worker.terminate();
+        if (err) reject(err);
+        else resolve(data);
+      }
+      function abort() {
+        finish(new Error('Cancelled'));
+      }
+      function fail() {
+        finish(new Error('The simulation worker was interrupted.'));
+      }
+      function read(e) {
+        if (e.data?.type === expected) finish(null, e.data.data);
+        else if (e.data?.type === 'ERROR') finish(new Error(e.data.data?.message || 'Worker error'));
+      }
+      const guard = setTimeout(() => finish(new Error('This habitat took too long to forecast.')), 90000);
+      jobs.add(abort);
+      worker.addEventListener('message', read);
+      worker.addEventListener('error', fail);
+      worker.postMessage(payload);
+    });
+  }
+  el('field-cancel').onclick = () => cancel();
+  el('field-compare').onclick = async () => {
+    const token = ++request,
+      treatment = el('field-treatment').value,
+      duration = Number(el('field-duration').value) === 180 ? 180 : 45,
+      c = baseSubject(),
+      target = c ? { x: c.x, y: c.y } : { x: world.width / 2, y: world.height / 2 };
+    el('field-compare').disabled = true;
+    el('field-cancel').hidden = false;
+    el('field-table').replaceChildren();
+    note('field-result', 'Capturing the habitat…');
+    try {
+      const snapshot = world.isWorker
+        ? await exchange(world.worker, { type: 'FIELD_CAPTURE' }, 'FIELD_CAPTURED', false)
+        : fieldSnapshot(world, saveSystem);
+      if (token !== request) return;
+      const seed = String(snapshot.state.biomeSeed) + ':' + Number(snapshot.state.t).toFixed(4);
+      const branch = type =>
+        exchange(
+          new SimulationWorker(),
+          { type: 'FIELD_FUTURE', data: { snapshot, seed, treatment: type, target, duration } },
+          'FIELD_RESULT',
+          true
+        );
+      // Sequential workers deliberately bound peak RAM and CPU on phones.
+      note('field-result', 'Observing the unchanged habitat…');
+      const control = await branch('none');
+      if (token !== request) return;
+      note('field-result', 'Observing the second habitat…');
+      const changed = await branch(treatment);
+      if (token !== request) return;
+      const table = document.createElement('table'),
+        head = table.createTHead().insertRow();
+      for (const s of [
+        'After ' + duration + ' s',
+        'Control',
+        treatment === 'none'
+          ? 'Repeat'
+          : treatment === 'food'
+            ? 'Food patch'
+            : treatment === 'winter'
+              ? 'Winter'
+              : 'Refuge'
+      ]) {
+        const th = document.createElement('th');
+        th.textContent = s;
+        head.append(th);
+      }
+      for (const [key, name] of Object.entries({
+        foodAdded: 'Food planted at start',
+        refugesAdded: 'Refuges placed at start',
+        population: 'Living animals',
+        offspring: 'New offspring',
+        losses: 'Deaths',
+        food: 'Food remaining',
+        stress: 'Mean stress',
+        meanSpeed: 'Mean speed gene',
+        meanSense: 'Mean sensing gene',
+        startingSeason: 'Season at start'
+      })) {
+        const row = table.insertRow();
+        const th = document.createElement('th');
+        th.scope = 'row';
+        th.textContent = name;
+        row.append(th);
+        row.insertCell().textContent = control[key];
+        row.insertCell().textContent = changed[key];
+      }
+      el('field-table').replaceChildren(table);
+      note(
+        'field-result',
+        'Both started with ' + control.initial + ' animals. One matched pair, not a guarantee about every habitat.'
+      );
+    } catch (e) {
+      if (token === request) note('field-result', 'Comparison unavailable: ' + e.message);
+    } finally {
+      if (token === request) {
+        el('field-compare').disabled = false;
+        el('field-cancel').hidden = true;
+      }
+    }
+  };
+  // No simulation ticks, work in background tabs or raw pointermove listeners.
+  const shelves = [...document.querySelectorAll('#station-shelves>.menu-section')];
+  const nav = [...document.querySelectorAll('[data-station-section]')],
+    menu = el('station-shelves');
+  function chooseShelf(i) {
+    nav.forEach((b, n) => b.setAttribute('aria-pressed', String(n === i)));
+  }
+  nav.forEach(
+    (b, i) =>
+      (b.onclick = () => {
+        const n = shelves[i];
+        if (!n) return;
+        menu.scrollLeft = n.offsetLeft - shelves[0].offsetLeft;
+        chooseShelf(i);
+      })
+  );
+  const seen = new IntersectionObserver(
+    items => {
+      for (const e of items) if (e.intersectionRatio > 0.65) chooseShelf(shelves.indexOf(e.target));
+    },
+    { root: menu, threshold: [0.65] }
+  );
+  shelves.forEach(n => seen.observe(n));
+  function schedule() {
+    clearInterval(timer);
+    timer = null;
+    if (!document.hidden) timer = setInterval(update, 500);
+  }
+  schedule();
+  document.addEventListener('visibilitychange', schedule);
+  window.addEventListener('pagehide', () => {
+    clearInterval(timer);
+    cancel(false);
+  });
+  window.addEventListener('pageshow', schedule);
+  el('field-notes-open').addEventListener('click', update);
+  return { reset };
+}

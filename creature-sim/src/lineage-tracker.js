@@ -164,8 +164,13 @@ export class LineageTracker {
         return rootId;
       }
 
+      if (path.includes(current.parentId)) return id; // malformed historical graph
       path.push(current.parentId);
-      last = world.getAnyCreatureById(current.parentId) || last;
+      const parent = world.getAnyCreatureById(current.parentId);
+      // The worker mirror can omit a dead ancestor. Its recorded ID is
+      // useful, but don't cache an unverified root or spin on the same node.
+      if (!parent) return current.parentId;
+      last = parent;
       current = last;
       if (!current) break;
       if (!current.parentId) {
@@ -202,6 +207,7 @@ export class LineageTracker {
         depth = this.generationCache.get(node.parentId) + 1;
         break;
       }
+      if (path.includes(node.parentId)) return depth;
       path.push(node.parentId);
       node = world.getAnyCreatureById(node.parentId);
       if (node && node.parentId) depth++;

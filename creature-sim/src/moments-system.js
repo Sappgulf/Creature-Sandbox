@@ -33,6 +33,24 @@ export class MomentsSystem {
     this._bindEvents();
   }
 
+  resetHabitat() {
+    this.moments.length = 0;
+    this.cooldowns.clear();
+    this._migrationCooldowns.clear();
+    Object.assign(this.summary, {
+      births: 0,
+      deaths: 0,
+      peakPopulation: 0,
+      peakStress: 0,
+      peakStressAt: null,
+      migrations: 0,
+      largestMigration: 0
+    });
+    this.lastSummaryStoredAt = 0;
+    this.renderList();
+    this.renderSummary();
+  }
+
   bindDom({ panel, listEl, summaryEl, closeBtn } = {}) {
     if (panel) this.panel = panel;
     if (listEl) this.listEl = listEl;
@@ -150,6 +168,7 @@ export class MomentsSystem {
   }
 
   renderSummary() {
+    this._observePopulation();
     if (!this.summaryEl) return;
     const summary = this.summary;
     const stressLabel = summary.peakStressAt
@@ -265,12 +284,13 @@ export class MomentsSystem {
     return 'The ecosystem is balancing itself while smaller events continue to reshape the world.';
   }
 
+  _observePopulation(world = this.world) {
+    this.summary.peakPopulation = Math.max(this.summary.peakPopulation, world?.creatures?.length ?? 0);
+  }
+
   updateStatsFromWorld(world) {
     if (!world) return;
-    const pop = world.creatures?.length ?? 0;
-    if (pop > this.summary.peakPopulation) {
-      this.summary.peakPopulation = pop;
-    }
+    this._observePopulation(world);
     this._detectMigration(world);
   }
 
@@ -324,9 +344,13 @@ export class MomentsSystem {
   }
 
   _bindEvents() {
+    // A newborn or manually added animal changes the headcount immediately,
+    // even while paused between periodic ecology samples. Only offspring are births.
+    eventSystem.on(GameEvents.CREATURE_INTRODUCED, () => this._observePopulation());
     eventSystem.on(GameEvents.CREATURE_BORN, data => {
       const creature = data?.creature;
       if (!creature) return;
+      this._observePopulation();
       this.summary.births += 1;
       this.logMoment({
         type: GameEvents.CREATURE_BORN,
@@ -345,7 +369,7 @@ export class MomentsSystem {
       this.logMoment({
         type: GameEvents.CREATURE_DIED,
         icon: '🌙',
-        text: 'A lineage ended',
+        text: `Creature #${creature.id} died${data.cause && data.cause !== 'unknown' ? ' · ' + data.cause : ''}`,
         x: creature.x,
         y: creature.y,
         worldTime: data?.worldTime

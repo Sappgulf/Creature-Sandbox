@@ -23,12 +23,14 @@ import { eventSystem } from './event-system.js';
 import { fillSnapshotPool } from './snapshot-pool.js';
 import { godPowers } from './god-powers.js';
 import { setWorldSeed } from './utils.js';
+import { fieldSnapshot } from './field-biology.js';
 
 const saveSystem = new SaveSystem();
 
 let world = null;
 const _lastTime = performance.now();
 let isPaused = false;
+let mealWatch = null;
 let timeScale = 1.0;
 
 // Reused per-tick snapshot buffers. sendSnapshot() runs every tick, and the
@@ -102,9 +104,47 @@ self.onmessage = function (e) {
     // console.debug('👷 Worker received:', type);
 
     switch (type) {
+      case 'FIELD_WATCH': {
+        if (world && Number.isFinite(data.x) && Number.isFinite(data.y))
+          mealWatch = { x: data.x, y: data.y, until: world.t + 45, seen: new Set(), last: -1 };
+        break;
+      }
+      case 'FIELD_CAPTURE':
+        if (world) self.postMessage({ type: 'FIELD_CAPTURED', data: fieldSnapshot(world, saveSystem) });
+        break;
+      case 'FIELD_FUTURE':
+        // A forecast only runs in a fresh, disposable worker, never in the live worker.
+        if (world) throw new Error('Forecast needs an isolated worker.');
+        import('./field-future.js')
+          .then(m => m.observeFuture(data, { World, Creature, saveSystem, eventSystem, makeGenes, BiomeGenerator }))
+          .catch(e => self.postMessage({ type: 'ERROR', data: { message: e.message } }));
+        break;
       case 'INIT':
         if (data?.seed != null) setWorldSeed(data.seed);
         world = new World(data.width, data.height, { seed: data?.seed });
+        eventSystem.on('creature:eat', p => {
+          const w = mealWatch,
+            c = p?.creature;
+          if (!w || !c || !p.hungry) return;
+          if (world.t > w.until) {
+            mealWatch = null;
+            return;
+          }
+          if (
+            w.seen.size >= 64 ||
+            w.seen.has(c.id) ||
+            world.t - w.last < 0.125 ||
+            Math.hypot(c.x - w.x, c.y - w.y) > 110
+          )
+            return;
+          w.last = world.t;
+          w.seen.add(c.id);
+          self.postMessage({
+            type: 'EVENT',
+            eventType: 'field:meal',
+            data: { creature: { id: c.id, x: c.x, y: c.y } }
+          });
+        });
         // Bridge events back to main thread
         BRIDGE_EVENTS.forEach(evType => {
           eventSystem.on(evType, payload => {
@@ -731,6 +771,7 @@ function sendSnapshot() {
 
   const snapshot = {
     type: 'STATE_UPDATE',
+    biomeSeed: world.biomeGenerator?.seed,
     t: world.t,
     count: count,
     creatureBuffer: buffer, // This will be "Transferred"

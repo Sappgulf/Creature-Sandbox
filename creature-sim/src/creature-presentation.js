@@ -229,6 +229,27 @@ export function drawCreatureSprite(ctx, creature = {}, opts = {}) {
     ctx.shadowBlur = Math.min(10, screenSize * 0.22);
   }
 
+  // An outline glyph stays legible without color or motion: a pointed prow
+  // for a hunter, a grazing leaf for a plant eater. Only foreground animals
+  // get marks; distant swarms keep the cheap single-sprite path.
+  if (screenSize >= 16 && (opts.isSelected || opts.isPinned || spriteZoom > 1.05)) {
+    const hunter = creature.genes?.predator || creature.genes?.diet > 0.7;
+    const x = -renderSize * 0.34,
+      y = -renderSize * 0.34;
+    ctx.save();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = hunter ? '#ffcc9e' : '#e0f4ad';
+    ctx.lineWidth = 1.2 / spriteZoom;
+    ctx.beginPath();
+    ctx.moveTo(x - 2, y + 2);
+    ctx.lineTo(x + 1, y - 3);
+    ctx.lineTo(x + 3, y + 2);
+    if (!hunter) {
+      ctx.quadraticCurveTo(x, y + 5, x - 2, y + 2);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
   applySpriteFacing(ctx, Number(creature.dir));
   ctx.drawImage(sprite.frame, -renderSize * anchorX, -renderSize * anchorY, renderSize, renderSize);
   ctx.restore();

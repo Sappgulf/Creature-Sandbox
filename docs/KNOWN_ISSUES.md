@@ -42,10 +42,10 @@ List issues that could not be fixed quickly, with severity and reproduction step
    - **Status:** Fixed. The stray close was in the overflow menu footnote, not in `#hud-action-bank` as this entry first said. Element counts now balance (322 open, 322 close), so the parser no longer closes an ancestor early.
    - **Guard:** Re-run the div count after markup edits. No gate checks it yet.
 
-8. **Index CSS sits above its advisory budget**
+8. **Resolved 2026-12-22: initial index CSS split**
    - **Severity:** Low
-   - **Description:** `check:bundle` reports the index stylesheet at ~160 kB against a 150 kB advisory. The check does not fail on it.
-   - **Impact:** Advisory only. Trim or split `styles.css` when the next stylesheet pass lands.
+   - **Description:** The field station defers non-startup panel styles until idle/first interaction. The initial stylesheet is now around 149 kB; hidden inspectors, advanced tools, and settings retain their styles.
+   - **Impact:** Keep existing styles available and use the bundle report to track first-paint regressions.
 
 9. **Resolved 2026-10-14: game-mode food multipliers were inert and compounding**
    - **Status:** Fixed. `WorldEnvironment` initializes `foodRateMultiplier` to 1, and each mode now sets an absolute food rate through `GameplayModes.syncFoodRate()`. Before, `clamp(undefined * k)` gave NaN, which `WorldEcosystem.foodGrowthRate()` ignored, and the in-place multipliers compounded on repeated applies. A New Sandbox reseed and leaving a scenario run both re-sync the active mode.

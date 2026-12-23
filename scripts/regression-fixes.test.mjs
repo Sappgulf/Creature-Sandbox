@@ -1808,7 +1808,7 @@ test('enhanced-analytics: a worker-mirror world without maxFood keeps ecosystem 
   assert.ok(Number.isFinite(foodAvailability), `foodAvailability must be finite (got ${foodAvailability})`);
   assert.ok(Number.isFinite(health), `ecosystem health must be finite (got ${health})`);
   // Same capacity the main-thread world uses: width * height / 180.
-  assert.ok(Math.abs(foodAvailability - 720 / Math.floor((4000 * 2800) / 180)) < 1e-9);
+  assert.equal(foodAvailability, 1, 'abundant food meets this herd’s food target');
 });
 
 // ----------------------------------------------------------------------------
