@@ -1493,7 +1493,7 @@ async function runScenario(browser, scenario) {
   await clickOverflowAction(page, 'props', scenario.name);
   await advance(page, 180);
   state = await readGameState(page);
-  assert.equal(state.ui.tool, 'prop', `${scenario.name}: props menu action should activate prop tool`);
+  assert.equal(state.ui.tool, 'food', `${scenario.name}: opening the prop chooser must not arm the default tool`);
   // The props menu action opens the 11-type prop picker drawer (intended UX).
   // Confirm the picker appeared, then dismiss it so later steps can reach
   // the control strip again.
@@ -1505,6 +1505,12 @@ async function runScenario(browser, scenario) {
   );
   await page.locator('#prop-picker-drawer .drawer-action-btn').click();
   await page.locator('#prop-picker-drawer').waitFor({ state: 'hidden', timeout: 5000 });
+  await advance(page, 180);
+  assert.equal(
+    (await readGameState(page)).ui.tool,
+    'prop',
+    `${scenario.name}: choosing Tap World to Place arms the tool`
+  );
 
   console.log(`  ${scenario.name}: watch and god`);
   await page.locator('#ctrl-watch').click();

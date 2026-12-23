@@ -569,7 +569,7 @@ export class InputManager {
       return;
     }
 
-    if (gameState.spawnMode) {
+    if ((this.tools?.mode && this.tools.mode !== 'inspect') || gameState.spawnMode || gameState.geneEditorSpawnMode) {
       this.cancelSpawnMode();
       return;
     }
@@ -597,17 +597,12 @@ export class InputManager {
    * Cancel spawn mode
    */
   cancelSpawnMode() {
-    gameState.setSpawnMode(null);
+    gameState.spawnMode = false;
+    gameState.geneEditorSpawnMode = false;
+    this.tools?.setMode?.('inspect');
+    this.onPointerCancel();
+    eventSystem.emit('tool:changed', { mode: 'inspect' });
     this.canvas.style.cursor = 'default';
-
-    const spawnBtn = domCache.get('spawnCreatureBtn');
-    if (spawnBtn) {
-      spawnBtn.textContent = '🦌 Spawn Creature ▼';
-      spawnBtn.classList.remove('active');
-    }
-
-    const dropdownItems = document.querySelectorAll('.dropdown-item');
-    dropdownItems.forEach(item => item.classList.remove('selected'));
   }
 
   /**

@@ -172,8 +172,25 @@ export function installFieldStation({
       dialog.close();
       el(b.dataset.fieldLink)?.click();
     };
+  const activeTool = () => controlStrip?.tools?.mode || 'inspect';
+  const toolPrompt = () => {
+    const title = value => String(value || '').replace(/[_-]/g, ' ');
+    switch (activeTool()) {
+      case 'food':
+        return 'Food brush · tap or drag to feed.';
+      case 'spawn':
+        return 'Spawn ' + title(gameState.selectedCreatureType || 'herbivore') + ' · tap the habitat.';
+      case 'prop':
+        return 'Place ' + title(gameState.selectedPropType || 'prop') + ' · tap or drag.';
+      case 'erase':
+        return 'Remove · tap or drag over a creature or prop.';
+      default:
+        return '';
+    }
+  };
   subject.onclick = () => {
-    focusSubject(baseSubject());
+    if (activeTool() !== 'inspect') controlStrip?.activateInspectTool?.();
+    else focusSubject(baseSubject());
     update();
   };
   el('field-feed').onclick = () => activate('food');
@@ -314,26 +331,36 @@ export function installFieldStation({
       'field-kicker',
       scenario ? scenario.name.toUpperCase() + ' · ' + runClock : 'LIVING HABITAT / ' + alive + ' animals'
     );
+    const editing = activeTool() !== 'inspect' && !gameState.godModeActive;
+    document.body.classList.toggle('field-tool-armed', editing && !gameState.watchModeEnabled);
     note(
       'field-prompt',
-      complete
-        ? `${snapshot.result?.medal || 'Expedition'} finish. Open notes for the result.`
-        : failed
-          ? `${snapshot.metrics.alive} alive at collapse. Open notes for reason and retry.`
-          : waitingOnGoals && blockers[0]
-            ? `${blockers[0].label}: ${blockers[0].value}. Open notes for goals.`
-            : !selected
-              ? 'Inspect a creature to meet the herd.'
-              : action
-                ? observation()
-                : root != null
-                  ? 'Following family #' + root + '. Open notes to compare futures.'
-                  : '#' + selected.id + ' · ' + traitLabel(selected) + '. Open notes to help or follow.'
+      editing
+        ? toolPrompt()
+        : complete
+          ? `${snapshot.result?.medal || 'Expedition'} finish. Open notes for the result.`
+          : failed
+            ? `${snapshot.metrics.alive} alive at collapse. Open notes for reason and retry.`
+            : waitingOnGoals && blockers[0]
+              ? `${blockers[0].label}: ${blockers[0].value}. Open notes for goals.`
+              : !selected
+                ? 'Inspect a creature to meet the herd.'
+                : action
+                  ? observation()
+                  : root != null
+                    ? 'Following family #' + root + '. Open notes to compare futures.'
+                    : '#' + selected.id + ' · ' + traitLabel(selected) + '. Open notes to help or follow.'
     );
-    subject.hidden = !(guide || scenario) || !c || !!selected || dialog.open || gameState.watchModeEnabled || failed;
+    subject.hidden =
+      dialog.open || gameState.watchModeEnabled || (!editing && (!(guide || scenario) || !c || !!selected || failed));
+    subject.setAttribute(
+      'aria-label',
+      editing ? 'Finish using tool and return to Observe' : 'Inspect highlighted animal'
+    );
     const marker = el('field-target-mark');
-    marker.hidden = subject.hidden;
-    if (!subject.hidden) {
+    marker.hidden = subject.hidden || editing;
+    if (editing) note('field-subject', 'Done');
+    else if (!subject.hidden) {
       const pt = screen(c);
       note('field-subject', 'Inspect #' + c.id);
       marker.hidden = pt.x < 12 || pt.x > innerWidth - 12 || pt.y < 58 || pt.y > innerHeight - 70;

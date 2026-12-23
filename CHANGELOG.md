@@ -26,6 +26,20 @@ Entries before March 2026 use older `### Notes` / `### Added` / `### Changed` he
 
 ## [UNRELEASED]
 
+### 2026-12-23 — deliberate-tool-exits — Planned
+
+- **Issues:** A spawned-animal tool stayed armed internally after Observe, Escape appeared to cancel but the next tap spawned another creature, and Observe could leave God Food active. Closing the prop picker without choosing placed the default prop on the next tap. Mobile banner still instructed Inspect when a placement tool was active, while keyboard-style tool prompts and the creature card competed for the habitat.
+- **Root causes:** The active tool, spawn flags and God Mode had independent exit paths. The prop chooser was treated as a placement commitment before it had a choice. Mobile inherited a transient desktop keyboard hint that conflicted with the field station.
+- **Fixes:** Disarm regular or gene placement when switching tools; Escape and Observe return to actual non-mutating Inspect and close God ownership. Only confirming a prop arms it. Reuse the field banner for the actual tool and Done; keep touch brush controls reachable and hide the redundant overlays while editing.
+- **Verification:** Native tool-state regression and desktop/touch interaction proof covering spawn, Escape, God and prop cancellation, intentional food/prop placement, compact and landscape control bounds; full release matrix.
+
+### 2026-12-23 — deliberate-tool-exits — Implemented
+
+- **Issues → Root causes → fixes:** Normal tool changes synchronize the spawn flags without losing the preferred species, and normal tool entry explicitly exits God Mode. Escape cancels the real canvas tool rather than changing only a flag. Prop picker Close leaves the existing tool unchanged; choosing a card or “Tap World to Place” explicitly arms it. The field banner states the selected tool and offers Done, retaining expedition time, Field Notes and the chosen animal. On touch, editing hides the redundant center hint and creature dossier; the brush size adjusters remain reachable below the habitat center. Returning to Observe restores the non-mutating tool and observation UI. No new restrictions, scenario thresholds or save schema changes.
+- **Verification:** The baseline isolated touch probe recorded extra creatures after Escape, extra food after Observe while God Food remained armed, and one unwanted prop after closing the chooser. `scripts/tool-exit-proof.mjs` checks no extra world changes after each explicit exit, actual intended placements, remembered species, 44px Done and brush targets, reachable notes, and no uncaught page errors on desktop and touch. Existing browser smoke now distinguishes opening the chooser from explicit confirmation.
+
+
+
 ### 2026-12-23 — coherent-finger-controls — Planned
 
 - **Issues:** Mobile pinch and canceled touch spawned creatures; two rapid placement taps zoomed the camera; feeding strokes pulled the camera; highlighted inspection could leave the animal over 1,200 world units away; Family follow stayed disabled after a manual pan. Legacy stress card reported 35/58 for true stress 82.

@@ -1,3 +1,4 @@
+import { eventSystem } from './event-system.js';
 import { gameState } from './game-state.js';
 import { isReducedMotion } from './accessibility-prefs.js';
 import { renderIcon } from './icon-glyphs.js';
@@ -334,6 +335,7 @@ export class UpgradeController {
       // then leave the brush selected so the player can keep painting.
       const fed = this.feedBusiestHerd();
       this.tools?.setMode?.('food');
+      eventSystem.emit('tool:changed', { mode: 'food' });
       this.uiController?.updateToolIndicator?.('food');
       this.notifications?.show?.(fed ? 'Fed the busiest herd · brush ready' : 'Food brush ready', 'info', 1400);
       return true;

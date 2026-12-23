@@ -219,6 +219,10 @@ export class UIController {
     // Tool change events (from keyboard shortcuts)
     eventSystem.on('tool:changed', data => {
       if (data?.mode) {
+        // An explicit normal tool is a mode transition. God powers are chosen
+        // via god:tool-changed, not this event, so Observe can never secretly
+        // leave Remove/Curse/Food armed under its highlighted icon.
+        if (gameState.godModeActive) this.setGodModeActive(false, { source: 'canvas-tool' });
         this.updateToolIndicator(data.mode);
       }
     });

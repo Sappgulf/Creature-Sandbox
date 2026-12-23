@@ -31,7 +31,7 @@ import { collectGameplayMetrics } from '../creature-sim/src/gameplay-objectives.
 import { ControlStripController } from '../creature-sim/src/control-strip.js';
 import { renderIcon, resolveSymbol } from '../creature-sim/src/icon-glyphs.js';
 import { getCreatureEmotion, getLifeStageDisplay } from '../creature-sim/src/upgrade-data.js';
-import { SPEED_OPTIONS, SPEED_LABELS } from '../creature-sim/src/game-state.js';
+import { gameState, SPEED_OPTIONS, SPEED_LABELS } from '../creature-sim/src/game-state.js';
 import { CreatureAgentTuning } from '../creature-sim/src/creature-agent-constants.js';
 import { resolveDietRole } from '../creature-sim/src/creature-genetics-helpers.js';
 import { angleDelta } from '../creature-sim/src/utils.js';
@@ -864,6 +864,28 @@ test('tools: brush size stays finite, bounded, and notifies the UI', () => {
   ]);
 
   unsubscribe();
+});
+
+test('normal tool changes clear armed spawn state but remember species', () => {
+  const saved = {
+    spawnMode: gameState.spawnMode,
+    geneEditorSpawnMode: gameState.geneEditorSpawnMode,
+    selectedCreatureType: gameState.selectedCreatureType
+  };
+  const tools = new ToolController({ particles: null }, new Camera());
+  try {
+    gameState.setSpawnMode('predator');
+    tools.setMode('spawn');
+    assert.equal(gameState.spawnMode, true);
+    tools.setMode('inspect');
+    assert.equal(gameState.spawnMode, false);
+    assert.equal(gameState.selectedCreatureType, 'predator');
+    gameState.setGeneEditorSpawnMode(true);
+    tools.setMode('food');
+    assert.equal(gameState.geneEditorSpawnMode, false);
+  } finally {
+    Object.assign(gameState, saved);
+  }
 });
 
 test('tool controls: brush dock is wired for touch and keyboard changes', () => {

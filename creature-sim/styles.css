@@ -8068,3 +8068,14 @@ body.mobile-landscape-ui #stats { width:100%; min-width:0; padding:6px 8px; gap:
 
 body.mobile-landscape-ui #selected-info .state-tags { gap:3px; }
 body.mobile-landscape-ui #selected-info .state-tags span { padding:2px 5px; }
+
+/* Field banner gives the armed tool and a Done action. On phones, keep the
+   habitat clear of the redundant toast and selected-animal card until Observe. */
+body.mobile-device.field-tool-armed #selected-info,
+body.mobile-device.field-tool-armed #tool-indicator:not(.persistent) { display: none; }
+body.mobile-device.field-tool-armed #tool-indicator.persistent {
+  bottom: calc(112px + env(safe-area-inset-bottom));
+  max-width: calc(100vw - 24px);
+}
+body.mobile-device.field-tool-armed #tool-indicator :is(.tool-hint,.tool-brush-caption) { display:none; }
+body.mobile-device.field-tool-armed #tool-indicator .tool-adjust-btn { min-width:44px; min-height:44px; }

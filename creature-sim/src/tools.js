@@ -82,6 +82,11 @@ export class ToolController {
 
   setMode(mode) {
     this.mode = mode;
+    if (mode !== ToolModes.SPAWN) {
+      // Keep the last species as a preference, but it is not an armed tool.
+      gameState.spawnMode = false;
+      gameState.geneEditorSpawnMode = false;
+    }
   }
 
   setBrushSize(size) {
@@ -228,7 +233,11 @@ export class ToolController {
     const confirmBtn = document.createElement('button');
     confirmBtn.className = 'drawer-action-btn';
     confirmBtn.textContent = 'Tap World to Place';
-    confirmBtn.addEventListener('click', () => this.closePropPicker());
+    confirmBtn.addEventListener('click', () => {
+      this.setMode('prop');
+      eventSystem.emit('tool:changed', { mode: 'prop' });
+      this.closePropPicker();
+    });
     footer.appendChild(confirmBtn);
 
     content.appendChild(handle);
@@ -243,6 +252,7 @@ export class ToolController {
         const isOpen = this._propPickerEl && !this._propPickerEl.classList.contains('hidden');
         if (!isOpen) return;
         if (event.key === 'Escape') {
+          event.stopPropagation();
           this.closePropPicker();
           return;
         }

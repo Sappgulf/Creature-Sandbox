@@ -611,7 +611,7 @@ export class ControlStripController {
   }
 
   updateToolButtons() {
-    const mode = this.tools?.mode || 'inspect';
+    const mode = gameState.godModeActive ? 'god' : this.tools?.mode || 'inspect';
     this.ctrlFood?.classList.toggle('active', mode === 'food');
     this.ctrlFood?.setAttribute('aria-pressed', mode === 'food' ? 'true' : 'false');
     this.menuFood?.classList.toggle('active', mode === 'food');
@@ -817,8 +817,10 @@ export class ControlStripController {
         this.uiController?.onStep();
         break;
       case 'props':
-        this.uiController?.onPropTool();
-        this.tools?.openPropPicker?.();
+        // Opening the chooser is not consent to place its default prop.
+        // A card or the footer commits the selected tool; closing preserves
+        // whatever was armed before the chooser opened.
+        if (!this.tools?.openPropPicker?.()) this.uiController?.onPropTool();
         this.updateToolButtons();
         this.syncMenuState();
         break;
