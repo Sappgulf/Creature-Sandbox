@@ -100,6 +100,27 @@ function manualChunks(id) {
 function copyRuntimeAssets() {
   return {
     name: 'copy-runtime-assets',
+    generateBundle(_options, bundle) {
+      // Both pre-lazy client shells imported this optional module at boot. Keep
+      // their one named export reachable during upgrades without shipping an
+      // old game or reusing its obsolete transitive vendor graph.
+      const chunks = Object.values(bundle).filter(item => item.type === 'chunk');
+      if (!chunks.some(item => item.isEntry && item.facadeModuleId?.endsWith('/index.html'))) return;
+      const consoleChunk = chunks.find(
+        item => item.type === 'chunk' && item.facadeModuleId?.endsWith('/src/debug-console.js')
+      );
+      if (!consoleChunk?.exports.includes('DebugConsole')) throw new Error('Missing on-demand DebugConsole export');
+      for (const name of ['debug-console-BawBcbRX.js', 'debug-console-B_u5YRUm.js']) {
+        const fileName = `assets/${name}`;
+        if (!bundle[fileName]) {
+          this.emitFile({
+            type: 'asset',
+            fileName,
+            source: `export { DebugConsole } from "./${path.posix.basename(consoleChunk.fileName)}";\n`
+          });
+        }
+      }
+    },
     closeBundle() {
       const appRoot = path.join(__dirname, 'creature-sim');
       const outDir = path.join(__dirname, 'dist');

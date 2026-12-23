@@ -57,20 +57,18 @@ export function setupDevExports({
   }
   // Snapshot tools are exposed unconditionally so test harnesses and dev
   // console helpers can reach them without depending on the devtools flag.
-  errorHandler.safeExecute(() => {
-    Promise.all([import('./snapshot-tools.js'), import('./debug-console.js')]).then(([snapshots]) => {
-      if (!window.snapshotTools) {
-        window.snapshotTools = {
-          takeSnapshot: snapshots.takeSnapshot,
-          diffSnapshots: snapshots.diffSnapshots,
-          serializeSnapshot: snapshots.serializeSnapshot,
-          parseSnapshot: snapshots.parseSnapshot
-        };
-      }
-      if (debugConsole && !debugConsole.snapshotToolsExposed) {
-        debugConsole.snapshotToolsExposed = true;
-        window.debug = debugConsole;
-      }
-    });
+  // The console itself is optional: fetching it here used to break old, cached
+  // clients after a deploy even when the player never opened developer tools.
+  void errorHandler.handleAsync(async () => {
+    const snapshots = await import('./snapshot-tools.js');
+    if (!window.snapshotTools) {
+      window.snapshotTools = {
+        takeSnapshot: snapshots.takeSnapshot,
+        diffSnapshots: snapshots.diffSnapshots,
+        serializeSnapshot: snapshots.serializeSnapshot,
+        parseSnapshot: snapshots.parseSnapshot
+      };
+    }
+    if (debugConsole) debugConsole.snapshotToolsExposed = true;
   }, 'Snapshot tools exports');
 }
