@@ -38,6 +38,8 @@ for (const [label, browserType, touch, worker, width, height] of [
     await p.waitForFunction(
       ({ id, avoid, width, height }) => {
         const view = document.querySelector('#view');
+        const map = gameLoop.renderer.lastMiniMap;
+        const onMap = c => map && c.x >= map.x && c.x <= map.x + map.width && c.y >= map.y && c.y <= map.y + map.height;
         const candidates = world.creatures
           .filter(c => c.alive !== false && c.id !== avoid && (id === null || c.id === id))
           .map(c => ({
@@ -51,15 +53,18 @@ for (const [label, browserType, touch, worker, width, height] of [
               c.x < width - 16 &&
               c.y > 16 &&
               c.y < height - 16 &&
-              document.elementFromPoint(c.x, c.y) === view
+              document.elementFromPoint(c.x, c.y) === view &&
+              !onMap(c)
           );
         return candidates.length > 0;
       },
       { id, avoid, width, height }
     );
     point = await p.evaluate(
-      ({ id, avoid, width, height }) =>
-        world.creatures
+      ({ id, avoid, width, height }) => {
+        const map = gameLoop.renderer.lastMiniMap;
+        const onMap = c => map && c.x >= map.x && c.x <= map.x + map.width && c.y >= map.y && c.y <= map.y + map.height;
+        return world.creatures
           .filter(c => c.alive !== false && c.id !== avoid && (id === null || c.id === id))
           .map(c => ({
             id: c.id,
@@ -72,8 +77,10 @@ for (const [label, browserType, touch, worker, width, height] of [
               c.x < width - 16 &&
               c.y > 16 &&
               c.y < height - 16 &&
-              document.elementFromPoint(c.x, c.y) === document.querySelector('#view')
-          ),
+              document.elementFromPoint(c.x, c.y) === document.querySelector('#view') &&
+              !onMap(c)
+          );
+      },
       { id, avoid, width, height }
     );
     assert.ok(point);
@@ -197,6 +204,15 @@ for (const [label, browserType, touch, worker, width, height] of [
     // Paused focus can leave a single creature in view on a narrow phone.
     // If so, use the real Habitat Map to travel to another living animal,
     // rather than wait for an impossible spontaneous movement while paused.
+    const toggleMap = async () => {
+      await tap('#ctrl-more');
+      await tap('[data-station-section="0"]');
+      await tap('#menu-minimap');
+    };
+    if (await p.evaluate(() => gameLoop.renderer.enableMiniMap)) {
+      await toggleMap();
+      await p.waitForFunction(() => !gameLoop.renderer.lastMiniMap);
+    }
     const needsTravel = await p.evaluate(previous => {
       const view = document.getElementById('view');
       return !world.creatures.some(c => {
@@ -209,20 +225,29 @@ for (const [label, browserType, touch, worker, width, height] of [
       });
     }, pausedId);
     if (needsTravel) {
-      if (!(await p.evaluate(() => gameLoop.renderer.enableMiniMap))) {
-        await tap('#ctrl-more');
-        await tap('[data-station-section="0"]');
-        await tap('#menu-minimap');
-      }
+      await toggleMap();
       await p.waitForFunction(() => gameLoop.renderer.lastMiniMap && gameLoop.renderer.miniMapOpacity > 0.98);
       const destination = await p.evaluate(previous => {
         const m = gameLoop.renderer.lastMiniMap;
-        const c = world.creatures.find(c => c.id !== previous && c.alive !== false);
-        return c ? { x: Math.floor(m.x + c.x * m.scaleX), y: Math.floor(m.y + c.y * m.scaleY) } : null;
+        const c = world.creatures.find(
+          c =>
+            c.id !== previous &&
+            c.alive !== false &&
+            document.elementFromPoint(Math.floor(m.x + c.x * m.scaleX), Math.floor(m.y + c.y * m.scaleY)) ===
+              document.getElementById('view')
+        );
+        if (!c) return null;
+        const x = Math.floor(m.x + c.x * m.scaleX),
+          y = Math.floor(m.y + c.y * m.scaleY);
+        return { x, y, wx: (x - m.x) / m.scaleX, wy: (y - m.y) / m.scaleY };
       }, pausedId);
       assert.ok(destination, 'map destination is another living animal');
       await at(destination.x, destination.y);
-      await p.waitForFunction(() => !camera.isMoving);
+      await p.waitForFunction(({ wx, wy }) => Math.hypot(camera.targetX - wx, camera.targetY - wy) < 6, destination);
+      await p.waitForFunction(() => Math.hypot(camera.targetX - camera.x, camera.targetY - camera.y) < 1);
+      // Map no longer catches a click intended for a creature near the corner.
+      await toggleMap();
+      await p.waitForFunction(() => !gameLoop.renderer.lastMiniMap);
     }
     const other = await select(null, pausedId);
     assert.notEqual(other, pausedId);
