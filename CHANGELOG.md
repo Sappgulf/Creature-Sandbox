@@ -10,17 +10,7 @@
 
 ## Entry Template
 
-Each session adds one `### 2026-12-23 — guided-fieldcraft-and-expedition-rules — Planned
-
-- **Issues:** The tutorial required opening unrelated notes to find the next useful action. Its saved checkmarks could outlive the actual field notes, and clicking another route cleared the existing autosave before the new habitat had saved. Advanced expeditions let sandbox presets silently replace the actual terrain rules.
-- **Verification (planned):** Reproduce those user paths before changes, check genuine browser inputs and save-file rewind in both engines, and verify authored Drought rules before and after leaving.
-
-### 2026-12-23 — guided-fieldcraft-and-expedition-rules — Implemented
-
-- **Fixes:** The habitat banner now guides Inspect → Plant food → Follow family without a second panel; stressed or hungry herds expose a real animal to scout first, and a separate action applies a limited patch or refuge. Field Notes, feeding visitors and the rescue-supply cooldown survive a save and rewind without copying observations to other habitats. Starting a new world preserves the previous autosave until a normal automatic checkpoint is written. Expedition goals and modes no longer get displaced by sandbox rerolls or settings; leaving restores the prior preset. Rules, simulation biology and all scenario win thresholds are unchanged.
-- **Verification:** Baseline guide, journal, autosave and preset assertions failed for measured player-visible failures. Targeted desktop/phone checks and native regression cover restored family/site, real non-mutating scout then explicit refuge, exact thresholds and readable progress after a clean exit.
-
-### YYYY-MM-DD — slug — Planned` entry and one matching `### YYYY-MM-DD — slug — Implemented` entry:
+Each session adds one `### YYYY-MM-DD — slug — Planned` entry and one matching `### YYYY-MM-DD — slug — Implemented` entry:
 
 ### YYYY-MM-DD — slug — Planned | Implemented
 
@@ -36,6 +26,29 @@ Entries before March 2026 use older `### Notes` / `### Added` / `### Changed` he
 
 ## [UNRELEASED]
 
+### 2026-12-23 — guided-fieldcraft-and-expedition-rules — Planned
+
+- **Issues:** The tutorial required opening unrelated notes to find the next useful action. Its saved checkmarks could outlive the actual field notes, and clicking another route cleared the existing autosave before the new habitat had saved. Advanced expeditions let sandbox presets silently replace the actual terrain rules.
+- **Root causes:** The field card only offered repeated inspection, field observations lived outside the save payload, and the new-game route deleted the slot before it could save a replacement. Sandbox and expedition controls shared rule settings and competed to populate the goals panel.
+- **Fixes:** Use the existing field card for real guided and rescue actions, persist bounded field observations, preserve the last checkpoint until the next is written, and lock authored rules and goal presentation to the active expedition.
+- **Verification:** Reproduce those player paths before changes, check genuine browser inputs and a save-file rewind in both engines, and verify authored Drought rules before and after leaving.
+
+### 2026-12-23 — guided-fieldcraft-and-expedition-rules — Implemented
+
+- **Issues → root causes → fixes:** The habitat banner now guides Inspect → Plant food → Follow family without a second panel; stressed or hungry herds expose a real animal to scout first, and a separate action applies a limited patch or refuge. Field Notes, feeding visitors and the rescue-supply cooldown survive a save and rewind without copying observations to other habitats. Starting a new world preserves the previous autosave until a normal automatic checkpoint is written. Expedition goals and modes no longer get displaced by sandbox rerolls or settings; leaving restores the prior preset. Simulation biology and all scenario win thresholds are unchanged.
+- **Verification:** Baseline guide, journal, autosave and preset assertions failed for measured player-visible failures. Desktop Chromium and phone-sized WebKit checks plus native regression cover restored family/site, real non-mutating scout then explicit refuge, exact thresholds and readable progress after a clean exit. The repeatable candidate checks are `scripts/field-continuity-proof.mjs`, `scripts/expedition-rules-proof.mjs` and `scripts/expedition-outcome-proof.mjs`; set `CREATURE_FIELD_URL` to the exact local build or deployed alias.
+
+### 2026-12-23 — readable-field-station — Planned
+
+- **Issues:** Seven actions on a 320px touch device had icon-only labels and 40px-wide targets. Paused play still said Pause. The desktop Index filled 80% of the screen even for four actions. Touch players had no direct habitat map control, hidden maps could retain a hitbox, and hiding the map beneath an Inspector caused a periodic flash. The idle start screen repainted a full canvas underneath the controls continuously.
+- **Root causes:** Phone layout hid text rather than giving the dock proper columns, the icon and written Pause action had different state owners, and the Index inherited fixed top and bottom constraints. The map's keyboard-only toggle and overlap detection confused the intended layout with the currently visible hitbox. The decorative background had its own loop unrelated to simulation.
+- **Fixes:** Use a real habitat image and stable expedition choices on the launch screen, give every primary action a short visible label and full touch target, size the Index around each category, and put the real map under Habitat with deliberate touch travel. Separate map layout, visibility and pointer ownership.
+- **Verification:** Compare frozen baseline with actual desktop mouse and compact/standard/rotated touch-browser journeys, count idle repaints, verify pause labels and geometry, then exercise map travel, panel coverage and existing Field Notes.
+
+### 2026-12-23 — readable-field-station — Implemented
+
+- **Issues → root causes → fixes:** A field-guide-style launch shows an actual grassland scene from this game (23KB WebP) and makes the three guided routes and sandbox easier to scan without changing save and resume behavior. No idle particle canvas is needed. Seven named controls remain visible; Pause shows Resume when paused, and the compact Index exposes Habitat, Journal, Workshop, Analysis and Settings. Habitat map is optional on mobile; tapping it travels without performing a world tool action. It keeps a stable layout under an overlapping Inspector, and stops receiving taps once fully transparent. No creature sprites, save format, creature counts, or ecology rules change.
+- **Verification:** The exact baseline drew the idle launch canvas 53/47/44/46 times over one second on desktop/compact/standard/rotated touch; the new launch drew it zero times in all four tests. Desktop Habitat Index was 640px and is now 417px; compact 320px touch has seven 44×46px real, visible hit targets. `scripts/station-interface-proof.mjs` passed actual Chromium desktop mouse and WebKit touch at 320×568, 390×844 and 844×390, reaching the expected map coordinates without a feeding or selection change. The real desktop Inspector kept an overlapping map hidden across multiple coverage polls and releasing it restored the map. Notes opened and closed in all four journeys, no page errors. Browser emulation and idle draw counts do not establish physical-device performance.
 
 ### 2026-12-23 — field-watches-and-dense-frame-pacing — Planned
 
@@ -50,18 +63,6 @@ Entries before March 2026 use older `### Notes` / `### Added` / `### Changed` he
 - **Verification:** On the same Chromium desktop setup at 1280×800 with 270 animals, 1,480 food, 11 props and 2,800 decorations, paused mean frame interval fell **52.71 → 16.67 ms** (p95 **66.7 → 16.8**), with 91 animals and 355 foods visible in both. Running the same initial world yielded **68.30 → 24.70 ms** (p95 **83.4 → 33.4**); both worlds advanced, and both retained all 270 animals. Dense phone-landscape emulation stayed at **16.67 ms**. This is one desktop/browser and emulated mobile, not a universal hardware guarantee. Captures at matching coordinates retain the terrain, species silhouettes, food, and scenery. Desktop and touch WebKit/native-worker browser tests saw two actual hungry grazers eat, registered both on the same watch, and followed the last visitor; the desktop regression also confirmed that a minimap trip produces neither food nor a fictitious note. The paused Inspect assertion reproduced the missing objective on the old candidate; the corrected version checks it on both desktop and touch WebKit without forcing a tick. All 18 release gates, all 18 scenario starts at both sizes, 38 advanced menu checks, and four selection/close/reselection profiles passed.
 
 
-
-### 2026-12-23 — readable-field-station — Planned
-
-- **Issues:** Seven actions on a 320px touch device had icon-only labels and 40px-wide targets. Paused play still said Pause. The desktop Index filled 80% of the screen even for four actions. Touch players had no direct habitat map control, hidden maps could retain a hitbox, and hiding the map beneath an Inspector caused a periodic flash. The idle start screen repainted a full canvas underneath the controls continuously.
-- **Root causes:** Phone layout hid text rather than giving the dock proper columns, the icon and written Pause action had different state owners, and the Index inherited fixed top and bottom constraints. The map's keyboard-only toggle and overlap detection confused the intended layout with the currently visible hitbox. The decorative background had its own loop unrelated to simulation.
-- **Fixes:** Use a real habitat image and stable expedition choices on the launch screen, give every primary action a short visible label and full touch target, size the Index around each category, and put the real map under Habitat with deliberate touch travel. Separate map layout, visibility and pointer ownership.
-- **Verification:** Compare frozen baseline with actual desktop mouse and compact/standard/rotated touch-browser journeys, count idle repaints, verify pause labels and geometry, then exercise map travel, panel coverage and existing Field Notes.
-
-### 2026-12-23 — readable-field-station — Implemented
-
-- **Issues → root causes → fixes:** A field-guide-style launch shows an actual grassland scene from this game (23KB WebP) and makes the three guided routes and sandbox easier to scan without changing save and resume behavior. No idle particle canvas is needed. Seven named controls remain visible; Pause shows Resume when paused, and the compact Index exposes Habitat, Journal, Workshop, Analysis and Settings. Habitat map is optional on mobile; tapping it travels without performing a world tool action. It keeps a stable layout under an overlapping Inspector, and stops receiving taps once fully transparent. No creature sprites, save format, creature counts, or ecology rules change.
-- **Verification:** The exact baseline drew the idle launch canvas 53/47/44/46 times over one second on desktop/compact/standard/rotated touch; the new launch drew it zero times in all four tests. Desktop Habitat Index was 640px and is now 417px; compact 320px touch has seven 44×46px real, visible hit targets. `scripts/station-interface-proof.mjs` passed actual Chromium desktop mouse and WebKit touch at 320×568, 390×844 and 844×390, reaching the expected map coordinates without a feeding or selection change. The real desktop Inspector kept an overlapping map hidden across multiple coverage polls and releasing it restored the map. Notes opened and closed in all four journeys, no page errors. Browser emulation and idle draw counts do not establish physical-device performance.
 
 ### 2026-12-23 — living-habitat-rendering — Planned
 
