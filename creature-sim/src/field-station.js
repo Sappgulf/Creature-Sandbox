@@ -231,8 +231,11 @@ export function installFieldStation({
         if (gameState.geneEditorSpawnMode)
           return 'Custom genes · tap to place ' + (el('gene-spawn-count')?.value || '1') + '.';
         return 'Spawn ' + title(gameState.selectedCreatureType || 'herbivore') + ' · tap the habitat.';
-      case 'prop':
-        return 'Place ' + title(gameState.selectedPropType || 'prop') + ' · tap or drag.';
+      case 'prop': {
+        const type = gameState.selectedPropType || 'prop';
+        const heading = controlStrip?.tools?.getPropHeading?.(type);
+        return 'Place ' + title(type) + (heading ? ' · aimed ' + heading.name + '.' : ' · tap or drag.');
+      }
       case 'erase':
         return 'Remove · tap or drag over a creature or prop.';
       default:

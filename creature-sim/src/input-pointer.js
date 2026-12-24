@@ -585,6 +585,7 @@ export function applyInputPointerMethods(InputManager) {
             if (prop) {
               this.camera.focusOn(prop.x, prop.y);
               gameState.selectionPulseUntil = performance.now() + 400;
+              this.tools?.inspectProp?.(prop);
               this.world?.particles?.addImpactRing?.(prop.x, prop.y, {
                 color: prop.color || 'rgba(196, 181, 253, 1)',
                 size: 6

@@ -186,10 +186,10 @@ export class SessionGoals {
     eventSystem.on(GameEvents.SANDBOX_PROP_TRIGGERED, () => {
       this.propTriggers += 1;
     });
-    eventSystem.on(GameEvents.SANDBOX_PROP_PLACED, () => {
+    eventSystem.on(GameEvents.SANDBOX_PROP_PLACED, data => {
       // Scenario setup places authored props; those must not count toward
       // player prop goals.
-      if (this._suppressCounters) return;
+      if (!data?.playerPlacement || this._suppressCounters) return;
       this.propPlacements += 1;
     });
     eventSystem.on(GameEvents.GOD_MODE_ACTION, () => {

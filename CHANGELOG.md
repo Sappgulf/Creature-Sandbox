@@ -26,6 +26,18 @@ Entries before March 2026 use older `### Notes` / `### Added` / `### Changed` he
 
 ## [UNRELEASED]
 
+### 2026-12-23 — useful-habitat-props — Planned
+
+- **Issues:** Eleven unlabeled-in-purpose cards made it hard to choose a useful prop. Belts, slopes and fans faced randomly. Two actual fans could add six placement credits in the worker. Sticky only damped existing shoves, and the journal said even Food Buttons threw animals.
+- **Root causes:** The picker didn't expose the engine's direction or timing. Worker placement was announced by the proxy, command handler and actual world; only one of those is a committed placement. Normal walking had no surface drag, and Moment copy did not distinguish effects.
+- **Fixes:** Preserve the 11 props; present them by purpose with plain descriptions and a real compass. Count accepted player placements once, honor Sticky on contact, preserve recharge state and report actual outcomes.
+- **Verification:** Reproduce real prop selection, then test the native physics for all 11 and prove the displayed heading, placement count, real food yield, and save rewind in desktop and touch browsers.
+
+### 2026-12-23 — useful-habitat-props — Implemented
+
+- **Issues → root causes → fixes:** Picker groups separate food, movement and play. Aimed fans, slopes and belts obey the chosen heading. Sticky reduces walking as well as knockback across its real footprint. The journal and first-use cue describe the specific prop effect; Food Button reports the amount actually added. The existing 36-item replacement rule is shown, and recharge state survives a new save.
+- **Verification:** Live before-state audit placed two real fans with no aim control: desktop earned two placement credits, touch worker earned six. Native regression measures real movement/forage and verifies a saved Food Button does not recharge instantly. `scripts/prop-purpose-proof.mjs` exercises the real compass, one placement per credit, food feedback and save continuity through actual UI.
+
 ### 2026-12-23 — committed-spawn-accounting — Planned
 
 - **Issues:** An untouched worker sandbox could already have counted 14–17 player placements. A real tap created one animal but advanced the worker’s placement counter by three. A named spawn option could also place the default species instead of the one shown.

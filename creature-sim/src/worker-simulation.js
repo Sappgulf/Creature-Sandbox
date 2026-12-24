@@ -337,7 +337,6 @@ self.onmessage = function (e) {
             break;
           }
           world.sandbox.addProp(type, x, y, options || {});
-          eventSystem.emit('sandbox:prop_placed', { prop: { type, x, y, ...(options || {}) } });
           sendSnapshot();
         }
         break;

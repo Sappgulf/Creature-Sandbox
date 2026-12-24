@@ -23,6 +23,7 @@ import { RendererConfig } from './renderer-config.js';
 import { geneValue } from './creature-genetics-helpers.js';
 import { getBadges } from './creature-render.js';
 import { isReducedMotion } from './accessibility-prefs.js';
+import { describePropImpact } from './prop-guide.js';
 // STATIC UI IMPORTS - avoids dynamic import() latency in hot path
 import {
   renderStats,
@@ -491,24 +492,8 @@ export class GameLoop {
       const type = data?.type;
       if (!type || !this.hasNotifications()) return;
       if (this.curiosityState.tinyWinTypes.has(type)) return;
-      const labelMap = {
-        spring: 'Spring boost!',
-        bounce: 'Bouncy!',
-        spinner: 'Spin cycle!',
-        seesaw: 'See-saw chaos!',
-        conveyor: 'Conveyor cruise!',
-        slope: 'Speed slope!',
-        fan: 'Wind ride!',
-        sticky: 'Sticky giggle!',
-        gravity: 'Gravity pull!',
-        launch: 'Lift off!',
-        button: 'Snack time!'
-      };
-      const message = labelMap[type];
-      if (message) {
-        this.notifications.show(message, 'success', 2000);
-        this.curiosityState.tinyWinTypes.add(type);
-      }
+      this.notifications.show(describePropImpact(data), 'info', 2400);
+      this.curiosityState.tinyWinTypes.add(type);
     });
 
     // God power tap feedback in every runtime mode. GOD_MODE_ACTION already

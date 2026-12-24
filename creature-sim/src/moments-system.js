@@ -4,6 +4,7 @@ import { clamp } from './utils.js';
 import { CreatureAgentTuning } from './creature-agent-constants.js';
 import { escapeHtml } from './safe-html.js';
 import { renderIcon } from './icon-glyphs.js';
+import { describePropImpact } from './prop-guide.js';
 
 export class MomentsSystem {
   constructor({ world, camera, notifications } = {}) {
@@ -544,18 +545,14 @@ export class MomentsSystem {
 
     eventSystem.on(GameEvents.SANDBOX_PROP_TRIGGERED, data => {
       if (!data) return;
-      const propLabel = data.type ? `${data.type} prop` : 'Sandbox prop';
       this.logMoment({
         type: GameEvents.SANDBOX_PROP_TRIGGERED,
-        icon: '🎢',
-        text: `${propLabel} sent a creature flying`,
+        icon: data.type === 'button' ? '🌿' : '📍',
+        text: describePropImpact(data),
         x: data.x,
         y: data.y,
         worldTime: data?.worldTime
       });
-      if (this.notifications?.show && gameState.watchModeEnabled) {
-        this.notifications.show(`Prop combo: ${propLabel}`, 'info', 1800);
-      }
     });
 
     eventSystem.on(GameEvents.GOD_MODE_ACTION, data => {

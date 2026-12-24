@@ -118,12 +118,13 @@ export const SANDBOX_PROP_TYPES = {
 };
 
 const PROP_TYPE_LIST = Object.values(SANDBOX_PROP_TYPES);
+export const SANDBOX_PROP_LIMIT = 36;
 
 export class SandboxProps {
   constructor(world) {
     this.world = world;
     this.props = [];
-    this.maxProps = 36;
+    this.maxProps = SANDBOX_PROP_LIMIT;
     this._nextId = 1;
   }
 
@@ -171,7 +172,7 @@ export class SandboxProps {
 
     this.props.push(prop);
     this._nextId = Math.max(this._nextId, prop.id + 1);
-    eventSystem.emit(GameEvents.SANDBOX_PROP_PLACED, { prop });
+    eventSystem.emit(GameEvents.SANDBOX_PROP_PLACED, { prop, playerPlacement: options.playerPlacement === true });
     return prop;
   }
 
@@ -299,13 +300,7 @@ export class SandboxProps {
     if (this.world.particles?.addPlayBurst) {
       this.world.particles.addPlayBurst(creature.x, creature.y);
     }
-    eventSystem.emit(GameEvents.SANDBOX_PROP_TRIGGERED, {
-      type: 'bounce',
-      propId: prop.id,
-      creatureId: creature.id,
-      x: creature.x,
-      y: creature.y
-    });
+    this._emitTrigger(prop, creature);
   }
 
   _applySpring(prop, creature, dx, dy) {
@@ -328,13 +323,7 @@ export class SandboxProps {
     if (this.world.audio?.playUISound) {
       this.world.audio.playUISound('success');
     }
-    eventSystem.emit(GameEvents.SANDBOX_PROP_TRIGGERED, {
-      type: 'spring',
-      propId: prop.id,
-      creatureId: creature.id,
-      x: creature.x,
-      y: creature.y
-    });
+    this._emitTrigger(prop, creature);
   }
 
   _applySpinner(prop, creature, dx, dy) {
@@ -353,13 +342,7 @@ export class SandboxProps {
     if (this.world.particles?.addImpactRing) {
       this.world.particles.addImpactRing(creature.x, creature.y, { color: prop.color });
     }
-    eventSystem.emit(GameEvents.SANDBOX_PROP_TRIGGERED, {
-      type: 'spinner',
-      propId: prop.id,
-      creatureId: creature.id,
-      x: creature.x,
-      y: creature.y
-    });
+    this._emitTrigger(prop, creature);
   }
 
   _applySeeSaw(prop, creature, dx, dy) {
@@ -378,13 +361,7 @@ export class SandboxProps {
     if (this.world.particles?.addImpactRing) {
       this.world.particles.addImpactRing(creature.x, creature.y, { color: prop.color, size: 10 });
     }
-    eventSystem.emit(GameEvents.SANDBOX_PROP_TRIGGERED, {
-      type: 'seesaw',
-      propId: prop.id,
-      creatureId: creature.id,
-      x: creature.x,
-      y: creature.y
-    });
+    this._emitTrigger(prop, creature);
   }
 
   _applyConveyor(prop, creature, dt) {
@@ -410,13 +387,7 @@ export class SandboxProps {
     if (this.world.particles?.addImpactRing) {
       this.world.particles.addImpactRing(creature.x, creature.y, { color: prop.color, size: 9 });
     }
-    eventSystem.emit(GameEvents.SANDBOX_PROP_TRIGGERED, {
-      type: 'slope',
-      propId: prop.id,
-      creatureId: creature.id,
-      x: creature.x,
-      y: creature.y
-    });
+    this._emitTrigger(prop, creature);
   }
 
   _applyFan(prop, creature, dx, dy, dt) {
@@ -433,6 +404,14 @@ export class SandboxProps {
     const dist = Math.max(1, Math.sqrt(dx * dx + dy * dy));
     const falloff = clamp(1 - dist / prop.radius, 0.2, 1);
     const drag = prop.strength * falloff * dt * 60;
+    // World moves creatures after updating props. Only drag their usual
+    // movement on a contact tick, using the strongest overlapping surface.
+    const now = this.world.t;
+    const slow = clamp(1 - prop.strength * falloff, 0.4, 1);
+    if (creature._propDragTime !== now || slow < creature._propDrag) {
+      creature._propDragTime = now;
+      creature._propDrag = slow;
+    }
     const impulse = creature.externalImpulse;
     if (impulse) {
       impulse.vx *= clamp(1 - drag, 0.4, 0.98);
@@ -440,6 +419,18 @@ export class SandboxProps {
     }
     creature.reactToCollision?.(0.2);
     this._emitSustainedTrigger(prop, creature);
+  }
+
+  _emitTrigger(prop, creature, foodAdded) {
+    eventSystem.emit(GameEvents.SANDBOX_PROP_TRIGGERED, {
+      type: prop.type,
+      propId: prop.id,
+      creatureId: creature.id,
+      x: creature.x,
+      y: creature.y,
+      worldTime: this.world.t,
+      foodAdded
+    });
   }
 
   _emitSustainedTrigger(prop, creature) {
@@ -450,13 +441,7 @@ export class SandboxProps {
     const last = prop._lastTriggerEmit ?? -Infinity;
     if (now - last < 2) return;
     prop._lastTriggerEmit = now;
-    eventSystem.emit(GameEvents.SANDBOX_PROP_TRIGGERED, {
-      type: prop.type,
-      propId: prop.id,
-      creatureId: creature.id,
-      x: creature.x,
-      y: creature.y
-    });
+    this._emitTrigger(prop, creature);
   }
 
   _applyGravity(prop, creature, dx, dy, distSq, dt) {
@@ -474,12 +459,13 @@ export class SandboxProps {
     prop.cooldown = prop.cooldownMax;
 
     const burstCount = 12;
+    let foodAdded = 0;
     for (let i = 0; i < burstCount; i++) {
       const angle = (i / burstCount) * Math.PI * 2;
       const radius = 24 + Math.random() * 28;
-      const fx = prop.x + Math.cos(angle) * radius;
-      const fy = prop.y + Math.sin(angle) * radius;
-      this.world.addFood?.(fx, fy, 1.4);
+      const fx = clamp(prop.x + Math.cos(angle) * radius, 0, this.world.width);
+      const fy = clamp(prop.y + Math.sin(angle) * radius, 0, this.world.height);
+      if (this.world.addFood?.(fx, fy, 1.4)) foodAdded++;
     }
 
     if (this.world.particles?.addImpactRing) {
@@ -489,13 +475,7 @@ export class SandboxProps {
       this.world.audio.playUISound('success');
     }
 
-    eventSystem.emit(GameEvents.SANDBOX_PROP_TRIGGERED, {
-      type: 'button',
-      propId: prop.id,
-      creatureId: creature.id,
-      x: creature.x,
-      y: creature.y
-    });
+    this._emitTrigger(prop, creature, foodAdded);
   }
 
   _applyLaunch(prop, creature, dx, dy) {
@@ -519,13 +499,7 @@ export class SandboxProps {
     if (this.world.audio?.playUISound) {
       this.world.audio.playUISound('toggle');
     }
-    eventSystem.emit(GameEvents.SANDBOX_PROP_TRIGGERED, {
-      type: 'launch',
-      propId: prop.id,
-      creatureId: creature.id,
-      x: creature.x,
-      y: creature.y
-    });
+    this._emitTrigger(prop, creature);
   }
 
   serialize() {
@@ -537,6 +511,7 @@ export class SandboxProps {
       dir: prop.dir,
       radius: prop.radius,
       strength: prop.strength,
+      cooldown: prop.cooldown,
       color: prop.color
     }));
   }
@@ -557,7 +532,7 @@ export class SandboxProps {
         dir: item.dir ?? (config.randomDirection ? Math.random() * Math.PI * 2 : (config.dir ?? 0)),
         radius: item.radius ?? config.radius,
         strength: item.strength ?? config.strength,
-        cooldown: 0,
+        cooldown: Number.isFinite(item.cooldown) ? clamp(item.cooldown, 0, config.cooldown) : 0,
         cooldownMax: config.cooldown,
         color: item.color ?? config.color
       };

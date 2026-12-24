@@ -219,6 +219,7 @@ export function calculateCurrentSpeed(creature, dt, world) {
 
   const recallUntil = creature.memory?.focus?.recallUntil ?? -Infinity;
   if ((world?.t ?? 0) < recallUntil) speedScalar *= CreatureConfig.MEMORY.RECALL_SLOW;
+  if (creature._propDragTime !== undefined && creature._propDragTime === world?.t) speedScalar *= creature._propDrag;
 
   const speed = baseSpeed * speedScalar;
   return Number.isFinite(speed) ? speed : 20;

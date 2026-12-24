@@ -1,7 +1,8 @@
 import { isPredatorFromGenes } from './creature-genetics-helpers.js';
 import { eventSystem, GameEvents } from './event-system.js';
 import { gameState } from './game-state.js';
-import { SANDBOX_PROP_TYPES } from './sandbox-props.js';
+import { SANDBOX_PROP_LIMIT, SANDBOX_PROP_TYPES } from './sandbox-props.js';
+import { getPropGuide, PROP_GROUPS, PROP_HEADINGS } from './prop-guide.js';
 import { renderIcon } from './icon-glyphs.js';
 import { CreatureAgentTuning } from './creature-agent-constants.js';
 
@@ -45,6 +46,8 @@ export class ToolController {
 
     // Sandbox prop defaults
     this.propType = 'bounce';
+    this.propHeadingIndex = 0;
+    this._propPickerGroup = 'all';
     this.propTypeOrder = Object.keys(SANDBOX_PROP_TYPES);
     this._propPickerEl = null;
     this._propPickerCards = new Map();
@@ -116,6 +119,21 @@ export class ToolController {
     return this.setPropType(next);
   }
 
+  getPropHeading(type = this.propType) {
+    return SANDBOX_PROP_TYPES[type]?.randomDirection ? PROP_HEADINGS[this.propHeadingIndex] : null;
+  }
+
+  inspectProp(prop) {
+    const meta = SANDBOX_PROP_TYPES[prop?.type];
+    if (!meta) return;
+    const cooling = prop.cooldown > 0 ? ' Recharging: ' + prop.cooldown.toFixed(1) + 's.' : '';
+    eventSystem.emit(GameEvents.NOTIFICATION, {
+      message: meta.label + ': ' + getPropGuide(meta.id).tip + cooling,
+      type: 'info',
+      duration: 3200
+    });
+  }
+
   openPropPicker() {
     if (typeof document === 'undefined') return null;
     let drawer = document.getElementById('prop-picker-drawer');
@@ -150,9 +168,15 @@ export class ToolController {
     for (const [type, card] of this._propPickerCards) {
       const selected = type === this.propType;
       card.classList.toggle('selected', selected);
-      if (selected) card.setAttribute('aria-pressed', 'true');
-      else card.removeAttribute('aria-pressed');
+      card.setAttribute('aria-pressed', String(selected));
     }
+  }
+
+  _syncPropPickerGroups() {
+    for (const [id, button] of this._propGroupButtons)
+      button.setAttribute('aria-pressed', String(id === this._propPickerGroup));
+    for (const [type, card] of this._propPickerCards)
+      card.hidden = this._propPickerGroup !== 'all' && getPropGuide(type).group !== this._propPickerGroup;
   }
 
   _buildPropPickerDrawer() {
@@ -179,7 +203,7 @@ export class ToolController {
     header.className = 'drawer-header';
     const title = document.createElement('span');
     title.className = 'drawer-title';
-    title.textContent = 'Sandbox Props';
+    title.textContent = 'Habitat Props';
     const closeBtn = document.createElement('button');
     closeBtn.className = 'drawer-close';
     closeBtn.setAttribute('aria-label', 'Close');
@@ -187,6 +211,43 @@ export class ToolController {
     closeBtn.addEventListener('click', () => this.closePropPicker());
     header.appendChild(title);
     header.appendChild(closeBtn);
+
+    const tools = document.createElement('div');
+    tools.className = 'prop-picker-tools';
+    const groups = document.createElement('div');
+    groups.className = 'prop-picker-groups';
+    groups.setAttribute('role', 'group');
+    groups.setAttribute('aria-label', 'Prop purpose');
+    this._propGroupButtons = new Map();
+    for (const [id, label] of PROP_GROUPS) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'prop-picker-filter';
+      button.dataset.propGroup = id;
+      button.textContent = label;
+      button.addEventListener('click', () => {
+        this._propPickerGroup = id;
+        this._syncPropPickerGroups();
+      });
+      this._propGroupButtons.set(id, button);
+      groups.appendChild(button);
+    }
+    const aim = document.createElement('button');
+    aim.type = 'button';
+    aim.id = 'prop-picker-aim';
+    aim.className = 'prop-picker-aim';
+    aim.title = 'Rotate the next belt, slope or fan clockwise';
+    const syncAim = () => {
+      const { glyph, name } = PROP_HEADINGS[this.propHeadingIndex];
+      aim.textContent = 'Aim ' + glyph + ' ' + name + ' · turn';
+      aim.setAttribute('aria-label', 'Aim ' + name + '. Rotate clockwise.');
+    };
+    aim.addEventListener('click', () => {
+      this.propHeadingIndex = (this.propHeadingIndex + 1) % PROP_HEADINGS.length;
+      syncAim();
+    });
+    syncAim();
+    tools.append(groups, aim);
 
     const body = document.createElement('div');
     body.className = 'drawer-body';
@@ -196,7 +257,6 @@ export class ToolController {
       const card = document.createElement('button');
       card.className = 'spawn-card';
       card.dataset.prop = meta.id;
-      card.setAttribute('role', 'option');
       card.setAttribute('aria-label', meta.label);
       const icon = document.createElement('span');
       icon.className = 'spawn-card-icon';
@@ -209,7 +269,9 @@ export class ToolController {
       name.textContent = meta.label;
       const desc = document.createElement('span');
       desc.className = 'spawn-card-desc';
-      desc.textContent = meta.hint || meta.id;
+      desc.id = 'prop-description-' + meta.id;
+      desc.textContent = getPropGuide(meta.id).tip + (meta.cooldown ? ' ' + meta.cooldown + 's reset.' : '');
+      card.setAttribute('aria-describedby', desc.id);
       info.appendChild(name);
       info.appendChild(desc);
       const check = document.createElement('span');
@@ -227,9 +289,14 @@ export class ToolController {
       body.appendChild(card);
       this._propPickerCards.set(meta.id, card);
     }
+    this._syncPropPickerGroups();
 
     const footer = document.createElement('div');
     footer.className = 'drawer-footer';
+    const limit = document.createElement('small');
+    limit.className = 'prop-picker-limit';
+    limit.textContent = SANDBOX_PROP_LIMIT + ' on the map. At the limit, a new prop replaces the oldest.';
+    footer.appendChild(limit);
     const confirmBtn = document.createElement('button');
     confirmBtn.className = 'drawer-action-btn';
     confirmBtn.textContent = 'Tap World to Place';
@@ -242,6 +309,7 @@ export class ToolController {
 
     content.appendChild(handle);
     content.appendChild(header);
+    content.appendChild(tools);
     content.appendChild(body);
     content.appendChild(footer);
     drawer.appendChild(backdrop);
@@ -258,9 +326,9 @@ export class ToolController {
         }
         // Trap Tab inside the aria-modal drawer.
         if (event.key === 'Tab') {
-          const focusables = this._propPickerEl.querySelectorAll(
-            'button, a[href], input, select, [tabindex]:not([tabindex="-1"])'
-          );
+          const focusables = Array.from(
+            this._propPickerEl.querySelectorAll('button, a[href], input, select, [tabindex]:not([tabindex="-1"])')
+          ).filter(el => !el.disabled && el.getClientRects().length);
           if (!focusables.length) return;
           const first = focusables[0];
           const last = focusables[focusables.length - 1];
@@ -634,19 +702,23 @@ export class ToolController {
 
   placeProp(x, y, options = {}) {
     const type = options.type || this.propType || 'bounce';
+    const heading = this.getPropHeading(type);
+    const placement = { ...options };
+    if (heading && placement.dir == null) placement.dir = heading.radians;
+    const playerPlacement = { ...placement, playerPlacement: true };
     // Worker mode (the shipping default): the proxy forwards to the live
     // simulation; touching world.sandbox directly would only mutate the
     // snapshot stub and silently drop the prop. Mirrors how input-touch.js
     // routes GOD_POWER via `typeof world.applyGodPower === 'function'`.
     if (typeof this.world.addProp === 'function') {
-      this.world.addProp(type, x, y, options);
+      this.world.addProp(type, x, y, playerPlacement);
       this.pushAction({
         type: ActionType.ADD_PROP,
-        prop: { type, x, y, ...options }
+        prop: { type, x, y, ...placement }
       });
       return null;
     }
-    const prop = this.world.sandbox?.addProp?.(type, x, y, options);
+    const prop = this.world.sandbox?.addProp?.(type, x, y, playerPlacement);
     if (!prop) return null;
 
     this.pushAction({
@@ -656,7 +728,7 @@ export class ToolController {
         type: prop.type,
         x: prop.x,
         y: prop.y,
-        dir: prop.dir ?? options.dir ?? 0,
+        dir: prop.dir ?? placement.dir ?? 0,
         radius: prop.radius,
         strength: prop.strength,
         color: prop.color
