@@ -92,12 +92,12 @@ export class GameDirector {
     const activeScenarioId = playable?.scenario?.id || null;
     const scenarioObjectives = activeScenarioId ? this.scenarioRegistry.getObjectives(activeScenarioId) : [];
     const sessionGoals = this.sessionGoals?.getGoals?.() || [];
-    const objectiveSource = sessionGoals.length ? sessionGoals : scenarioObjectives;
+    const objectiveSource = playable?.active ? scenarioObjectives : sessionGoals;
     const objectives = this.objectiveSystem.evaluate(
       this.world,
       objectiveSource,
       this.sessionGoals?.serialize?.()?.counters || {},
-      { elapsed: playable?.elapsed }
+      { elapsed: playable?.elapsed, requirements: playable?.requirements }
     );
 
     return {

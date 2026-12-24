@@ -1338,7 +1338,13 @@ export class GameLoop {
     }
 
     // Update session goals tracking
-    if (this.sessionGoals && (this._fidelityDue(fidelity, frame, 2) || coarseStep)) {
+    // Authored expedition progress has its own evaluator. Do not regenerate
+    // procedural sandbox micro-goals or celebrate them over an expedition.
+    if (
+      this.sessionGoals &&
+      !this.playableScenarios?.activeRun &&
+      (this._fidelityDue(fidelity, frame, 2) || coarseStep)
+    ) {
       this.sessionGoals.update(this.world, dt);
     }
 

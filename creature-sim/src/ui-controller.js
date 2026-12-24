@@ -209,6 +209,7 @@ export class UIController {
 
     eventSystem.on('playable:updated', snapshot => {
       this.renderPlayableDirector(snapshot);
+      this.syncExpeditionRuleControls(snapshot);
       if (snapshot?.active) {
         this.updateSessionMetaVisibility();
       } else {

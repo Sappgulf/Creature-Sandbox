@@ -171,7 +171,12 @@ export class ObjectiveSystem {
       metrics.elapsed = Number(context.elapsed);
     }
 
-    const cards = objectives.filter(Boolean).map(goal => this.toCard(this.normalizeObjective(goal), metrics));
+    const requirements = context.requirements?.length
+      ? new Map(context.requirements.map(item => [item.id, item]))
+      : null;
+    const cards = objectives
+      .filter(Boolean)
+      .map(goal => this.toCard(this.normalizeObjective(goal), metrics, requirements?.get(goal.id)));
     const completed = cards.filter(card => card.completed).length;
     const progress = cards.length ? cards.reduce((sum, card) => sum + card.progress, 0) / cards.length : 0;
 
@@ -186,15 +191,15 @@ export class ObjectiveSystem {
     return this.lastSnapshot;
   }
 
-  toCard(objective, metrics) {
+  toCard(objective, metrics, requirement = null) {
     const rawProgress = progressForObjective(objective, metrics);
-    const progress = clamp(rawProgress, 0, 1);
-    const completed = objective.completed || progress >= 1;
+    const progress = requirement?.met ? 1 : clamp(rawProgress, 0, requirement ? 0.99 : 1);
+    const completed = requirement?.met ?? (objective.completed || progress >= 1);
     return {
       ...objective,
       progress,
       completed,
-      value: formatValue(objective.type, objective.target, metrics, rawProgress),
+      value: requirement?.value ?? formatValue(objective.type, objective.target, metrics, rawProgress),
       level: completed ? 'complete' : progress >= 0.72 ? 'watch' : 'active'
     };
   }

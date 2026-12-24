@@ -534,6 +534,7 @@ export class PlayableScenarios {
     this.upgradeController = upgradeController;
     this.activeRun = null;
     this.lastFailure = null;
+    this.sandboxModeId = null;
     this.lastSnapshot = this._emptySnapshot();
     this._updateTimer = 0;
     this.progress = this._loadProgress();
@@ -555,6 +556,7 @@ export class PlayableScenarios {
     if (!this.world) return null;
 
     this.lastFailure = null;
+    if (!this.sandboxModeId) this.sandboxModeId = this.gameplayModes?.getActiveMode?.()?.id ?? null;
     this.moments?.resetHabitat?.();
     this._resetWorldForScenario(scenario);
     this._applyTuning(scenario);
@@ -651,6 +653,7 @@ export class PlayableScenarios {
     return {
       progress: this.progress,
       failure: this.lastFailure,
+      sandboxModeId: this.sandboxModeId,
       activeRun: this.activeRun
         ? {
             id: this.activeRun.id,
@@ -692,6 +695,7 @@ export class PlayableScenarios {
         : null;
     if (!savedRun?.id) {
       this.activeRun = null;
+      this.sandboxModeId = null;
       this.lastSnapshot = this._buildSnapshot();
       this._emitUpdate();
       return true;
@@ -706,6 +710,8 @@ export class PlayableScenarios {
       ? Number(savedRun.startedAt)
       : Math.max(0, worldTime - elapsed);
 
+    const savedMode = this.gameplayModes?.getModes?.().find(mode => mode.id === data.sandboxModeId);
+    this.sandboxModeId = savedMode?.id ?? this.sandboxModeId ?? this.gameplayModes?.getActiveMode?.()?.id ?? null;
     // Season, phase and weather came from the save, not the opening preset.
     this._applyTuning(scenario, { setStartingSeason: false });
     this.activeRun = {
@@ -855,6 +861,12 @@ export class PlayableScenarios {
         }
       }
     }
+  }
+
+  _restoreSandboxMode() {
+    const mode = this.sandboxModeId || this.gameplayModes?.getActiveMode?.()?.id;
+    this.sandboxModeId = null;
+    if (mode) this.gameplayModes?.applyMode?.(mode, { announce: false });
   }
 
   _scenarioGoals(scenario) {
@@ -1138,7 +1150,7 @@ export class PlayableScenarios {
     // back on open-ended starter goals. Previously the failed scenario stayed
     // "active" with a frozen progress bar until another scenario was started.
     this.activeRun = null;
-    this.gameplayModes?.syncFoodRate?.();
+    this._restoreSandboxMode();
     gameState.autoDirectorEnabled = false;
     if (this.autoDirector) this.autoDirector.storyMode = false;
     this.sessionGoals?.resetForNewSession?.({ refreshGoals: true });
@@ -1155,7 +1167,7 @@ export class PlayableScenarios {
     const scenario = this.activeRun.scenario;
     this.activeRun.state = 'abandoned';
     this.activeRun = null;
-    this.gameplayModes?.syncFoodRate?.();
+    this._restoreSandboxMode();
     gameState.autoDirectorEnabled = false;
     if (this.autoDirector) this.autoDirector.storyMode = false;
     this.sessionGoals?.resetForNewSession?.({ refreshGoals: true });

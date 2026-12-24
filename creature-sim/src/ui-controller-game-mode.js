@@ -26,11 +26,35 @@ export function applyUiGameModeMethods(UIController) {
     }
 
     this.renderGameMode();
+    this.syncExpeditionRuleControls();
+  };
+
+  UIController.prototype.syncExpeditionRuleControls = function (snapshot = this.playableScenarios?.getSnapshot?.()) {
+    const active = !!snapshot?.active;
+    const running = active && snapshot.state === 'running';
+    const key = Number(active) + Number(running);
+    if (this._expeditionRuleState === key) return;
+    this._expeditionRuleState = key;
+    const reason = 'This expedition has its own rules. Leave the run to change sandbox presets.';
+    for (const [id, title] of [
+      ['modeSelect', 'Gameplay mode'],
+      ['modeApplyBtn', 'Apply selected mode'],
+      ['modeCycleBtn', 'Cycle modes']
+    ]) {
+      const control = domCache.get(id);
+      if (!control) continue;
+      control.disabled = running;
+      control.title = running ? reason : title;
+    }
+    const goals = domCache.get('goalCard');
+    if (goals) goals.hidden = active;
+    const details = domCache.get('modeDescription');
+    if (details) details.textContent = running ? reason : this.gameplayModes?.getActiveMode?.()?.description || '';
   };
 
   UIController.prototype.onModeChange = function () {
     const select = domCache.get('modeSelect');
-    if (!select || !this.gameplayModes) return;
+    if (!select || !this.gameplayModes || this.playableScenarios?.activeRun?.state === 'running') return;
     const value = select.value;
     this.gameplayModes.applyMode(value);
     this.renderGameMode();
@@ -38,7 +62,7 @@ export function applyUiGameModeMethods(UIController) {
   };
 
   UIController.prototype.onModeCycle = function () {
-    if (!this.gameplayModes) return;
+    if (!this.gameplayModes || this.playableScenarios?.activeRun?.state === 'running') return;
     this.gameplayModes.cycleMode(1);
     const select = domCache.get('modeSelect');
     if (select) {
@@ -75,7 +99,7 @@ export function applyUiGameModeMethods(UIController) {
   };
 
   UIController.prototype.onRefreshGoals = function () {
-    if (!this.sessionGoals) return;
+    if (!this.sessionGoals || this.playableScenarios?.activeRun) return;
     this.sessionGoals.refresh();
     this.renderSessionGoals();
   };

@@ -2138,6 +2138,7 @@ export async function initializeApp() {
   // next normal autosave will advance the rotating history.
   function startNewGame() {
     fieldStation?.reset();
+    playableScenarios?.leaveRun?.({ silent: true });
     playableScenarios?.clearFailure?.();
     moments?.resetHabitat?.();
     // Clear stale session/UI state first: curiosity prompts, god/watch mode,

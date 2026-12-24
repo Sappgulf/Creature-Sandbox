@@ -2,6 +2,7 @@ import { eventSystem, GameEvents } from './event-system.js';
 import { livingFamily, intervention, fieldSnapshot, traitLabel } from './field-biology.js';
 import { createWatch, noteHungryVisit, watchSummary, WATCH_SECONDS } from './field-watch.js';
 import { formatExpeditionTime } from './playable-scenarios.js';
+import { pickRescueSubject } from './field-triage.js';
 import { restoreFieldJournal, serializeFieldJournal } from './field-journal-save.js';
 
 export function installFieldStation({
@@ -44,7 +45,9 @@ export function installFieldStation({
     request = 0,
     watchToken = 0,
     pendingJournal = null,
-    actionLabel = '';
+    actionLabel = '',
+    suggested = null,
+    scouted = null;
   const jobs = new Set(),
     genes = new Map();
   function record(s) {
@@ -53,6 +56,8 @@ export function installFieldStation({
   }
   function reset() {
     pendingJournal = null;
+    suggested = null;
+    scouted = null;
     nextSupplyAt = -1;
     parents.clear();
     genes.clear();
@@ -179,12 +184,13 @@ export function installFieldStation({
     candidate = c?.id ?? null;
     return c;
   }
-  function activate(kind) {
-    const c = live(gameState.selectedId) || baseSubject();
+  function activate(kind, targetId = null) {
+    const c = targetId == null ? live(gameState.selectedId) || baseSubject() : live(targetId);
     if (!c) return;
     if (world.t < nextSupplyAt) return;
     select(c);
     if (!intervention(world, c, kind)) return;
+    scouted = null;
     if (kind === 'food') playableScenarios.recordGuidedStep('influence');
     nextSupplyAt = world.t + 30;
     startWatch({ kind, x: c.x, y: c.y, startStress: c.needs?.stress ?? 0, subject: c.id });
@@ -235,8 +241,15 @@ export function installFieldStation({
   };
   subject.onclick = () => {
     if (activeTool() !== 'inspect') controlStrip?.activateInspectTool?.();
-    else if (actionLabel === 'feed') activate('food');
-    else if (actionLabel === 'follow') pinFamily();
+    else if (actionLabel === 'feed' || actionLabel === 'refuge') {
+      activate(actionLabel === 'feed' ? 'food' : 'refuge', scouted?.id);
+    } else if (actionLabel === 'scout' && suggested) {
+      const animal = live(suggested.id);
+      if (animal) {
+        scouted = suggested;
+        focusSubject(animal);
+      }
+    } else if (actionLabel === 'follow') pinFamily();
     else focusSubject(baseSubject());
     update();
   };
@@ -400,13 +413,24 @@ export function installFieldStation({
     const editing = activeTool() !== 'inspect' && !gameState.godModeActive;
     const steps = snapshot.guidedSteps || [];
     const guided = scenario?.guidedLoop && !ended;
+    const supplyReady = world.t >= nextSupplyAt;
+    const guidedDone = !guided || ['observe', 'influence', 'discover'].every(step => steps.includes(step));
+    const useTriage = scenario && !ended && !editing && guidedDone && supplyReady;
+    suggested = useTriage ? pickRescueSubject(snapshot.metrics, scenario, herd) : null;
+    if (!useTriage || !live(scouted?.id) || selected?.id !== scouted?.id) scouted = null;
     actionLabel = editing
       ? 'done'
-      : guided && steps.includes('observe') && !steps.includes('influence') && world.t >= nextSupplyAt
+      : guided && steps.includes('observe') && !steps.includes('influence') && supplyReady
         ? 'feed'
         : guided && steps.includes('influence') && !steps.includes('discover')
           ? 'follow'
-          : 'inspect';
+          : scouted
+            ? scouted.kind === 'food'
+              ? 'feed'
+              : 'refuge'
+            : suggested
+              ? 'scout'
+              : 'inspect';
     document.body.classList.toggle('field-tool-armed', editing && !gameState.watchModeEnabled);
     note(
       'field-prompt',
@@ -420,15 +444,21 @@ export function installFieldStation({
               ? `${blockers[0].label}: ${blockers[0].value}. Open notes for goals.`
               : actionLabel === 'feed'
                 ? 'Plant a patch near the animal you inspected.'
-                : actionLabel === 'follow'
-                  ? 'Follow a family to spot its offspring.'
-                  : !selected
-                    ? 'Inspect a creature to meet the herd.'
-                    : action
-                      ? observation()
-                      : root != null
-                        ? 'Following family #' + root + '. Open notes to compare futures.'
-                        : '#' + selected.id + ' · ' + traitLabel(selected) + '. Open notes to help or follow.'
+                : actionLabel === 'refuge'
+                  ? 'Place a temporary refuge beside this animal.'
+                  : actionLabel === 'scout'
+                    ? suggested.kind === 'refuge'
+                      ? 'Stress is rising. Scout a stressed animal.'
+                      : 'Grazers need food here, not across the map.'
+                    : actionLabel === 'follow'
+                      ? 'Follow a family to spot its offspring.'
+                      : !selected
+                        ? 'Inspect a creature to meet the herd.'
+                        : action
+                          ? observation()
+                          : root != null
+                            ? 'Following family #' + root + '. Open notes to compare futures.'
+                            : '#' + selected.id + ' · ' + traitLabel(selected) + '. Open notes to help or follow.'
     );
     subject.hidden =
       dialog.open ||
@@ -439,9 +469,13 @@ export function installFieldStation({
         ? 'Done'
         : actionLabel === 'feed'
           ? 'Plant food'
-          : actionLabel === 'follow'
-            ? 'Follow family'
-            : 'Inspect #' + c?.id;
+          : actionLabel === 'refuge'
+            ? 'Place refuge'
+            : actionLabel === 'scout'
+              ? 'Scout #' + suggested?.id
+              : actionLabel === 'follow'
+                ? 'Follow family'
+                : 'Inspect #' + c?.id;
     subject.setAttribute(
       'aria-label',
       editing

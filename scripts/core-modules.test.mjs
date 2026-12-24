@@ -483,7 +483,9 @@ test('GameDirector: wraps playable scenarios, objectives, progression, and tools
       active: true,
       elapsed: 12,
       scenario: { id: 'first_ecosystem', name: 'First Ecosystem' },
-      metrics: { maxGeneration: 1, variantsAlive: 0 }
+      metrics: { maxGeneration: 1, variantsAlive: 0 },
+      // This receipt may come from a frozen result or newer expedition tick.
+      requirements: [{ id: 'first_ecosystem_stress', value: '82 / max 60', met: false }]
     }),
     startScenario: () => ({
       active: true,
@@ -508,8 +510,14 @@ test('GameDirector: wraps playable scenarios, objectives, progression, and tools
 
   const snapshot = director.update(1, { force: true });
   assert.equal(snapshot.mode, 'scenario');
-  assert.equal(snapshot.objectives.cards.length, 1);
-  assert.equal(snapshot.objectives.cards[0].completed, true);
+  assert.deepEqual(
+    snapshot.objectives.cards.map(card => card.id),
+    ['first_ecosystem_survive', 'first_ecosystem_population', 'first_ecosystem_stress'],
+    'a sandbox goal cannot replace the active expedition'
+  );
+  const stress = snapshot.objectives.cards.find(card => card.type === 'stress_cap');
+  assert.equal(stress.value, '82 / max 60', 'reuse the exact requirement that decides the expedition result');
+  assert.equal(stress.completed, false);
   assert.ok(
     snapshot.tools.tools.some(tool => tool.id === 'food'),
     'god tool registry should be exposed'

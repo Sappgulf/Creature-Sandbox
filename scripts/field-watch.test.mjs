@@ -65,3 +65,35 @@ assert.equal(
 console.log(
   'Field journal: JSON round trip preserves real visits, distinct IDs and supply interval; legacy and impossible observations are safe.'
 );
+
+// A reserve far away is not evidence that these animals can reach food.
+const { pickRescueSubject } = await import('../creature-sim/src/field-triage.js');
+const triageHerd = [
+  { id: 1, alive: false, genes: { diet: 0.05 }, needs: { hunger: 100, stress: 100 } },
+  { id: 2, genes: { predator: 1, diet: 1 }, needs: { hunger: 97, stress: 97 } },
+  { id: 3, genes: { diet: 0.05 }, needs: { hunger: 77, stress: 84 } },
+  { id: 4, genes: { diet: 0.1 }, needs: { hunger: 90, stress: 80 } },
+  { id: 5, genes: { diet: 0.4 }, needs: { hunger: 42, stress: 62 } }
+];
+assert.deepEqual(
+  pickRescueSubject({ averageStress: 61, food: 320 }, { maxStress: 58 }, triageHerd),
+  {
+    kind: 'refuge',
+    id: 3
+  },
+  'stress over an actual scenario cap directs the player to threatened prey, not dead or predator subjects'
+);
+assert.deepEqual(
+  pickRescueSubject({ averageStress: 34, food: 319, hungryShare: 0.42 }, { maxStress: 58, minFood: 90 }, triageHerd),
+  {
+    kind: 'food',
+    id: 4
+  },
+  'starving grazers matter even when the global food reserve is healthy'
+);
+assert.equal(
+  pickRescueSubject({ averageStress: 34, food: 319, hungryShare: 0.05 }, { maxStress: 58 }, triageHerd),
+  null,
+  'do not invent a warning'
+);
+console.log('Rescue scouting: choose an actual living herbivore, use true pressure and avoid false alerts.');

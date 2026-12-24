@@ -23,6 +23,7 @@ for (const [label, engine, touch, w, h] of [
   const tap = s => (touch ? p.locator(s).tap({ timeout: 15000 }) : p.locator(s).click({ timeout: 15000 }));
   const state = () => p.evaluate(() => JSON.parse(render_game_to_text()));
   const snapshot = s => p.screenshot({ path: `${out}/${label}-${s}.png` });
+  const openTriageNotes = () => tap('#field-notes-open');
   const save = async () => {
     await tap('#ctrl-more');
     await tap('[data-station-section="4"]');
@@ -45,6 +46,22 @@ for (const [label, engine, touch, w, h] of [
     await p.locator('#field-goal-list').getByText('Open · Stress: 82 / max 58', { exact: true }).waitFor();
     assert.match(await p.locator('#field-guidance').innerText(), /refuge.*calm zone/);
     await snapshot('blocker');
+    await tap('#field-close');
+    const beforeRefuge = await p.evaluate(() => world.environment.calmZones.length);
+    await p.waitForFunction(() => document.getElementById('field-subject').textContent.startsWith('Scout #'));
+    const focus = Number((await p.locator('#field-subject').innerText()).split('#')[1]);
+    await tap('#field-subject');
+    assert.equal(await p.evaluate(() => gameState.selectedId), focus, 'scouting must focus the named animal');
+    assert.equal(
+      await p.evaluate(() => world.environment.calmZones.length),
+      beforeRefuge,
+      'scouting does not mutate the habitat'
+    );
+    assert.equal(await p.locator('#field-subject').innerText(), 'Place refuge');
+    await tap('#field-subject');
+    assert.equal(await p.evaluate(() => world.environment.calmZones.length), beforeRefuge + 1);
+    await openTriageNotes();
+    assert.match(await p.locator('#field-observation').innerText(), new RegExp('^Refuge active\\. #' + focus));
     await tap('#field-close');
     await p.evaluate(() => {
       world.t = 240;

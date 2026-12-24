@@ -10,7 +10,17 @@
 
 ## Entry Template
 
-Each session adds one `### YYYY-MM-DD — slug — Planned` entry and one matching `### YYYY-MM-DD — slug — Implemented` entry:
+Each session adds one `### 2026-12-23 — guided-fieldcraft-and-expedition-rules — Planned
+
+- **Issues:** The tutorial required opening unrelated notes to find the next useful action. Its saved checkmarks could outlive the actual field notes, and clicking another route cleared the existing autosave before the new habitat had saved. Advanced expeditions let sandbox presets silently replace the actual terrain rules.
+- **Verification (planned):** Reproduce those user paths before changes, check genuine browser inputs and save-file rewind in both engines, and verify authored Drought rules before and after leaving.
+
+### 2026-12-23 — guided-fieldcraft-and-expedition-rules — Implemented
+
+- **Fixes:** The habitat banner now guides Inspect → Plant food → Follow family without a second panel; stressed or hungry herds expose a real animal to scout first, and a separate action applies a limited patch or refuge. Field Notes, feeding visitors and the rescue-supply cooldown survive a save and rewind without copying observations to other habitats. Starting a new world preserves the previous autosave until a normal automatic checkpoint is written. Expedition goals and modes no longer get displaced by sandbox rerolls or settings; leaving restores the prior preset. Rules, simulation biology and all scenario win thresholds are unchanged.
+- **Verification:** Baseline guide, journal, autosave and preset assertions failed for measured player-visible failures. Targeted desktop/phone checks and native regression cover restored family/site, real non-mutating scout then explicit refuge, exact thresholds and readable progress after a clean exit.
+
+### YYYY-MM-DD — slug — Planned` entry and one matching `### YYYY-MM-DD — slug — Implemented` entry:
 
 ### YYYY-MM-DD — slug — Planned | Implemented
 
