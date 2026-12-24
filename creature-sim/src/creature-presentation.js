@@ -42,24 +42,16 @@ export function getCreatureAssetKey(creature = {}) {
   const burrowing = numericGene(genes.burrowing, creatureType === 'burrowing' ? 1 : 0);
   const diet = numericGene(genes.diet, genes.predator ? 1 : 0);
 
-  if (creature.ageStage === 'baby') return 'creature_baby';
-  if (creature.ageStage === 'elder') return 'creature_elder';
   if (creatureType === 'flying' || flying > 0.6) return 'creature_flying';
   if (creatureType === 'burrowing' || burrowing > 0.6) return 'creature_burrowing';
   if (aquaticAffinity > 0.6) return 'creature_aquatic';
+  if (creature.ageStage === 'baby') return 'creature_baby';
+  if (creature.ageStage === 'elder') return 'creature_elder';
   if (creature.socialRank === 'alpha') return 'creature_alpha';
   if (diet > 0.7 || genes.predator) return 'creature_predator';
   if (diet > 0.3) return 'creature_omnivore';
   return 'creature_herbivore';
 }
-
-const CREATURE_CLIPS = {
-  idle: { start: 0, count: 4, fps: 8, pingPong: true },
-  walking: { start: 2, count: 6, fps: 12 },
-  running: { start: 4, count: 6, fps: 16 },
-  eating: { start: 7, count: 3, fps: 10 },
-  sleeping: { start: 0, count: 3, fps: 4, pingPong: true }
-};
 
 export function prewarmCreatureSprites() {
   const keys = [
@@ -136,7 +128,7 @@ function requestSpriteFrames(assetKey, size, color) {
 
 export function getCreatureSpriteFrame(
   creature = {},
-  { worldTime = 0, renderSize = 64, clusterHue = null, spriteColor = null } = {}
+  { worldTime = 0, renderSize = 64, clusterHue = null, spriteColor = null, motion = null } = {}
 ) {
   if (typeof document === 'undefined') return null;
   const assetKey = getCreatureAssetKey(creature);
@@ -153,18 +145,9 @@ export function getCreatureSpriteFrame(
   }
 
   const { state, speedScale } = getCreatureAnimationDetails(creature);
-  // Cache the clip-wrapped sprite on the cached sprite set instead of cloning
-  // it for every creature every frame.
-  if (!sprite.animations && !sprite._clipsWrapped) {
-    sprite._clipsWrapped = {
-      ...sprite,
-      animations: CREATURE_CLIPS,
-      defaultAnimation: 'idle',
-      frameCount: sprite.frames?.length || 10
-    };
-  }
-  const clipped = sprite.animations ? sprite : sprite._clipsWrapped;
-  const frameIndex = assetLoader.getAnimationFrameIndex(clipped, state, worldTime, speedScale);
+  const frameIndex =
+    motion?.frameFor(sprite) ??
+    assetLoader.getAnimationFrameIndex(sprite, state, worldTime + (creature.id || 0) * 0.071, speedScale);
   return {
     assetKey,
     frame: sprite.frames[frameIndex] || sprite.frames[0] || null,
@@ -179,10 +162,10 @@ export function getCreatureSpriteFrame(
  * whenever they headed left or up; instead mirror left/right and keep only a
  * gentle nose-up/nose-down tilt. Call with the origin at the creature.
  */
-export function applySpriteFacing(ctx, dir) {
+export function applySpriteFacing(ctx, dir, motion = null) {
   const heading = Number.isFinite(dir) ? dir : 0;
-  if (Math.cos(heading) < 0) ctx.scale(-1, 1);
-  ctx.rotate(Math.sin(heading) * 0.3);
+  if ((motion?.facing ?? Math.sign(Math.cos(heading))) < 0) ctx.scale(-1, 1);
+  ctx.rotate(motion?.reducedMotion ? 0 : Math.sin(heading) * 0.075);
 }
 
 export function drawCreatureSprite(ctx, creature = {}, opts = {}) {
@@ -197,7 +180,8 @@ export function drawCreatureSprite(ctx, creature = {}, opts = {}) {
     worldTime: opts.worldTime,
     renderSize,
     clusterHue: opts.clusterHue,
-    spriteColor: opts.spriteColorOverride || null
+    spriteColor: opts.spriteColorOverride || null,
+    motion: opts.motion
   });
   if (!sprite?.frame) return false;
 
@@ -250,7 +234,7 @@ export function drawCreatureSprite(ctx, creature = {}, opts = {}) {
     ctx.stroke();
     ctx.restore();
   }
-  applySpriteFacing(ctx, Number(creature.dir));
+  applySpriteFacing(ctx, Number(creature.dir), opts.motion);
   ctx.drawImage(sprite.frame, -renderSize * anchorX, -renderSize * anchorY, renderSize, renderSize);
   ctx.restore();
   return true;

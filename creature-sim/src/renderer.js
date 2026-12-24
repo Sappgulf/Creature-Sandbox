@@ -8,6 +8,7 @@ import { isReducedMotion } from './accessibility-prefs.js';
 import { CreatureAgentTuning } from './creature-agent-constants.js';
 import { godPowers } from './god-powers.js';
 import { assetLoader } from './asset-loader.js';
+import { drawPropField } from './prop-presentation.js';
 import { applyFeatureVizMethods } from './renderer-features-viz.js';
 import { applyMinimapMethods } from './renderer-minimap.js';
 import { applyCreatureMethods } from './renderer-creatures.js';
@@ -840,64 +841,31 @@ export class Renderer {
     this.ctx.drawImage(frame, x - size * anchorX, y - size * anchorY, size, size);
   }
 
-  _shouldUsePropSprites(propCount) {
-    if (propCount <= 0) return false;
-    if (this.camera.zoom < 0.7) return false;
-    const maxDetailed = this.isMobile ? 36 : 72;
-    return propCount <= maxDetailed;
-  }
-
-  _drawSandboxPropSprite(prop, world) {
-    if (!prop) return false;
+  _drawSandboxPropSprite(prop) {
     const spriteName = this._propSpriteAssetByType[prop.type];
-    if (!spriteName) return false;
+    if (!spriteName) return;
     const tintColor = assetLoader.isSpriteTintable(spriteName) ? prop.color || null : null;
     const sprite = this._getSpriteRuntime(spriteName, this._propSpriteSize, tintColor);
-    if (!sprite) return false;
-
-    const time = world?.t ?? 0;
-    const speedScale = 0.8 + Math.min(1.4, (prop.strength ?? 1) * 0.5);
-    const frameIndex = assetLoader.getAnimationFrameIndex(sprite, 'idle', time, speedScale);
-    const frame = sprite.frames[frameIndex] || sprite.frames[0];
-    if (!frame) return false;
-
-    const radius = prop.radius || 40;
-    const drawSize = Math.max(18, radius * 2.2);
-    const directional = prop.type === 'conveyor' || prop.type === 'slope' || prop.type === 'fan';
-    const dynamicSpin = prop.type === 'spinner';
-    const dynamicTilt = prop.type === 'seesaw';
-    if (directional || dynamicSpin || dynamicTilt) {
-      let angle = prop.dir ?? 0;
-      if (dynamicSpin) {
-        angle += (time * 2.2) % (Math.PI * 2);
-      } else if (dynamicTilt) {
-        angle += Math.sin(time * 1.8 + (prop.id || 0)) * 0.2;
-      }
+    if (!sprite?.frames?.[0]) return;
+    // Stationary instruments don't jiggle before an animal enters them.
+    // Force direction is shown by the full-size world stamp, not fake activation.
+    const size = Math.min(92, Math.max(18, (prop.radius || 40) * 1.04));
+    const frame = sprite.frames[0];
+    if (prop.type === 'conveyor' || prop.type === 'slope' || prop.type === 'fan') {
       this.ctx.save();
       this.ctx.translate(prop.x, prop.y);
-      this.ctx.rotate(angle);
-      const anchorX = Number.isFinite(Number(sprite.anchor?.x)) ? Number(sprite.anchor.x) : 0.5;
-      const anchorY = Number.isFinite(Number(sprite.anchor?.y)) ? Number(sprite.anchor.y) : 0.5;
-      this.ctx.drawImage(frame, -drawSize * anchorX, -drawSize * anchorY, drawSize, drawSize);
+      this.ctx.rotate(prop.dir || 0);
+      this._drawSpriteAt(frame, 0, 0, size, sprite.anchor);
       this.ctx.restore();
-      return true;
-    }
-
-    this._drawSpriteAt(frame, prop.x, prop.y, drawSize, sprite.anchor);
-    return true;
+    } else this._drawSpriteAt(frame, prop.x, prop.y, size, sprite.anchor);
   }
 
   drawSandboxProps(world) {
     const props = world.sandbox?.props;
-    if (!props || props.length === 0) return;
-    const useSpriteProps = this._shouldUsePropSprites(props.length);
-
-    const ctx = this.ctx;
-    const bounds = this._viewBounds;
-    if (!this._gravityGradientCache) this._gravityGradientCache = new Map();
-    const gravityGradients = this._gravityGradientCache;
-    ctx.save();
-
+    if (!props?.length) return;
+    const ctx = this.ctx,
+      bounds = this._viewBounds,
+      zoom = this.camera.zoom;
     for (const prop of props) {
       if (!prop) continue;
       const radius = prop.radius || 40;
@@ -907,256 +875,11 @@ export class Renderer {
           prop.x - radius > bounds.x2 ||
           prop.y + radius < bounds.y1 ||
           prop.y - radius > bounds.y2)
-      ) {
+      )
         continue;
-      }
-      if (useSpriteProps && this._drawSandboxPropSprite(prop, world)) {
-        ctx.globalAlpha = 1;
-        continue;
-      }
-      const color = prop.color || '#94a3b8';
-
-      switch (prop.type) {
-        case 'bounce': {
-          ctx.globalAlpha = 0.55;
-          ctx.fillStyle = color;
-          ctx.beginPath();
-          ctx.arc(prop.x, prop.y, radius, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.globalAlpha = 0.85;
-          ctx.strokeStyle = '#f8fafc';
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.arc(prop.x, prop.y, radius * 0.45, 0, Math.PI * 2);
-          ctx.stroke();
-          break;
-        }
-        case 'spring': {
-          ctx.globalAlpha = 0.55;
-          ctx.fillStyle = color;
-          ctx.beginPath();
-          ctx.arc(prop.x, prop.y, radius, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.globalAlpha = 0.9;
-          ctx.strokeStyle = '#f0fdf4';
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.arc(prop.x, prop.y, radius * 0.55, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.globalAlpha = 0.9;
-          ctx.strokeStyle = '#0f172a';
-          ctx.lineWidth = 1.6;
-          ctx.beginPath();
-          ctx.moveTo(prop.x - radius * 0.35, prop.y);
-          ctx.lineTo(prop.x + radius * 0.35, prop.y);
-          ctx.stroke();
-          break;
-        }
-        case 'spinner': {
-          ctx.globalAlpha = 0.5;
-          ctx.strokeStyle = color;
-          ctx.lineWidth = 2.2;
-          ctx.beginPath();
-          ctx.arc(prop.x, prop.y, radius, 0, Math.PI * 2);
-          ctx.stroke();
-          const spin = (world.t * 2.2) % (Math.PI * 2);
-          ctx.save();
-          ctx.translate(prop.x, prop.y);
-          ctx.rotate(spin);
-          ctx.strokeStyle = '#e2e8f0';
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.moveTo(-radius * 0.6, 0);
-          ctx.lineTo(radius * 0.6, 0);
-          ctx.moveTo(0, -radius * 0.6);
-          ctx.lineTo(0, radius * 0.6);
-          ctx.stroke();
-          ctx.restore();
-          break;
-        }
-        case 'seesaw': {
-          ctx.globalAlpha = 0.6;
-          ctx.strokeStyle = color;
-          ctx.lineWidth = 2.6;
-          ctx.save();
-          ctx.translate(prop.x, prop.y);
-          const tilt = Math.sin(world.t * 1.8 + prop.id) * 0.2;
-          ctx.rotate(tilt);
-          ctx.beginPath();
-          ctx.moveTo(-radius * 0.7, 0);
-          ctx.lineTo(radius * 0.7, 0);
-          ctx.stroke();
-          ctx.restore();
-          ctx.fillStyle = '#1f2937';
-          ctx.beginPath();
-          ctx.arc(prop.x, prop.y + radius * 0.25, radius * 0.18, 0, Math.PI * 2);
-          ctx.fill();
-          break;
-        }
-        case 'conveyor': {
-          ctx.globalAlpha = 0.5;
-          ctx.strokeStyle = color;
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.arc(prop.x, prop.y, radius, 0, Math.PI * 2);
-          ctx.stroke();
-          const dir = prop.dir ?? 0;
-          ctx.save();
-          ctx.translate(prop.x, prop.y);
-          ctx.rotate(dir);
-          ctx.strokeStyle = '#e2e8f0';
-          ctx.beginPath();
-          ctx.moveTo(-radius * 0.5, 0);
-          ctx.lineTo(radius * 0.5, 0);
-          ctx.lineTo(radius * 0.35, -radius * 0.2);
-          ctx.moveTo(radius * 0.5, 0);
-          ctx.lineTo(radius * 0.35, radius * 0.2);
-          ctx.stroke();
-          ctx.restore();
-          break;
-        }
-        case 'slope': {
-          ctx.globalAlpha = 0.55;
-          ctx.strokeStyle = color;
-          ctx.lineWidth = 2.4;
-          const dir = prop.dir ?? 0;
-          ctx.save();
-          ctx.translate(prop.x, prop.y);
-          ctx.rotate(dir);
-          ctx.beginPath();
-          ctx.moveTo(-radius * 0.6, radius * 0.3);
-          ctx.lineTo(radius * 0.6, -radius * 0.3);
-          ctx.stroke();
-          ctx.strokeStyle = '#e2e8f0';
-          ctx.beginPath();
-          ctx.moveTo(radius * 0.35, -radius * 0.25);
-          ctx.lineTo(radius * 0.55, -radius * 0.25);
-          ctx.lineTo(radius * 0.48, -radius * 0.1);
-          ctx.moveTo(radius * 0.55, -radius * 0.25);
-          ctx.lineTo(radius * 0.48, -radius * 0.4);
-          ctx.stroke();
-          ctx.restore();
-          break;
-        }
-        case 'fan': {
-          ctx.globalAlpha = 0.5;
-          ctx.strokeStyle = color;
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.arc(prop.x, prop.y, radius, 0, Math.PI * 2);
-          ctx.stroke();
-          const dir = prop.dir ?? 0;
-          ctx.save();
-          ctx.translate(prop.x, prop.y);
-          ctx.rotate(dir);
-          ctx.fillStyle = 'rgba(226,232,240,0.5)';
-          ctx.beginPath();
-          ctx.moveTo(0, 0);
-          ctx.arc(0, 0, radius * 0.7, -0.35, 0.35);
-          ctx.closePath();
-          ctx.fill();
-          ctx.restore();
-          break;
-        }
-        case 'sticky': {
-          ctx.globalAlpha = 0.4;
-          ctx.fillStyle = color;
-          ctx.beginPath();
-          ctx.arc(prop.x, prop.y, radius, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.globalAlpha = 0.6;
-          ctx.strokeStyle = '#fdf2f8';
-          ctx.lineWidth = 1.5;
-          ctx.beginPath();
-          ctx.arc(prop.x, prop.y, radius * 0.55, 0, Math.PI * 2);
-          ctx.stroke();
-          break;
-        }
-        case 'gravity': {
-          const gradientKey = `${Math.round(radius)}|${color}`;
-          let gradient = gravityGradients.get(gradientKey);
-          if (!gradient) {
-            gradient = ctx.createRadialGradient(0, 0, radius * 0.2, 0, 0, radius);
-            gradient.addColorStop(0, 'rgba(255,255,255,0.3)');
-            gradient.addColorStop(1, 'rgba(30,41,59,0.05)');
-            gravityGradients.set(gradientKey, gradient);
-            if (gravityGradients.size > 24) {
-              gravityGradients.delete(gravityGradients.keys().next().value);
-            }
-          }
-          ctx.save();
-          ctx.translate(prop.x, prop.y);
-          ctx.globalAlpha = 0.6;
-          ctx.fillStyle = gradient;
-          ctx.beginPath();
-          ctx.arc(0, 0, radius, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.strokeStyle = color;
-          ctx.lineWidth = 1.6;
-          ctx.beginPath();
-          ctx.arc(0, 0, radius * 0.65, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.restore();
-          break;
-        }
-        case 'button': {
-          ctx.globalAlpha = 0.6;
-          ctx.fillStyle = color;
-          ctx.beginPath();
-          ctx.arc(prop.x, prop.y, radius * 0.8, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.strokeStyle = '#0f172a';
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.arc(prop.x, prop.y, radius * 0.4, 0, Math.PI * 2);
-          ctx.stroke();
-          break;
-        }
-        case 'launch': {
-          ctx.globalAlpha = 0.6;
-          ctx.fillStyle = color;
-          ctx.beginPath();
-          ctx.arc(prop.x, prop.y, radius * 0.8, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.strokeStyle = '#fee2e2';
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.arc(prop.x, prop.y, radius * 0.35, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.strokeStyle = '#0f172a';
-          ctx.lineWidth = 1.2;
-          ctx.beginPath();
-          ctx.moveTo(prop.x, prop.y - radius * 0.4);
-          ctx.lineTo(prop.x, prop.y - radius * 0.7);
-          ctx.stroke();
-          break;
-        }
-        default: {
-          // Unknown prop type (e.g. from a newer save): draw a visible
-          // placeholder instead of silently skipping the prop.
-          ctx.save();
-          ctx.globalAlpha = 0.55;
-          ctx.strokeStyle = color;
-          ctx.lineWidth = 2;
-          ctx.setLineDash([6, 4]);
-          ctx.beginPath();
-          ctx.arc(prop.x, prop.y, radius, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.setLineDash([]);
-          ctx.globalAlpha = 0.9;
-          ctx.fillStyle = '#f8fafc';
-          ctx.font = `bold ${Math.max(12, Math.round(radius * 0.6))}px sans-serif`;
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText('?', prop.x, prop.y);
-          ctx.restore();
-          break;
-        }
-      }
-      ctx.globalAlpha = 1;
+      drawPropField(ctx, prop, zoom);
+      if (zoom >= 0.7) this._drawSandboxPropSprite(prop);
     }
-
-    ctx.restore();
   }
 
   /**

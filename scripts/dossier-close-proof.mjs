@@ -194,6 +194,36 @@ for (const [label, browserType, touch, worker, width, height] of [
     const reopened = await select(pausedId);
     assert.equal(reopened, pausedId);
     await close();
+    // Paused focus can leave a single creature in view on a narrow phone.
+    // If so, use the real Habitat Map to travel to another living animal,
+    // rather than wait for an impossible spontaneous movement while paused.
+    const needsTravel = await p.evaluate(previous => {
+      const view = document.getElementById('view');
+      return !world.creatures.some(c => {
+        if (c.id === previous || c.alive === false) return false;
+        const x = Math.round((c.x - camera.x) * camera.zoom + innerWidth / 2);
+        const y = Math.round((c.y - camera.y) * camera.zoom + innerHeight / 2);
+        return (
+          x > 16 && x < innerWidth - 16 && y > 16 && y < innerHeight - 16 && document.elementFromPoint(x, y) === view
+        );
+      });
+    }, pausedId);
+    if (needsTravel) {
+      if (!(await p.evaluate(() => gameLoop.renderer.enableMiniMap))) {
+        await tap('#ctrl-more');
+        await tap('[data-station-section="0"]');
+        await tap('#menu-minimap');
+      }
+      await p.waitForFunction(() => gameLoop.renderer.lastMiniMap && gameLoop.renderer.miniMapOpacity > 0.98);
+      const destination = await p.evaluate(previous => {
+        const m = gameLoop.renderer.lastMiniMap;
+        const c = world.creatures.find(c => c.id !== previous && c.alive !== false);
+        return c ? { x: Math.floor(m.x + c.x * m.scaleX), y: Math.floor(m.y + c.y * m.scaleY) } : null;
+      }, pausedId);
+      assert.ok(destination, 'map destination is another living animal');
+      await at(destination.x, destination.y);
+      await p.waitForFunction(() => !camera.isMoving);
+    }
     const other = await select(null, pausedId);
     assert.notEqual(other, pausedId);
     // Explicit inspector panel: its own close must not leave a duplicate open.

@@ -13,6 +13,10 @@ assert.equal(getCreatureAssetKey({ ageStage: 'adult', genes: { predator: true, d
 assert.equal(getCreatureAssetKey({ ageStage: 'adult', traits: { creatureType: 'flying' } }), 'creature_flying');
 assert.equal(getCreatureAssetKey({ ageStage: 'adult', genes: { diet: 0.5 } }), 'creature_omnivore');
 assert.equal(getCreatureAssetKey({ ageStage: 'adult', genes: { diet: 0.1 } }), 'creature_herbivore');
+// Role determines actual locomotion even when the animal is young or old.
+assert.equal(getCreatureAssetKey({ ageStage: 'baby', genes: { aquatic: 0.9 } }), 'creature_aquatic');
+assert.equal(getCreatureAssetKey({ ageStage: 'elder', genes: { flying: 0.9 } }), 'creature_flying');
+assert.equal(getCreatureAssetKey({ ageStage: 'baby', genes: { burrowing: 0.9 } }), 'creature_burrowing');
 
 assert.equal(getCreatureHue({ genes: { hue: 361 } }), 0);
 assert.equal(getCreatureSpriteColor({ genes: { hue: 120, predator: false } }), 'hsl(120, 85%, 65%)');
@@ -43,3 +47,5 @@ assert.match(getBiomeTint('savanna'), /158, 132, 72/);
 assert.notEqual(getBiomeTint('ocean'), getBiomeTint('grassland'));
 
 console.log('Creature presentation checks passed');
+
+await import('./motion-clips.test.mjs');

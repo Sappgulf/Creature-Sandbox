@@ -2,6 +2,7 @@ import { clamp } from './utils.js';
 import { getCreatureEmotion, getLifeStageDisplay } from './upgrade-data.js';
 import { drawBatchedTrails } from './creature-render.js';
 import { drawCreatureSprite, getCreatureRenderSize } from './creature-presentation.js';
+import { CreatureMotionClock } from './creature-motion.js';
 import { MUTATION_BITS, STATUS_BITS } from './simulation-state.js';
 
 function numericGene(value, fallback = 0) {
@@ -180,6 +181,8 @@ export function applyCreatureMethods(Renderer) {
       for (const parentId of childIndex.keys()) parentsWithChildren.add(parentId);
     }
 
+    const clock = this._creatureMotion || (this._creatureMotion = new CreatureMotionClock());
+    clock.begin(world, worldTime);
     for (let i = 0; i < finalRenderList.length; i++) {
       const c = finalRenderList[i];
 
@@ -216,6 +219,7 @@ export function applyCreatureMethods(Renderer) {
       renderOpts.clusterHue = clusterHue;
       renderOpts.zoom = zoom;
       renderOpts.worldTime = worldTime;
+      renderOpts.motion = zoom >= 0.12 || forceDetail ? clock.sample(c, this._reducedMotion) : null;
       renderOpts.dayLight = dayLight;
       renderOpts.world = world;
       renderOpts.lodLevel = zoom < 0.25 ? 'low' : zoom < 0.5 ? 'medium' : 'high';
@@ -253,7 +257,7 @@ export function applyCreatureMethods(Renderer) {
         ctx.stroke();
       } else if ((zoom < 0.08 || useVectorCreatureLOD) && !forceDetail) {
         // MEDIUM LOD: Simplified directional shape for very distant flock reads.
-        this._drawVectorCreatureLOD(ctx, c, { clusterHue, quality, zoom, worldTime });
+        this._drawVectorCreatureLOD(ctx, c, { clusterHue, quality, zoom, worldTime, motion: renderOpts.motion });
       } else {
         // HIGH LOD: Full rendering
         // Contact shadows come from the sprite / detailed draw paths; a second
@@ -341,12 +345,12 @@ export function applyCreatureMethods(Renderer) {
   Renderer.prototype._drawVectorCreatureLOD = function (
     ctx,
     c,
-    { clusterHue = null, quality = 'high', zoom = 1, worldTime = 0 } = {}
+    { clusterHue = null, quality = 'high', zoom = 1, worldTime = 0, motion = null } = {}
   ) {
     // Keep the vector mark for truly distant populations, but use the
     // authored sprite at normal gameplay scale so worker snapshots retain
     // the same creature identity as the main-thread path.
-    if (zoom >= 0.12 && drawCreatureSprite(ctx, c, { clusterHue, zoom, worldTime })) return;
+    if (zoom >= 0.12 && drawCreatureSprite(ctx, c, { clusterHue, zoom, worldTime, motion })) return;
 
     const hue = numericGene(clusterHue ?? c.genes?.hue, 0);
     const diet = numericGene(c.genes?.diet, c.genes?.predator ? 1 : 0);

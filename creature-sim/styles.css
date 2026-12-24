@@ -8351,3 +8351,68 @@ body .home-footer {
   body .home-page,
   body .home-content { animation: none; }
 }
+
+/* Field instruments: filter the picker without hiding its real controls. */
+#prop-picker-drawer .drawer-content {
+  background:#10281f;
+  max-height:85dvh;
+  -webkit-backdrop-filter:none;
+  backdrop-filter:none;
+}
+#prop-picker-drawer .prop-picker-tools {
+  display:grid;
+  gap:6px;
+  padding:8px 12px;
+  border-bottom:1px solid var(--glass-border);
+  flex-shrink:0;
+}
+#prop-picker-drawer .prop-picker-groups {
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:4px;
+}
+#prop-picker-drawer :is(.prop-picker-filter,.prop-picker-aim) {
+  min-width:0;
+  min-height:44px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:5px;
+  padding:6px;
+  font:600 12px/1.2 var(--font-sans);
+  color:var(--text-primary);
+  background:#17372a;
+  border:1px solid #64816c;
+  border-radius:7px;
+}
+#prop-picker-drawer .prop-picker-filter[aria-pressed="true"] {
+  color:#132b20;
+  background:#a8c98f;
+  border-color:#c2dfad;
+}
+#prop-picker-drawer .prop-picker-aim:disabled {
+  color:var(--text-muted);
+  opacity:.75;
+}
+#prop-picker-drawer .spawn-card[hidden] {
+  display:none!important;
+}
+#prop-picker-drawer .spawn-card {
+  align-items:flex-start;
+  min-height:64px;
+  padding:10px;
+}
+#prop-picker-drawer .prop-picker-limit {
+  margin:0 0 7px;
+  color:var(--text-secondary);
+  line-height:1.3;
+  font-size:11px;
+}
+@media(max-width:420px) {
+  #prop-picker-drawer .drawer-body {
+    padding:8px 12px;
+  }
+  #prop-picker-drawer .drawer-footer {
+    padding:8px 12px;
+  }
+}

@@ -49,7 +49,12 @@ import { assetLoader } from './asset-loader.js';
 import { getDebugFlags } from './debug-flags.js';
 import { renderResolution } from './render-resolution.js';
 import { colorCache } from './color-cache.js';
-import { applySpriteFacing, getCreatureAssetKey, getCreatureRenderSize } from './creature-presentation.js';
+import {
+  applySpriteFacing,
+  getCreatureAssetKey,
+  getCreatureRenderSize,
+  getCreatureAnimationDetails
+} from './creature-presentation.js';
 import { MUTATION_BITS, STATUS_BITS } from './simulation-state.js';
 
 import { getAgeStageIcon, getElderFadeAlpha } from './creature-age.js';
@@ -1274,7 +1279,7 @@ export function drawCreature(creature, ctx, opts = {}) {
 
   const isEating = creature.animation?.state === 'eating';
   let eatScale = 1;
-  if (isEating) {
+  if (isEating && !opts.motion) {
     const eatPhase = (worldTime - (creature.animation.lastEat || 0)) * 8;
     eatScale = 1 + Math.sin(eatPhase) * 0.15;
   }
@@ -1286,7 +1291,12 @@ export function drawCreature(creature, ctx, opts = {}) {
   // The cache bucket has to be chosen in *device* pixels. Passing world units
   // picked a 32px sprite for a creature covering 60 device pixels, so the
   // sheet was upscaled even when a sharp 64px frame was available.
-  const spriteFrame = getCachedSpriteFrame(creature, worldTime, renderSize * zoom * renderResolution.getScale());
+  const spriteFrame = getCachedSpriteFrame(
+    creature,
+    worldTime,
+    renderSize * zoom * renderResolution.getScale(),
+    opts.motion
+  );
   if (spriteFrame) {
     // Contact shadow. The sprite sheets carry their own soft drop shadow, but
     // it is far too light to separate a creature from dark ground cover — a
@@ -1315,8 +1325,14 @@ export function drawCreature(creature, ctx, opts = {}) {
     // Side-view art: swap the full heading rotation for a mirror + tilt.
     ctx.save();
     ctx.rotate(-creature.dir);
-    applySpriteFacing(ctx, creature.dir);
-    ctx.drawImage(spriteFrame, -renderSize / 2, -renderSize / 2, renderSize, renderSize);
+    applySpriteFacing(ctx, creature.dir, opts.motion);
+    ctx.drawImage(
+      spriteFrame,
+      -renderSize * (opts.motion?.anchorX ?? 0.5),
+      -renderSize * (opts.motion?.anchorY ?? 0.5),
+      renderSize,
+      renderSize
+    );
     ctx.restore();
     ctx.shadowColor = 'transparent';
     ctx.shadowBlur = 0;
@@ -1729,7 +1745,7 @@ export function drawBatchedTrails(ctx, creatures, opts = {}) {
   return { groups: groups.size, segments: totalSegments, creatures: creaturesWithTrails };
 }
 
-export function getCachedSpriteFrame(creature, worldTime = 0, renderSize = 64) {
+export function getCachedSpriteFrame(creature, worldTime = 0, renderSize = 64, motion = null) {
   const spriteSets = creature._cachedSpriteSets;
   if (!spriteSets || Object.keys(spriteSets).length === 0) {
     return null;
@@ -1782,20 +1798,13 @@ export function getCachedSpriteFrame(creature, worldTime = 0, renderSize = 64) {
     return null;
   }
 
-  const state = creature.animation?.state || 'idle';
-  const speedRatio = clamp(creature.animation?.speedRatio ?? 0.5, 0.2, 2.0);
-  let speedScale = 0.7;
-  if (state === 'walking') {
-    speedScale = 0.9 + speedRatio * 0.7;
-  } else if (state === 'running') {
-    speedScale = 1.1 + speedRatio * 1.1;
-  } else if (state === 'eating') {
-    speedScale = 1.3;
-  } else if (state === 'sleeping') {
-    speedScale = 0.35;
+  const { state, speedScale } = getCreatureAnimationDetails(creature);
+  if (motion) {
+    motion.anchorX = spriteSet.anchor?.x ?? 0.5;
+    motion.anchorY = spriteSet.anchor?.y ?? 0.5;
   }
-
-  const frameIndex = assetLoader.getAnimationFrameIndex(spriteSet, state, worldTime, speedScale);
+  const frameIndex =
+    motion?.frameFor(spriteSet) ?? assetLoader.getAnimationFrameIndex(spriteSet, state, worldTime, speedScale);
   return spriteSet.frames[frameIndex] || spriteSet.frames[0] || null;
 }
 

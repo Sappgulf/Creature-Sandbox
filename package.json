@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "test": "node scripts/save-system.test.mjs && node scripts/core-modules.test.mjs && node scripts/regression-fixes.test.mjs && node scripts/reboot-experience.test.mjs && node scripts/creature-presentation.test.mjs && node scripts/scenario-contract.test.mjs && node scripts/e2e-journey.test.mjs && node scripts/save-migration.test.mjs && node scripts/field-biology.test.mjs && node scripts/expedition-life.test.mjs && node scripts/habitat-terrain.test.mjs && node scripts/field-watch.test.mjs && node scripts/prop-mechanics.test.mjs",
+    "test": "node scripts/save-system.test.mjs && node scripts/core-modules.test.mjs && node scripts/regression-fixes.test.mjs && node scripts/reboot-experience.test.mjs && node scripts/creature-presentation.test.mjs && node scripts/scenario-contract.test.mjs && node scripts/e2e-journey.test.mjs && node scripts/save-migration.test.mjs && node scripts/field-biology.test.mjs && node scripts/expedition-life.test.mjs && node scripts/habitat-terrain.test.mjs && node scripts/field-watch.test.mjs && node scripts/prop-mechanics.test.mjs && node scripts/motion-clips.test.mjs",
     "smoke:field": "node scripts/field-patch-proof.mjs && node scripts/dossier-close-proof.mjs && node scripts/field-cold-start-proof.mjs && node scripts/field-station-proof.mjs && node scripts/field-lineage-proof.mjs && node scripts/field-feeding-proof.mjs && node scripts/field-scenarios-proof.mjs",
     "smoke:browser": "node scripts/browser-smoke.mjs",
     "smoke:browser:headed": "node scripts/browser-smoke.mjs --headed",

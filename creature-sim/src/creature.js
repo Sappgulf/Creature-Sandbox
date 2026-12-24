@@ -2465,45 +2465,8 @@ export class Creature {
       }
     }
 
-    switch (anim.state) {
-      case 'walking':
-        // Gentle bobbing motion
-        const walkBob = Math.sin(anim.bobPhase) * 0.8;
-        ctx.translate(0, walkBob);
-        break;
-
-      case 'running':
-        // Faster, more exaggerated bobbing
-        const runBob = Math.sin(anim.bobPhase * 1.5) * 1.3;
-        const runTilt = Math.sin(anim.bobPhase * 1.5) * 0.05; // Slight tilt
-        ctx.translate(0, runBob);
-        ctx.rotate(runTilt);
-        break;
-
-      case 'eating':
-        // Head bob down (pulsing)
-        const eatTime = anim.timer % 0.5;
-        const eatBob = Math.sin((eatTime / 0.5) * Math.PI) * 2;
-        ctx.translate(0, eatBob);
-        ctx.scale(1.0 + eatBob * 0.02, 1.0); // Slight stretch
-        break;
-
-      case 'sleeping':
-        // Slow breathing motion
-        const breathe = Math.sin(anim.timer * 0.5) * 0.5;
-        ctx.scale(1.0 + breathe * 0.05, 1.0 - breathe * 0.05);
-        break;
-
-      case 'idle':
-      default:
-        // Subtle idle sway
-        const tempo = this.personality?.idleTempo ?? 1;
-        const sway = this.personality?.idleSway ?? 1;
-        const idleSway = Math.sin(anim.timer * 0.3 * tempo) * 0.3 * sway;
-        ctx.translate(0, idleSway);
-        break;
-    }
-
+    // Gait, feeding and rest use exclusive anchored sprite clips. Preserve
+    // genuine reaction, stress and recovery transforms above and below.
     if (this.recoveryPoseTimer > 0) {
       const pose = Math.sin(this.recoveryPoseTimer * 6) * 0.06;
       ctx.rotate(pose);

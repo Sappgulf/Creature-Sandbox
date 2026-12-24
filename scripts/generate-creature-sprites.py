@@ -7,9 +7,9 @@ Each sheet is a horizontal strip of 64x64 frames, facing right. Body parts use
 currentColor so the runtime tints each creature by its genes; outlines, eyes,
 belly and accent layers use fixed neutral colours.
 
-Frame layout matches CREATURE_CLIPS in creature-presentation.js:
-  0-3 idle (breathing), 2-7 walk, 4-9 run, 7-9 eat (head dips).
-Flying and burrowing sheets have 16 frames; the extra frames continue the cycle.
+Shared anchored 16-frame layout: 0–2 idle, 3–10 locomotion (one full
+stride), 11–13 feeding, 14–15 sleep. Run uses the same stride at an
+actual faster rate. No animation clip includes unrelated behavioral frames.
 """
 import math
 import os
@@ -37,6 +37,8 @@ def outlined(cx, cy, rx, ry, rot=0):
 
 
 def eye(cx, cy, r, look=0.35, lid=0.0):
+    if lid >= 0.9:
+        return f'<path d="M{cx-r:.2f} {cy:.2f} Q{cx:.2f} {cy+r*.55:.2f} {cx+r:.2f} {cy:.2f}" stroke="#303a34" stroke-width="1.5" stroke-linecap="round"/>'
     s = ell(cx, cy, r, r * 1.05, '#fff', f'stroke="{INK}" stroke-width="0.9"')
     s += ell(cx + r * look, cy + r * 0.05, r * 0.55, r * 0.62, '#1b1d22')
     s += ell(cx + r * look - r * 0.2, cy - r * 0.25, r * 0.2, r * 0.2, '#fff')
@@ -46,28 +48,41 @@ def eye(cx, cy, r, look=0.35, lid=0.0):
     return s
 
 
-def leg(x, top, length, swing, w=3.2):
-    fx = x + math.sin(swing) * length * 0.45
-    fy = top + length - max(0, math.cos(swing)) * 1.2
-    return (f'<path d="M{x:.2f} {top:.2f} L{fx:.2f} {fy:.2f}" stroke="currentColor" stroke-width="{w}" stroke-linecap="round"/>'
-            f'<path d="M{x:.2f} {top:.2f} L{fx:.2f} {fy:.2f}" stroke="{INK}" stroke-width="{w + 1.4}" stroke-linecap="round" opacity="0.5"/>'
-            f'<path d="M{x:.2f} {top:.2f} L{fx:.2f} {fy:.2f}" stroke="currentColor" stroke-width="{w}" stroke-linecap="round"/>'
-            + ell(fx + 0.8, fy, w * 0.7, w * 0.45, '#2a2320', 'opacity="0.55"'))
+def leg(x, top, length, swing, w=3.2, ground=None, moving=True):
+    # Feet remain on the same ground line through stance; only recovering
+    # feet lift. Body bob changes the leg extension, not the ground plane.
+    floor = ground if ground is not None else top + length
+    stride = length * .47
+    t = (swing / (2 * math.pi)) % 1.0
+    if not moving:
+        dx, lift = 0, 0
+    elif t < .5:
+        dx, lift = stride * (1 - 4 * t), 0
+    else:
+        dx = stride * (-1 + 4 * (t - .5))
+        lift = length * .30 * math.sin(math.pi * (t - .5) * 2)
+    fx, fy = x + dx, floor - lift
+    return (f'<path d="M{x:.2f} {top:.2f} Q{(x+fx)/2:.2f} {(top+fy)/2-0.9:.2f} {fx:.2f} {fy:.2f}" stroke="{INK}" stroke-width="{w + 1.1}" stroke-linecap="round"/>'
+            f'<path d="M{x:.2f} {top:.2f} Q{(x+fx)/2:.2f} {(top+fy)/2-0.9:.2f} {fx:.2f} {fy:.2f}" stroke="currentColor" stroke-width="{w}" stroke-linecap="round"/>'
+            + ell(fx + 0.8, fy, w * 0.7, w * 0.43, '#2a2320', 'opacity="0.62"'))
 
 
 def phase(i, n):
-    """Walk phase, breathing bob and eating dip for frame i."""
-    t = i / n
-    walk = 2 * math.pi * t * 2  # two strides per sheet
-    bob = math.sin(2 * math.pi * t * 2) * 0.9
-    eat = 1.0 if i in (7, 8, 9) else 0.0
-    breathe = 1 + 0.025 * math.sin(2 * math.pi * t)
-    return walk, bob, eat, breathe
+    moving = 3 <= i <= 10
+    sleeping = 14 <= i
+    eating = 11 <= i <= 13
+    t = (i - 3) / 8 if moving else 0
+    stride = 2 * math.pi * t
+    bob = -0.9 * math.cos(stride * 2) if moving else (0.0, -.30, .05)[i] if i < 3 else 0
+    dip = (0.6, 1.0, 0.3)[i-11] if eating else (.45 if sleeping else 0)
+    breathe = 1 + ((0, .018, .0)[i] if i < 3 else (.015 if i == 15 else .0))
+    lid = 1.0 if sleeping or i == 2 else 0.0
+    return stride, bob, dip, breathe, moving, sleeping, eating, lid
 
 
 def quadruped(i, n, spec):
-    walk, bob, eat, breathe = phase(i, n)
-    bx, by = 30, 34 + bob
+    walk, bob, eat, breathe, moving, sleeping, eating, lid = phase(i, n)
+    bx, by = 30, 34 + bob + (3.2 if sleeping else 0)
     brx, bry = spec['body']
     head_dx, head_dy, hr = spec['head']
     hx, hy = bx + head_dx, by + head_dy + eat * 5
@@ -86,8 +101,9 @@ def quadruped(i, n, spec):
     # far legs (darker), near legs
     legtop = by + bry * 0.55
     ll = spec.get('leg', 9)
+    floor = 34 + bry * .55 + ll
     for dx, off in ((-brx * 0.55, math.pi), (brx * 0.5, 0)):
-        s += f'<g opacity="0.7">{leg(bx + dx + 2, legtop, ll, walk + off + math.pi)}</g>'
+        s += f'<g opacity="0.7">{leg(bx + dx + 2, legtop, ll, walk + off + math.pi, ground=floor-1.0, moving=moving)}</g>'
     # body
     s += outlined(bx, by, brx * breathe, bry * breathe)
     s += ell(bx + 1, by + bry * 0.42, brx * 0.72, bry * 0.42, '#fff', 'opacity="0.22"')  # belly
@@ -99,7 +115,7 @@ def quadruped(i, n, spec):
     if spec.get('mane'):
         s += ell(bx + brx * 0.55, by - bry * 0.35, 7, 8.5, '#000', 'opacity="0.18"')
     for dx, off in ((-brx * 0.55, 0), (brx * 0.5, math.pi)):
-        s += leg(bx + dx, legtop, ll, walk + off)
+        s += leg(bx + dx, legtop, ll, walk + off, ground=floor, moving=moving)
     # ears (behind head)
     ear = spec.get('ears', 'tall')
     if ear == 'tall':
@@ -130,18 +146,18 @@ def quadruped(i, n, spec):
     s += ell(hx + hr * 0.1, hy + hr * 0.45, hr * 0.28, hr * 0.18, '#ff8fa3', 'opacity="0.35"')
     # eye
     er = spec.get('eye', 3.3)
-    s += eye(hx + hr * 0.3, hy - hr * 0.15, er, lid=0.25 if spec.get('sleepy') else 0)
+    s += eye(hx + hr * 0.3, hy - hr * 0.15, er, lid=lid or (0.25 if spec.get('sleepy') else 0))
     if spec.get('brows'):
         s += f'<path d="M{hx + hr * 0.3 - er:.1f} {hy - hr * 0.15 - er - 1.5:.1f} q{er:.1f} -2 {er * 2:.1f} 0" stroke="#f3f0ea" stroke-width="1.8" stroke-linecap="round"/>'
         s += f'<path d="M{hx + hr:.1f} {hy + hr * 0.35:.1f} l5 1 M{hx + hr:.1f} {hy + hr * 0.5:.1f} l4.5 2.5" stroke="#f3f0ea" stroke-width="0.9" stroke-linecap="round"/>'
     # mouth
-    s += f'<path d="M{hx + hr * 0.45:.1f} {hy + hr * 0.55:.1f} q1.6 1.2 3.2 0" stroke="{INK}" stroke-width="0.9" stroke-linecap="round"/>'
+    s += f'<path d="M{hx + hr * 0.45:.1f} {hy + hr * 0.55:.1f} q1.6 {4.0 if eating and i==12 else 1.2} 3.2 0" stroke="{INK}" stroke-width="0.9" stroke-linecap="round"/>'
     return s
 
 
 def fish(i, n):
-    walk, bob, eat, breathe = phase(i, n)
-    sw = math.sin(walk) * 4
+    walk, bob, eat, breathe, moving, sleeping, eating, lid = phase(i, n)
+    sw = math.sin(walk) * 4 if moving else 0
     bx, by = 31, 33 + bob * 0.6
     s = (f'<path d="M{bx - 13:.1f} {by:.1f} L{bx - 23:.1f} {by - 8 + sw:.1f} L{bx - 21:.1f} {by + sw * 0.3:.1f} L{bx - 23:.1f} {by + 8 + sw:.1f}Z" '
          f'fill="currentColor" stroke="{INK}" stroke-width="1.2" stroke-linejoin="round"/>')
@@ -152,17 +168,17 @@ def fish(i, n):
     for k in range(3):
         s += f'<path d="M{bx - 6 + k * 5:.1f} {by - 6:.1f} q2.5 6 0 12" stroke="#000" stroke-opacity="0.16" stroke-width="1.2"/>'
     s += (f'<path d="M{bx + 1:.1f} {by + 3:.1f} q-4 {5 + sw * 0.4:.1f} -8 {3:.1f}" fill="currentColor" stroke="{INK}" stroke-width="1"/>')
-    s += eye(bx + 9, by - 2.5, 3.2)
-    s += f'<path d="M{bx + 13:.1f} {by + 3:.1f} q1.5 1 3 0" stroke="{INK}" stroke-width="0.9" stroke-linecap="round"/>'
+    s += eye(bx + 9, by - 2.5, 3.2, lid=lid)
+    s += f'<path d="M{bx + 13:.1f} {by + 3:.1f} q1.5 {3.0 if eating and i == 12 else 1} 3 0" stroke="{INK}" stroke-width="0.9" stroke-linecap="round"/>'
     s += ell(bx + 6, by + 3, 2.2, 1.3, '#ff8fa3', 'opacity="0.35"')
     return s
 
 
 def bird(i, n):
-    t = i / n
-    flap = math.sin(2 * math.pi * t * 2)
-    bob = -flap * 1.5
-    bx, by = 30, 32 + bob
+    walk, _, eat, breathe, moving, sleeping, eating, lid = phase(i, n)
+    flap = math.sin(walk) if moving else -0.40
+    bob = -flap * 1.5 if moving else 0
+    bx, by = 30, 32 + bob + (3 if sleeping else 0)
     s = ''
     # far wing
     wy = by - 2 - flap * 10
@@ -176,11 +192,11 @@ def bird(i, n):
     # legs tucked
     s += f'<path d="M{bx:.1f} {by + 8:.1f} l-1 4 M{bx + 4:.1f} {by + 8:.1f} l-1 4" stroke="#d99a3a" stroke-width="1.4" stroke-linecap="round"/>'
     # head
-    hx, hy = bx + 11, by - 6
+    hx, hy = bx + 11, by - 6 + eat * 4
     s += outlined(hx, hy, 7, 6.5)
     s += f'<path d="M{hx + 6:.1f} {hy - 1:.1f} l6 2 l-6 2Z" fill="#f2b233" stroke="{INK}" stroke-width="0.9" stroke-linejoin="round"/>'
     s += f'<path d="M{hx - 3:.1f} {hy - 6:.1f} q2 -4 4 -1 q1 -3 3 0" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>'
-    s += eye(hx + 1.5, hy - 1.2, 2.6)
+    s += eye(hx + 1.5, hy - 1.2, 2.6, lid=lid)
     s += ell(hx + 0.5, hy + 3, 1.8, 1.1, '#ff8fa3', 'opacity="0.35"')
     # near wing
     wy2 = by - flap * 12
@@ -191,16 +207,16 @@ def bird(i, n):
 
 
 def mole(i, n):
-    walk, bob, eat, breathe = phase(i, n)
-    bx, by = 30, 38 + bob * 0.5
+    walk, bob, eat, breathe, moving, sleeping, eating, lid = phase(i, n)
+    bx, by = 30, 38 + bob * 0.5 + (2 if sleeping else 0)
     s = ''
     for dx, off in ((-10, math.pi), (8, 0)):
-        s += f'<g opacity="0.7">{leg(bx + dx, by + 5, 5, walk + off + math.pi, 3.6)}</g>'
+        s += f'<g opacity="0.7">{leg(bx + dx, by + 5, 5, walk + off + math.pi, 3.6, ground=47, moving=moving)}</g>'
     s += outlined(bx, by, 17 * breathe, 10 * breathe)
     s += ell(bx + 2, by + 4, 12, 4, '#fff', 'opacity="0.18"')
     s += ell(bx - 5, by - 5, 7, 3, '#fff', 'opacity="0.18"')
     for dx, off in ((-10, 0), (8, math.pi)):
-        s += leg(bx + dx, by + 5, 5, walk + off, 3.6)
+        s += leg(bx + dx, by + 5, 5, walk + off, 3.6, ground=48, moving=moving)
     # big digging claws
     cx, cy = bx + 13, by + 7 + eat * 2
     s += f'<path d="M{cx:.1f} {cy:.1f} l4 2 M{cx:.1f} {cy:.1f} l4.5 0 M{cx:.1f} {cy:.1f} l3.5 -2" stroke="#f1e6d3" stroke-width="1.5" stroke-linecap="round"/>'
@@ -209,7 +225,7 @@ def mole(i, n):
     s += outlined(hx, hy, 7.5, 6.5)
     s += outlined(hx + 7, hy + 1, 3.2, 2.4)
     s += ell(hx + 10, hy + 0.8, 1.8, 1.6, '#ff9fb2')
-    s += eye(hx + 1, hy - 2.2, 1.9, lid=0.35)
+    s += eye(hx + 1, hy - 2.2, 1.9, lid=lid or 0.35)
     # dirt specks
     s += ell(bx - 16, by + 10, 2, 1.2, '#6b4f36', 'opacity="0.6"') + ell(bx + 20, by + 11, 1.6, 1, '#6b4f36', 'opacity="0.6"')
     return s
@@ -227,9 +243,9 @@ SPECS = {
 if __name__ == '__main__':
     os.makedirs(OUT, exist_ok=True)
     for key, spec in SPECS.items():
-        frames = [quadruped(i, 10, spec) for i in range(10)]
+        frames = [quadruped(i, 16, spec) for i in range(16)]
         open(os.path.join(OUT, f'{key}.svg'), 'w').write(sheet(frames))
-    open(os.path.join(OUT, 'creature_aquatic.svg'), 'w').write(sheet([fish(i, 10) for i in range(10)]))
+    open(os.path.join(OUT, 'creature_aquatic.svg'), 'w').write(sheet([fish(i, 16) for i in range(16)]))
     open(os.path.join(OUT, 'creature_flying.svg'), 'w').write(sheet([bird(i, 16) for i in range(16)]))
     open(os.path.join(OUT, 'creature_burrowing.svg'), 'w').write(sheet([mole(i, 16) for i in range(16)]))
     print('wrote creature sheets to', OUT)
