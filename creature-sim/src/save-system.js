@@ -185,6 +185,7 @@ export class SaveSystem {
    */
   serialize(world, camera, analytics, lineageTracker, additionalData = {}) {
     const runtimeMetadata = this._collectRuntimeMetadata();
+    const foodPatches = world.getFoodPatchesForSave?.() ?? world.ecosystem?.foodPatches ?? [];
     const extra = {
       ...runtimeMetadata,
       ...additionalData
@@ -345,21 +346,19 @@ export class SaveSystem {
           sourceTag: f.sourceTag ?? null,
           origin: f.origin ?? null
         })),
-        foodPatches: world.ecosystem?.foodPatches
-          ? world.ecosystem.foodPatches.map(patch => ({
-              id: patch.id,
-              x: patch.x,
-              y: patch.y,
-              radius: patch.radius,
-              fertility: patch.fertility,
-              maxStock: patch.maxStock,
-              stock: patch.stock,
-              pressure: patch.pressure,
-              depletedTimer: patch.depletedTimer,
-              spawnCooldown: patch.spawnCooldown,
-              tag: patch.tag ?? null
-            }))
-          : [],
+        foodPatches: foodPatches.map(patch => ({
+          id: patch.id,
+          x: patch.x,
+          y: patch.y,
+          radius: patch.radius,
+          fertility: patch.fertility,
+          maxStock: patch.maxStock,
+          stock: patch.stock,
+          pressure: patch.pressure,
+          depletedTimer: patch.depletedTimer,
+          spawnCooldown: patch.spawnCooldown,
+          tag: patch.tag ?? null
+        })),
         restZones: world.restZones
           ? world.restZones.map(z => ({
               id: z.id,

@@ -432,7 +432,9 @@ export class WorldEcosystem {
         ),
         pressure: clamp(patch.pressure ?? 0, 0, 1),
         depletedTimer: clamp(patch.depletedTimer ?? 0, 0, 30),
-        spawnCooldown: clamp(patch.spawnCooldown ?? 0, 0, 3),
+        // Older worker saves only had render data for each meadow. Use an
+        // ordinary growth interval instead of a burst from every patch.
+        spawnCooldown: clamp(patch.spawnCooldown ?? CreatureAgentTuning.FOOD_PATCHES.SPAWN_COOLDOWN_MAX, 0, 3),
         tag: patch.tag ?? null,
         lastScarcityAt: clamp(patch.lastScarcityAt ?? -Infinity, -Infinity, Number.POSITIVE_INFINITY)
       };

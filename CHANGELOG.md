@@ -40,15 +40,15 @@ Entries before March 2026 use older `### Notes` / `### Added` / `### Changed` he
 
 ### 2026-12-23 — returning-legacy-habitats — Planned
 
-- **Issues:** Importing a v2 habitat while playing Drought could leave the Drought objective and prior animal attached to an unrelated save.
-- **Root causes:** Runtime restore skipped absent expedition and UI metadata, treating it like a request to keep the old world’s user interface.
-- **Fixes:** Restore the legacy sandbox without its predecessor’s expedition, goals, target or watch state; leave imported map, climate and population alone.
+- **Issues:** Importing a v2 habitat while playing Drought could leave the Drought objective and prior animal attached to an unrelated save. Worker imports could keep the wrong dimensions, and a modern worker save lost every meadow’s source identity and regrowth timer.
+- **Root causes:** Runtime restore skipped absent expedition and UI metadata, treating it like a request to keep the old world’s user interface. The worker dropped the World returned by a size-changing import, and its save path reused the intentionally trimmed rendering snapshot.
+- **Fixes:** Restore the legacy sandbox without its predecessor’s expedition, goals, target or watch state; leave imported map, climate and population alone. Keep the replacement worker world and take a complete meadow snapshot only on save.
 - **Verification:** Reproduce native and with the existing v2 fixture opened through the actual file picker; verify modern production saves separately.
 
 ### 2026-12-23 — returning-legacy-habitats — Implemented
 
-- **Issues → root causes → fixes:** Missing legacy metadata now clears world-specific state rather than carrying an unrelated scenario across a real file import. A previous selection does not cross worlds. Modern active expedition metadata and saved selections are still recognized.
-- **Verification:** Native and browser checks reproduced an old 100×100 habitat still reporting an active Drought and selected creature #30. The new browser regression asserts the actual v2 world has replaced the previous habitat, clears the stale run and selection, and reopens the sandbox presets. Native checks verify imported ecology is not retuned by the fallback.
+- **Issues → root causes → fixes:** Missing legacy metadata now clears world-specific state rather than carrying an unrelated scenario across a real file import. A previous selection does not cross worlds. Modern active expedition metadata and saved selections are still recognized. Legacy worker exports without meadow cooldowns resume with a normal regrowth interval instead of spawning from every patch on the first tick; new saves include actual meadow IDs and cooldowns.
+- **Verification:** Native and browser checks reproduced an old 100×100 habitat still reporting an active Drought and selected creature #30. The new browser regression asserts the actual v2 world has replaced the previous habitat, clears the stale run and selection, and reopens the sandbox presets. Native checks verify imported ecology is not retuned by the fallback. Two actual earlier production exports lacked all 45 meadow IDs and cooldowns, and a native reproduction caught the truncated save. The browser regression also checks complete meadow records in the downloaded file, in both main-thread and worker play.
 
 ### 2026-12-23 — readable-field-station — Planned
 

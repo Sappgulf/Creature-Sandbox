@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { chromium, webkit } from 'playwright';
+import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
+import { gunzipSync } from 'node:zlib';
 
 const base = new URL(process.env.CREATURE_FIELD_URL || 'http://127.0.0.1:15414/');
 for (const [label, engine, viewport, touch, worker] of [
@@ -9,7 +11,7 @@ for (const [label, engine, viewport, touch, worker] of [
 ]) {
   if (process.env.CREATURE_RULES_PROFILE && process.env.CREATURE_RULES_PROFILE !== label) continue;
   const browser = await engine.launch();
-  const page = await browser.newPage({ viewport, hasTouch: touch, isMobile: touch });
+  const page = await browser.newPage({ viewport, hasTouch: touch, isMobile: touch, acceptDownloads: true });
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   const press = selector => (touch ? page.locator(selector).tap() : page.locator(selector).click());
@@ -64,6 +66,18 @@ for (const [label, engine, viewport, touch, worker] of [
     await page.waitForFunction(() => gameState.selectedId != null);
     await press('#ctrl-more');
     await press('[data-station-section="4"]');
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      press('#overflow-drawer [data-action="save"]')
+    ]);
+    const raw = await readFile(await download.path(), 'utf8');
+    const saved = JSON.parse(raw.startsWith('C2:') ? gunzipSync(Buffer.from(raw.slice(3), 'base64')) : raw);
+    const meadows = saved.world.foodPatches;
+    assert.ok(meadows.length > 10);
+    assert.equal(new Set(meadows.map(m => m.id)).size, meadows.length, 'the real export retains meadow identities');
+    assert.ok(meadows.every(m => Number.isFinite(m.spawnCooldown)), 'the real export retains meadow growth timing');
+    await press('#ctrl-more');
+    await press('[data-station-section="4"]');
     const [chooser] = await Promise.all([
       page.waitForEvent('filechooser'),
       press('#overflow-drawer [data-action="load"]')
@@ -85,7 +99,7 @@ for (const [label, engine, viewport, touch, worker] of [
     await page.waitForFunction(() => document.querySelector('#field-kicker').textContent.includes('LIVING HABITAT'));
     assert.equal(await mode.isEnabled(), true, 'the inapplicable expedition lock is gone');
     assert.deepEqual(errors, []);
-    console.log(`${label}: Drought rules, Leave and v2 sandbox import passed without stale expedition or selection`);
+    console.log(`${label}: Drought rules, Leave, ${meadows.length} complete meadow records and actual v2 import passed`);
   } finally {
     await browser.close();
   }

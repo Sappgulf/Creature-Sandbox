@@ -509,9 +509,16 @@ export class SimulationProxy {
         this.updateSnapshot(e.data);
         break;
 
-      case 'DECORATIONS':
-        this._decorations = e.data.data?.decorations || [];
+      case 'DECORATIONS': {
+        const { decorations, width, height } = e.data.data ?? {};
+        this._decorations = decorations || [];
+        if (Number.isFinite(width) && width > 0 && Number.isFinite(height) && height > 0) {
+          if (width !== this.worldSnapshot.width || height !== this.worldSnapshot.height) this._biomeCache?.clear();
+          this.worldSnapshot.width = width;
+          this.worldSnapshot.height = height;
+        }
         break;
+      }
 
       case 'WORLD_EXTRAS':
         this._saveExtras = e.data.data;
@@ -1095,6 +1102,11 @@ export class SimulationProxy {
     // time, abort the save so callers surface a retry instead of writing
     // last-tick extras over a live world.
     if (extras?.stale) throw new Error('Worker save extras stale — retry save');
+  }
+
+  getFoodPatchesForSave() {
+    // Rendering snapshots intentionally omit patch IDs and growth timers.
+    return this._saveExtras?.foodPatches ?? this.worldSnapshot.ecosystem?.foodPatches;
   }
 
   // Search helper

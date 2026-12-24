@@ -217,6 +217,7 @@ assert.equal(CURRENT, '3.0', 'CURRENT_SAVE_VERSION should be 3.0');
       creatureBuffer: buffer,
       food: [{ id: 1, x: 10, y: 20, type: 'grass', r: 1.5 }],
       corpses: [{ x: 30, y: 40, age: 5 }],
+      foodPatches: [{ x: 20, y: 25, radius: 30, stock: 4 }],
       environment: { timeOfDay: 18.5, seasonPhase: 0.1, currentSeason: 'autumn', dayLight: 0.8, dayPhase: 'dusk' }
     });
     assert.equal(proxy.worldSnapshot.creatures[0].parentId, 3, 'live lineage must work before save extras arrive');
@@ -232,6 +233,7 @@ assert.equal(CURRENT, '3.0', 'CURRENT_SAVE_VERSION should be 3.0');
           restZones: [],
           nests: [],
           sandboxProps: [],
+          foodPatches: [{ id: 31, x: 20, y: 25, radius: 30, stock: 4, spawnCooldown: 0.82 }],
           childrenOf: [{ parentId: 3, childIds: [7] }],
           disasterPending: [],
           creatureExtras: [
@@ -389,6 +391,8 @@ assert.equal(CURRENT, '3.0', 'CURRENT_SAVE_VERSION should be 3.0');
     assert.equal(saveData.world.creatures[0].emotions.fear, 0.1, 'serialized creature should keep emotions');
     assert.equal(saveData.world.food[0].energy, 2.5, 'serialized food should keep energy');
     assert.equal(saveData.world.food[0].bites, 3, 'serialized food should keep bites');
+    assert.equal(saveData.world.foodPatches[0].id, 31, 'serialized meadow must retain its source identity');
+    assert.equal(saveData.world.foodPatches[0].spawnCooldown, 0.82, 'saving must not reset meadow regrowth timers');
     assert.equal(saveData.world.corpses[0].energy, 5, 'serialized corpse should keep energy');
     assert.equal(saveData.world.corpses[0].age, 6, 'merge should not clobber fresh snapshot corpse age');
     assert.equal(saveData.world.environment.dayLength, 600, 'serialized environment should keep dayLength');

@@ -5,7 +5,7 @@
 if (import.meta.env?.DEV) console.debug('👷 Worker: Simulation script loaded');
 
 self.onerror = function (message, source, lineno, colno, error) {
-  console.error('👷 Worker Global Error:', message, error);
+  console.error(message, error);
   self.postMessage({
     type: 'ERROR',
     data: { message, stack: error?.stack }
@@ -412,7 +412,8 @@ self.onmessage = function (e) {
 
       case 'IMPORT_STATE':
         if (world && data?.saveWorld) {
-          saveSystem.deserialize(
+          // A differently sized save constructs and returns a new habitat.
+          world = saveSystem.deserialize(
             { version: data.version || getCurrentSaveVersion(), world: data.saveWorld },
             World,
             Creature,
@@ -420,7 +421,7 @@ self.onmessage = function (e) {
             makeGenes,
             BiomeGenerator,
             world
-          );
+          ).world;
           // A loaded save rebuilds the world's biome layout, so its decorations
           // are new too.
           sendDecorations();
@@ -462,6 +463,7 @@ self.onmessage = function (e) {
                 createdBy: n.createdBy ?? null
               })),
               sandboxProps: world.sandbox?.serialize?.() ?? [],
+              foodPatches: world.ecosystem.foodPatches,
               childrenOf: Array.from(childrenOfMap.entries()).map(([parentId, childIds]) => ({
                 parentId,
                 childIds: Array.from(childIds)
@@ -633,11 +635,11 @@ self.onmessage = function (e) {
         step(data.dt);
         break;
       default:
-        console.warn('Unknown message type:', type);
+        console.warn('Worker:', type);
         break;
     }
   } catch (err) {
-    console.error('👷 Worker Message Error:', err);
+    console.error(err);
     self.postMessage({ type: 'ERROR', data: { message: err.message, stack: err.stack } });
   }
 };
@@ -682,8 +684,8 @@ function scheduleSnapshot() {
 }
 
 function compactFoodPatches(world) {
-  const patches = world?.ecosystem?.foodPatches;
-  if (!Array.isArray(patches) || !patches.length) return [];
+  // The live World always initializes this array, even for a barren map.
+  const patches = world.ecosystem.foodPatches;
   const out = [];
   // Meadows now scale with the map (45 on the default world), so the cap must
   // cover every patch or the main thread paints only the first 24 meadows.
@@ -735,7 +737,7 @@ function sendDecorations() {
     size: d.size,
     hue: d.hue
   }));
-  self.postMessage({ type: 'DECORATIONS', data: { decorations } });
+  self.postMessage({ type: 'DECORATIONS', data: { decorations, width: world.width, height: world.height } });
 }
 
 function sendSnapshot() {
