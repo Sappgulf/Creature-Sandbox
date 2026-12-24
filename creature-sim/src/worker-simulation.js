@@ -160,29 +160,22 @@ self.onmessage = function (e) {
         break;
 
       case 'SPAWN_MANUAL':
-        if (world) {
-          world.spawnManual(data.x, data.y, data.predator);
-          eventSystem.emit('creature:spawn', { x: data.x, y: data.y });
-          sendSnapshot();
-        }
-        break;
-
       case 'SPAWN_GENES':
-        if (world) {
-          const creature = world.spawnManualWithGenes(data.x, data.y, data.genes, data.edited);
-          if (creature) eventSystem.emit('creature:spawn', { x: data.x, y: data.y, creatureId: creature.id });
-          sendSnapshot();
-        }
-        break;
-
       case 'SPAWN_TYPE':
         if (world) {
-          if (!Number.isFinite(data.x) || !Number.isFinite(data.y)) {
+          const { x, y, playerPlacement } = data;
+          if (type === 'SPAWN_TYPE' && (!Number.isFinite(x) || !Number.isFinite(y))) {
             console.warn('dropping invalid SPAWN_TYPE', data);
             break;
           }
-          world.spawnCreatureType(typeof data.type === 'string' ? data.type : 'herbivore', data.x, data.y);
-          eventSystem.emit('creature:spawn', { type: data.type, x: data.x, y: data.y });
+          const creature =
+            type === 'SPAWN_MANUAL'
+              ? world.spawnManual(x, y, data.predator)
+              : type === 'SPAWN_GENES'
+                ? world.spawnManualWithGenes(x, y, data.genes, data.edited)
+                : world.spawnCreatureType(typeof data.type === 'string' ? data.type : 'herbivore', x, y);
+          if (playerPlacement && creature)
+            eventSystem.emit('creature:spawn', { creatureId: creature.id, type: data.type, x, y });
           sendSnapshot();
         }
         break;

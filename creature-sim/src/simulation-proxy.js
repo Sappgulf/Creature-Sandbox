@@ -216,15 +216,8 @@ export class SimulationProxy {
       this._send('STEP_AND_SYNC', { dt });
     };
 
-    this.spawnManual = (x, y, predator) => {
-      this._send('SPAWN_MANUAL', { x, y, predator });
-      // Mirror spawn like ADD_PROP: worker runs off-thread, so tutorial /
-      // session goals would otherwise miss manual spawns in worker mode.
-      try {
-        eventSystem.emit(GameEvents.CREATURE_SPAWN, { x, y });
-      } catch {
-        // Never break the proxy on listener errors.
-      }
+    this.spawnManual = (x, y, predator, playerPlacement = false) => {
+      this._send('SPAWN_MANUAL', { x, y, predator, playerPlacement });
     };
 
     this.pause = paused => {
@@ -235,24 +228,13 @@ export class SimulationProxy {
       this._send('SET_TIME_SCALE', { scale });
     };
 
-    this.spawnManualWithGenes = (x, y, genes, edited = false) => {
-      this._send('SPAWN_GENES', edited ? { x, y, genes, edited: true } : { x, y, genes });
-      if (edited) return null; // Actual worker event confirms successful placement.
-      try {
-        eventSystem.emit(GameEvents.CREATURE_SPAWN, { x, y });
-      } catch {
-        // Never break the proxy on listener errors.
-      }
+    this.spawnManualWithGenes = (x, y, genes, edited = false, playerPlacement = false) => {
+      this._send('SPAWN_GENES', { x, y, genes, edited, playerPlacement });
       return null; // Async, cannot return object
     };
 
-    this.spawnCreatureType = (type, x, y) => {
-      this._send('SPAWN_TYPE', { type, x, y });
-      try {
-        eventSystem.emit(GameEvents.CREATURE_SPAWN, { type, x, y });
-      } catch {
-        // Never break the proxy on listener errors.
-      }
+    this.spawnCreatureType = (type, x, y, playerPlacement = false) => {
+      this._send('SPAWN_TYPE', { type, x, y, playerPlacement });
       return null;
     };
 

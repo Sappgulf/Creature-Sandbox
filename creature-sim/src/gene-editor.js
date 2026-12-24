@@ -283,7 +283,7 @@ export class GeneEditor {
 
     // The shipping Worker owns the habitat; the same native edited-gene
     // route creates a founder in either runtime, not a snapshot-only animal.
-    const creature = world.spawnManualWithGenes(x, y, genes, true);
+    const creature = world.spawnManualWithGenes(x, y, genes, true, true);
     if (creature) eventSystem.emit(GameEvents.CREATURE_SPAWN, { x, y, creatureId: creature.id, type: 'custom' });
     return creature;
   }

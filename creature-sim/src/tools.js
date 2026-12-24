@@ -772,7 +772,7 @@ export class ToolController {
 
   spawnCreature(x, y, options = {}) {
     const normalizedOptions = options && typeof options === 'object' ? options : { predator: Boolean(options) };
-    const { type = 'herbivore', predator = false, genes = null } = normalizedOptions;
+    const { predator = false, type = predator ? 'predator' : 'herbivore', genes = null } = normalizedOptions;
 
     // Enforce the same population cap the god-mode spawn path uses. The
     // regular spawn tool (and canvas drag-spawn) had no cap, so rapid clicks
@@ -789,13 +789,7 @@ export class ToolController {
       return null;
     }
 
-    const creature = this._spawnForAction({
-      x,
-      y,
-      type,
-      predator,
-      genes
-    });
+    const creature = this._spawnForAction({ x, y, creatureType: type, predator, genes }, true);
 
     // Record undo even when worker proxy returns null synchronously.
     this.pushAction({
@@ -807,12 +801,9 @@ export class ToolController {
       predator,
       genes: this._hasExplicitGenes(genes) ? { ...genes } : null
     });
-    eventSystem.emit(GameEvents.CREATURE_SPAWN, {
-      creatureId: creature?.id ?? null,
-      type,
-      x,
-      y
-    });
+    // The proxy acknowledges a committed placement from the worker; native
+    // simulation can confirm it directly without counting the request.
+    if (creature) eventSystem.emit(GameEvents.CREATURE_SPAWN, { creatureId: creature.id, type, x, y });
     this.playToolJuice(x, y, 'spawn');
   }
 
@@ -938,17 +929,17 @@ export class ToolController {
     }
   }
 
-  _spawnForAction(action) {
+  _spawnForAction(action, playerPlacement = false) {
     const genes = this._hasExplicitGenes(action.genes) ? { ...action.genes } : null;
 
     if (genes && typeof this.world.spawnManualWithGenes === 'function') {
-      return this.world.spawnManualWithGenes(action.x, action.y, genes);
+      return this.world.spawnManualWithGenes(action.x, action.y, genes, false, playerPlacement);
     }
 
     if (typeof this.world.spawnCreatureType === 'function' && action.creatureType) {
-      return this.world.spawnCreatureType(action.creatureType, action.x, action.y);
+      return this.world.spawnCreatureType(action.creatureType, action.x, action.y, playerPlacement);
     }
 
-    return this.world.spawnManual(action.x, action.y, action.predator);
+    return this.world.spawnManual(action.x, action.y, action.predator, playerPlacement);
   }
 }

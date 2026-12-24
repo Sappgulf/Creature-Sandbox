@@ -26,6 +26,18 @@ Entries before March 2026 use older `### Notes` / `### Added` / `### Changed` he
 
 ## [UNRELEASED]
 
+### 2026-12-23 — committed-spawn-accounting — Planned
+
+- **Issues:** An untouched worker sandbox could already have counted 14–17 player placements. A real tap created one animal but advanced the worker’s placement counter by three. A named spawn option could also place the default species instead of the one shown.
+- **Root causes:** The tool, proxy, and worker emitted the same action, and setup spawns used one of those same paths. The placement request used `type` but its shared spawn helper read `creatureType`.
+- **Fixes:** Count confirmed player placements once and send the chosen role to the actual creation path. Keep setup, rejected requests and history replays out of the counter.
+- **Verification:** Measure fresh Sandbox, real placements and exact downloaded/continued save counts in both runtimes and both browser input styles.
+
+### 2026-12-23 — committed-spawn-accounting — Implemented
+
+- **Issues → root causes → fixes:** Worker requests no longer count as actions before an animal exists. Both runtimes send one confirmed event for explicit player placement and do not count setup or a rejected request. The tool now creates its selected species. Saved totals are restored unchanged; old unverifiable totals are not retroactively guessed or rewritten.
+- **Verification:** The new `scripts/spawn-accounting-proof.mjs` rejects the old worker build before the first placement (17 rather than 0) and checks actual predator and aquatic traits rather than the button label. It exercises real placements, file Save/Load, another placement, and Continue in both runtimes and both browser input styles.
+
 ### 2026-12-23 — guided-fieldcraft-and-expedition-rules — Planned
 
 - **Issues:** The tutorial required opening unrelated notes to find the next useful action. Its saved checkmarks could outlive the actual field notes, and clicking another route cleared the existing autosave before the new habitat had saved. Advanced expeditions let sandbox presets silently replace the actual terrain rules.

@@ -526,7 +526,9 @@ export function applyInputPointerMethods(InputManager) {
         if (this.tools?.spawnCreature) {
           this.tools.spawnCreature(x, y, { type: selectedType });
         } else {
-          this.world.spawnCreatureType(selectedType, x, y);
+          const creature = this.world.spawnCreatureType(selectedType, x, y, true);
+          if (creature)
+            eventSystem.emit(GameEvents.CREATURE_SPAWN, { creatureId: creature.id, type: selectedType, x, y });
         }
         break;
       }

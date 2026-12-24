@@ -175,9 +175,8 @@ export class SessionGoals {
     this.propTriggers = 0;
     this.propPlacements = 0;
     this.godActions = 0;
-    // Count explicit player intent, not every root birth. Seeded founders and
-    // worker-delivered starter births are simulation setup, while this event
-    // is emitted by the toolbar/canvas spawn controls.
+    // Both runtimes emit this once for a successful player placement, never
+    // for founders, births, queued requests or replays.
     eventSystem.on(GameEvents.CREATURE_SPAWN, () => {
       this.manualSpawns += 1;
     });
