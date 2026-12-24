@@ -8408,6 +8408,11 @@ body .home-footer {
   line-height:1.3;
   font-size:11px;
 }
+#prop-picker-drawer .drawer-action-btn:disabled {
+  opacity:.55;
+  cursor:default;
+  box-shadow:none;
+}
 @media(max-width:420px) {
   #prop-picker-drawer .drawer-body {
     padding:8px 12px;
