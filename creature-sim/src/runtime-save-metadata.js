@@ -108,12 +108,17 @@ export function restoreRuntimeSaveMetadata(
     upgrades: false
   };
 
-  if (metadata.playable && playableScenarios?.restore) {
-    restored.playable = !!playableScenarios.restore(metadata.playable, { announce: false });
+  if (playableScenarios?.restore) {
+    // A legacy sandbox can have no playable block at all. Clear the old run
+    // without leaving it through live gameplay, which would retune this world.
+    const applied = playableScenarios.restore(metadata.playable ?? {}, { announce: false });
+    restored.playable = !!metadata.playable && !!applied;
   }
 
   if (metadata.sessionGoals && sessionGoals?.restore) {
     restored.sessionGoals = !!sessionGoals.restore(metadata.sessionGoals, { announce: false });
+  } else if (!playableScenarios?.activeRun) {
+    sessionGoals?.resetForNewSession?.({ refreshGoals: true });
   }
 
   if (metadata.challenge && challengeSystem?.restore) {
@@ -122,6 +127,8 @@ export function restoreRuntimeSaveMetadata(
 
   if (metadata.director && gameDirector?.restore) {
     restored.director = !!gameDirector.restore(metadata.director);
+  } else {
+    gameDirector?.restore?.({ mode: 'sandbox' });
   }
 
   if (metadata.moments && moments?.restore) {
@@ -132,12 +139,12 @@ export function restoreRuntimeSaveMetadata(
     restored.upgrades = !!upgradeController.restore(metadata.upgrades);
   }
 
-  if (metadata.uiState && gameState) {
-    const uiState = metadata.uiState;
+  if (gameState) {
+    const uiState = metadata.uiState || {};
     gameState.watchModeEnabled = !!(uiState.watchModeEnabled ?? uiState.watchMode);
-    if (gameState.watchModeEnabled) gameState.autoDirectorEnabled = true;
+    gameState.autoDirectorEnabled = gameState.watchModeEnabled || !!playableScenarios?.activeRun;
     gameState.godModeActive = !!uiState.godModeActive;
-    gameState.godModeTool = uiState.godModeTool || gameState.godModeTool || null;
+    gameState.godModeTool = uiState.godModeTool || null;
     gameState.selectedId =
       'selectedCreatureId' in uiState ? uiState.selectedCreatureId : (metadata.share?.selectedCreatureId ?? null);
     gameState.pinnedId =
@@ -145,7 +152,7 @@ export function restoreRuntimeSaveMetadata(
     gameState.lineageRootId = null;
     gameState.selectedCreatureType = uiState.selectedCreatureType || gameState.selectedCreatureType;
     gameState.selectedPropType = uiState.selectedPropType || gameState.selectedPropType;
-    restored.uiState = true;
+    restored.uiState = !!metadata.uiState;
     uiController?.updateWatchModeUI?.();
     uiController?.updateGodModeUI?.();
     uiController?.updateSandboxUiVisibility?.();

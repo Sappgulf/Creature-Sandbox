@@ -6,6 +6,7 @@ import {
 } from '../creature-sim/src/playable-scenarios.js';
 import { buildScenarioResult } from '../creature-sim/src/upgrade-data.js';
 import { gameState } from '../creature-sim/src/game-state.js';
+import { restoreRuntimeSaveMetadata } from '../creature-sim/src/runtime-save-metadata.js';
 
 const failures = [];
 const test = (name, run) => {
@@ -194,5 +195,31 @@ test('finish displays actual population against its goal, not a false survival p
   assert.equal(result.statCards[0].label, 'Alive / goal');
   assert.equal(result.statCards[0].value, '32 / 25');
   assert.equal(result.medal, 'Gold');
+});
+test('loading a legacy sandbox clears an unrelated expedition and selection, not imported ecology', () => {
+  const [world, scenarios] = make();
+  const director = { storyMode: false };
+  scenarios.autoDirector = director;
+  scenarios.startScenario('drought_rescue', { announce: false });
+  assert.equal(scenarios.getSnapshot().active, true);
+  assert.equal(director.storyMode, true);
+  gameState.watchModeEnabled = true;
+  gameState.selectedId = 77;
+  gameState.pinnedId = 77;
+  gameState.lineageRootId = 77;
+  // SaveSystem has already imported the legacy habitat into the active World.
+  world.environment.foodRateMultiplier = 0.73;
+  world.environment.currentSeason = 'winter';
+  world.autoBalanceSettings.enabled = false;
+  restoreRuntimeSaveMetadata({ populationSize: 1 }, { playableScenarios: scenarios, gameState });
+  assert.equal(scenarios.getSnapshot().active, false);
+  assert.equal(scenarios.getSnapshot().scenario, null);
+  assert.equal(director.storyMode, false);
+  assert.equal(gameState.autoDirectorEnabled, false);
+  assert.equal(gameState.watchModeEnabled, false);
+  assert.deepEqual([gameState.selectedId, gameState.pinnedId, gameState.lineageRootId], [null, null, null]);
+  assert.equal(world.environment.foodRateMultiplier, 0.73);
+  assert.equal(world.environment.currentSeason, 'winter');
+  assert.equal(world.autoBalanceSettings.enabled, false);
 });
 assert.deepEqual(failures, []);

@@ -483,7 +483,7 @@ export function buildExpeditionRequirements(scenario, metrics, elapsed) {
     survival_time: 'Habitat goals are met. Keep watching until the simulation clock reaches its target.',
     population: 'Introduce grazers with Spawn near a fresh food patch, then watch their survival.',
     predator_count: 'Spawn a predator away from the center of the herd; keep prey fed.',
-    food_available: 'Use Nudge to paint food in the habitat, especially beside hungry animals.',
+    food_available: 'Use Food to paint in the habitat, especially beside hungry animals.',
     variant_alive: 'Open Spawn for aquatic, flying and burrowing animals. Keep these roles alive.',
     baby_count: 'Feed breeding pairs and give young animals a quiet refuge. Babies must be born naturally.',
     prop_places: 'Open Station Index → Sandbox Props, then place props on open ground.',
@@ -684,6 +684,7 @@ export class PlayableScenarios {
     }
 
     const savedRun = data.activeRun;
+    const scenario = savedRun?.id ? PLAYABLE_SCENARIOS.find(item => item.id === savedRun.id) : null;
     const failure = data.failure;
     this.lastFailure =
       !savedRun?.id &&
@@ -693,16 +694,15 @@ export class PlayableScenarios {
       PLAYABLE_SCENARIOS.some(s => s.id === failure.scenario?.id)
         ? failure
         : null;
-    if (!savedRun?.id) {
+    if (!scenario) {
       this.activeRun = null;
       this.sandboxModeId = null;
+      gameState.autoDirectorEnabled = false;
+      if (this.autoDirector) this.autoDirector.storyMode = false;
       this.lastSnapshot = this._buildSnapshot();
       this._emitUpdate();
-      return true;
+      return !savedRun?.id;
     }
-
-    const scenario = PLAYABLE_SCENARIOS.find(item => item.id === savedRun.id);
-    if (!scenario) return false;
 
     const worldTime = Number(this.world?.t ?? 0);
     const elapsed = Math.max(0, Number(savedRun.elapsed ?? 0));

@@ -2,6 +2,8 @@ import { domCache } from './dom-cache.js';
 import { escapeHtml } from './safe-html.js';
 import { renderIcon } from './icon-glyphs.js';
 
+const EXPEDITION_RULE_REASON = 'This expedition has its own rules. Leave the run to change sandbox presets.';
+
 export function applyUiGameModeMethods(UIController) {
   UIController.prototype.bindGameplayModeControls = function () {
     if (!this.gameplayModes) return;
@@ -35,7 +37,6 @@ export function applyUiGameModeMethods(UIController) {
     const key = Number(active) + Number(running);
     if (this._expeditionRuleState === key) return;
     this._expeditionRuleState = key;
-    const reason = 'This expedition has its own rules. Leave the run to change sandbox presets.';
     for (const [id, title] of [
       ['modeSelect', 'Gameplay mode'],
       ['modeApplyBtn', 'Apply selected mode'],
@@ -44,12 +45,13 @@ export function applyUiGameModeMethods(UIController) {
       const control = domCache.get(id);
       if (!control) continue;
       control.disabled = running;
-      control.title = running ? reason : title;
+      control.title = running ? EXPEDITION_RULE_REASON : title;
     }
     const goals = domCache.get('goalCard');
     if (goals) goals.hidden = active;
     const details = domCache.get('modeDescription');
-    if (details) details.textContent = running ? reason : this.gameplayModes?.getActiveMode?.()?.description || '';
+    if (details)
+      details.textContent = running ? EXPEDITION_RULE_REASON : this.gameplayModes?.getActiveMode?.()?.description || '';
   };
 
   UIController.prototype.onModeChange = function () {
@@ -81,7 +83,9 @@ export function applyUiGameModeMethods(UIController) {
 
     if (!active) return;
     if (nameEl) nameEl.textContent = `${active.icon ?? '⚙️'} ${active.name}`;
-    if (descEl) descEl.textContent = active.description || '';
+    if (descEl)
+      descEl.textContent =
+        this.playableScenarios?.activeRun?.state === 'running' ? EXPEDITION_RULE_REASON : active.description || '';
     if (tagsEl) {
       tagsEl.innerHTML = (active.tags || []).map(tag => `<span class="pill">${tag}</span>`).join('');
     }

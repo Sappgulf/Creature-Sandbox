@@ -38,6 +38,18 @@ Entries before March 2026 use older `### Notes` / `### Added` / `### Changed` he
 - **Issues → root causes → fixes:** The habitat banner now guides Inspect → Plant food → Follow family without a second panel; stressed or hungry herds expose a real animal to scout first, and a separate action applies a limited patch or refuge. Field Notes, feeding visitors and the rescue-supply cooldown survive a save and rewind without copying observations to other habitats. Starting a new world preserves the previous autosave until a normal automatic checkpoint is written. Expedition goals and modes no longer get displaced by sandbox rerolls or settings; leaving restores the prior preset. Simulation biology and all scenario win thresholds are unchanged.
 - **Verification:** Baseline guide, journal, autosave and preset assertions failed for measured player-visible failures. Desktop Chromium and phone-sized WebKit checks plus native regression cover restored family/site, real non-mutating scout then explicit refuge, exact thresholds and readable progress after a clean exit. The repeatable candidate checks are `scripts/field-continuity-proof.mjs`, `scripts/expedition-rules-proof.mjs` and `scripts/expedition-outcome-proof.mjs`; set `CREATURE_FIELD_URL` to the exact local build or deployed alias.
 
+### 2026-12-23 — returning-legacy-habitats — Planned
+
+- **Issues:** Importing a v2 habitat while playing Drought could leave the Drought objective and prior animal attached to an unrelated save.
+- **Root causes:** Runtime restore skipped absent expedition and UI metadata, treating it like a request to keep the old world’s user interface.
+- **Fixes:** Restore the legacy sandbox without its predecessor’s expedition, goals, target or watch state; leave imported map, climate and population alone.
+- **Verification:** Reproduce native and with the existing v2 fixture opened through the actual file picker; verify modern production saves separately.
+
+### 2026-12-23 — returning-legacy-habitats — Implemented
+
+- **Issues → root causes → fixes:** Missing legacy metadata now clears world-specific state rather than carrying an unrelated scenario across a real file import. A previous selection does not cross worlds. Modern active expedition metadata and saved selections are still recognized.
+- **Verification:** Native and browser checks reproduced an old 100×100 habitat still reporting an active Drought and selected creature #30. The new browser regression asserts the actual v2 world has replaced the previous habitat, clears the stale run and selection, and reopens the sandbox presets. Native checks verify imported ecology is not retuned by the fallback.
+
 ### 2026-12-23 — readable-field-station — Planned
 
 - **Issues:** Seven actions on a 320px touch device had icon-only labels and 40px-wide targets. Paused play still said Pause. The desktop Index filled 80% of the screen even for four actions. Touch players had no direct habitat map control, hidden maps could retain a hitbox, and hiding the map beneath an Inspector caused a periodic flash. The idle start screen repainted a full canvas underneath the controls continuously.

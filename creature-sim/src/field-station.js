@@ -479,7 +479,7 @@ export function installFieldStation({
     subject.setAttribute(
       'aria-label',
       editing
-        ? 'Finish using tool and return to Observe'
+        ? 'Finish using tool and return to Inspect'
         : actionLabel === 'inspect'
           ? 'Inspect highlighted animal'
           : name

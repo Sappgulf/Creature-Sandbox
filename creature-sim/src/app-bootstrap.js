@@ -979,6 +979,9 @@ export async function initializeApp() {
 
     if (loaded.camera) {
       Object.assign(camera, loaded.camera);
+    } else {
+      camera.followMode = 'free';
+      camera.followTarget = null;
     }
 
     if (loaded.lineageNames && lineageTracker) {
