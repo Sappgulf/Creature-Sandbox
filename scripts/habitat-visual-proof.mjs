@@ -63,8 +63,14 @@ for (const profile of [
     await press('#ctrl-pause');
     await page.waitForFunction(() => gameState.paused);
     if (!profile.touch) {
-      // The rebuilt map still navigates with actual input and retains the
-      // same physiological world coordinates and viewport convention.
+      // The map is not enabled by default. Open it as a player would,
+      // wait for the real hitbox, then validate world-space navigation.
+      if (!(await page.evaluate(() => gameLoop.renderer.enableMiniMap))) {
+        await press('#ctrl-more');
+        await press('[data-station-section="0"]');
+        await press('#menu-minimap');
+      }
+      await page.waitForFunction(() => gameLoop.renderer.lastMiniMap && gameLoop.renderer.miniMapOpacity > 0.98);
       const map = await page.evaluate(() => {
         const m = gameLoop.renderer.lastMiniMap;
         return (

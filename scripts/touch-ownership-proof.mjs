@@ -127,6 +127,8 @@ try {
     });
     // Fresh selection and an intentional Family follow must reclaim camera
     // ownership after the player's manual pan.
+    const fieldAction = await p.locator('#field-subject').innerText();
+    assert.match(fieldAction, /^(Inspect #\d+|Follow family)$/);
     await tap('#field-subject');
     await p.waitForTimeout(150);
     const inspected = await p.evaluate(() => {
@@ -137,14 +139,17 @@ try {
     if (inspected.dist > 15) failures.push('Inspect highlighted animal did not center camera');
     await tap('#field-notes-open');
     await tap('[data-field-tab=family]');
-    await tap('#field-pin');
+    // The earlier real food stroke can already satisfy "Plant food". In
+    // that case the field action deliberately follows the family directly.
+    if (fieldAction !== 'Follow family') await tap('#field-pin');
+    assert.match(await p.locator('#field-family-info').innerText(), /Family #\d+.*Watching #\d+/);
     const following = await p.evaluate(() => ({
       mode: camera.followMode,
       target: camera.followTarget,
       auto: camera.canAutoMove()
     }));
     console.log(w, h, 'explicit family follow', JSON.stringify(following));
-    if (!following.auto) failures.push('Family follow stayed manually disabled');
+    if (!following.auto || following.target !== inspected.id) failures.push('Family follow did not reclaim the camera');
     await tap('#field-close');
     const creaturePoint = await p.evaluate(() => {
       const c = world.creatures.find(c => c.id === gameState.selectedId);
