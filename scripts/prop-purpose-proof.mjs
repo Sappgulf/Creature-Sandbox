@@ -76,6 +76,7 @@ for (const [label, engine, viewport, touch, worker] of [
       assert.ok(hitSizes.every(([x, w, h]) => x >= 0 && w >= 43.9 && h >= 44 && x + w <= viewport.width + .2));
     }
     await group('feed');
+    assert.equal(await p.locator('#prop-picker-drawer .drawer-action-btn').isDisabled(), true);
     assert.deepEqual(
       await p.locator('#prop-picker-drawer [data-prop]:not([hidden])').evaluateAll(es => es.map(e => e.dataset.prop)),
       ['button']
@@ -99,6 +100,7 @@ for (const [label, engine, viewport, touch, worker] of [
 
     await open();
     await group('guide');
+    assert.equal(await p.locator('#prop-picker-drawer .drawer-action-btn').isDisabled(), true);
     assert.equal(await p.locator('#prop-picker-drawer [data-prop]:not([hidden])').count(), 5);
     assert.match(await p.locator('#prop-picker-aim').getAttribute('aria-label'), /Aim east/);
     await press('#prop-picker-aim');

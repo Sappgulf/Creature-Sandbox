@@ -51,6 +51,7 @@ export class ToolController {
     this.propTypeOrder = Object.keys(SANDBOX_PROP_TYPES);
     this._propPickerEl = null;
     this._propPickerCards = new Map();
+    this._propConfirmBtn = null;
     this._propPickerKeyHandler = null;
 
     this._onGodJuice = payload => {
@@ -170,6 +171,12 @@ export class ToolController {
       card.classList.toggle('selected', selected);
       card.setAttribute('aria-pressed', String(selected));
     }
+    if (this._propConfirmBtn) {
+      const chosen = this._propPickerCards.get(this.propType);
+      const canPlace = chosen && !chosen.hidden;
+      this._propConfirmBtn.disabled = !canPlace;
+      this._propConfirmBtn.textContent = canPlace ? 'Place ' + SANDBOX_PROP_TYPES[this.propType].label : 'Choose a prop above';
+    }
   }
 
   _syncPropPickerGroups() {
@@ -177,6 +184,7 @@ export class ToolController {
       button.setAttribute('aria-pressed', String(id === this._propPickerGroup));
     for (const [type, card] of this._propPickerCards)
       card.hidden = this._propPickerGroup !== 'all' && getPropGuide(type).group !== this._propPickerGroup;
+    this._syncPropPickerSelection();
   }
 
   _buildPropPickerDrawer() {
@@ -295,11 +303,12 @@ export class ToolController {
     footer.className = 'drawer-footer';
     const limit = document.createElement('small');
     limit.className = 'prop-picker-limit';
-    limit.textContent = SANDBOX_PROP_LIMIT + ' on the map. At the limit, a new prop replaces the oldest.';
+    limit.textContent = 'Limit: ' + SANDBOX_PROP_LIMIT + ' props. A new prop replaces the oldest only when full.';
     footer.appendChild(limit);
     const confirmBtn = document.createElement('button');
     confirmBtn.className = 'drawer-action-btn';
-    confirmBtn.textContent = 'Tap World to Place';
+    this._propConfirmBtn = confirmBtn;
+    this._syncPropPickerSelection();
     confirmBtn.addEventListener('click', () => {
       this.setMode('prop');
       eventSystem.emit('tool:changed', { mode: 'prop' });
