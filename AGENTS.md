@@ -4,7 +4,7 @@ This document is the primary orientation for AI agents and human contributors wo
 
 ## Quick Start for Agents
 
-1. **Always work from the repo root** (`/Users/austinbeatty/dev/Creature-Sandbox` after the 2026-05 workspace consolidation).
+1. **Always work from the repo root** (`~/dev/Creature-Sandbox` after the 2026-05 workspace consolidation).
 2. Read the existing [AGENT.md](./AGENT.md) first — it contains the non-negotiable rules of engagement (stability, measurable changes, required workflow, forbidden actions).
 3. Before any commit that touches runtime, UI, or simulation behavior, you **must** run the local proof steps (see below).
 
