@@ -124,7 +124,6 @@ export class DOMCache {
 
     // Home page elements
     this.cacheElement('home-page', 'homePage');
-    this.cacheElement('home-bg', 'homeBg');
     this.cacheElement('btn-continue', 'continueBtn');
     this.cacheElement('btn-new-game', 'newGameBtn');
     this.cacheElement('btn-guided-run', 'guidedRunBtn');

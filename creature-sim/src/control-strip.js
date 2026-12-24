@@ -91,6 +91,7 @@ export class ControlStripController {
     // Control strip
     this.controlStrip = document.getElementById('control-strip');
     this.ctrlPause = document.getElementById('ctrl-pause');
+    this.ctrlPauseLabel = this.ctrlPause?.querySelector('.ctrl-label');
     this.ctrlSpeed = document.getElementById('ctrl-speed');
     this.ctrlFood = document.getElementById('ctrl-food');
     this.ctrlSpawn = document.getElementById('ctrl-spawn');
@@ -100,6 +101,7 @@ export class ControlStripController {
     this.toolBrushDecrease = document.getElementById('tool-brush-decrease');
     this.toolBrushIncrease = document.getElementById('tool-brush-increase');
     this.menuFood = document.getElementById('menu-food');
+    this.menuMinimap = document.getElementById('menu-minimap');
     this.menuGodMode = document.getElementById('menu-god-mode');
     this.menuMode = document.getElementById('menu-mode');
     this.menuUpgrades = document.getElementById('menu-upgrades');
@@ -444,6 +446,8 @@ export class ControlStripController {
   syncMenuState() {
     const toolMode = this.tools?.mode || 'inspect';
     this.setMenuActive(this.menuFood, toolMode === 'food', { pressed: toolMode === 'food' });
+    const mapVisible = !!this.renderer?.enableMiniMap;
+    this.setMenuActive(this.menuMinimap, mapVisible, { pressed: mapVisible });
     this.setMenuActive(this.menuGodMode, gameState.godModeActive, { pressed: gameState.godModeActive });
     this.setMenuActive(this.menuMode, gameState.sessionMetaVisible !== false);
     const journalOpen = isPanelVisible('upgrade-panel');
@@ -528,6 +532,7 @@ export class ControlStripController {
       this.ctrlPause.classList.toggle('active', isPaused);
       this.ctrlPause.setAttribute('aria-pressed', isPaused ? 'true' : 'false');
       this.ctrlPause.setAttribute('aria-label', isPaused ? 'Resume simulation' : 'Pause simulation');
+      if (this.ctrlPauseLabel) this.ctrlPauseLabel.textContent = isPaused ? 'Resume' : 'Pause';
     }
     if (this.watchPause) {
       setControlGlyph(this.watchPause, isPaused ? 'i-play' : 'i-pause');
@@ -756,6 +761,15 @@ export class ControlStripController {
   }
 
   handleMenuAction(action) {
+    if (action === 'minimap') {
+      if (!this.renderer) return;
+      const enabled = !this.renderer.enableMiniMap;
+      this.renderer.setFeature('MINIMAP', enabled);
+      this.syncMenuState();
+      this.closeOverflowDrawer();
+      return;
+    }
+
     this.closeOverflowDrawer({ restoreFocus: false });
 
     if (action === 'help') {

@@ -433,11 +433,9 @@ export class Renderer {
     }
 
     // Draw mini-map overlay (bottom-right corner)
-    if (this.enableMiniMap && !this._miniMapCoveredByPanel()) {
-      this.drawMiniMap(world, opts);
-    } else {
-      this.lastMiniMap = null;
-    }
+    const mapLayout = this.enableMiniMap ? this._miniMapDisplayLayout(world, opts) : null;
+    if (mapLayout && !this._miniMapCoveredByPanel(mapLayout)) this.drawMiniMap(world, opts, mapLayout);
+    else this.lastMiniMap = null;
 
     // Performance monitoring and adaptive quality
     this.performance.endFrame();
@@ -1168,28 +1166,24 @@ export class Renderer {
    * it while an open panel overlaps its rectangle; re-checked a few times a
    * second rather than every frame.
    */
-  _miniMapCoveredByPanel() {
+  _miniMapCoveredByPanel(layout) {
     if (typeof document === 'undefined') return false;
     const now = performance.now();
-    if (this._miniMapCoverCheckAt && now - this._miniMapCoverCheckAt < 250) return this._miniMapCovered;
+    if (this._miniMapCoverLayout === layout && now - this._miniMapCoverCheckAt < 250) return this._miniMapCovered;
+    this._miniMapCoverLayout = layout;
     this._miniMapCoverCheckAt = now;
-    const map = this.lastMiniMap;
-    let covered = false;
-    if (map) {
-      const panels = document.querySelectorAll(
-        '.panel:not(.hidden), #upgrade-panel:not(.hidden), #god-mode-panel:not(.hidden), #moments-panel:not(.hidden), #inspector:not(.hidden)'
-      );
-      for (const el of panels) {
-        const r = el.getBoundingClientRect();
-        if (r.width === 0 || r.height === 0) continue;
-        if (r.left < map.x + map.width && r.right > map.x && r.top < map.y + map.height && r.bottom > map.y) {
-          covered = true;
-          break;
-        }
-      }
-    }
-    this._miniMapCovered = covered;
-    return covered;
+    // The last live hitbox is deliberately absent while covered or faded.
+    // Test the next paint's layout, not that hitbox, or coverage would clear
+    // and briefly show the map beneath an inspector every other check.
+    const { mapXCss: x, mapYCss: y, mapW: width, mapH: height } = layout;
+    const panels = document.querySelectorAll(
+      '.panel:not(.hidden), #upgrade-panel:not(.hidden), #god-mode-panel:not(.hidden), #moments-panel:not(.hidden), #inspector:not(.hidden)'
+    );
+    this._miniMapCovered = Array.from(panels).some(el => {
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0 && r.left < x + width && r.right > x && r.top < y + height && r.bottom > y;
+    });
+    return this._miniMapCovered;
   }
 
   drawFood(world) {

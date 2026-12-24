@@ -51,6 +51,18 @@ Entries before March 2026 use older `### Notes` / `### Added` / `### Changed` he
 
 
 
+### 2026-12-23 — readable-field-station — Planned
+
+- **Issues:** Seven actions on a 320px touch device had icon-only labels and 40px-wide targets. Paused play still said Pause. The desktop Index filled 80% of the screen even for four actions. Touch players had no direct habitat map control, hidden maps could retain a hitbox, and hiding the map beneath an Inspector caused a periodic flash. The idle start screen repainted a full canvas underneath the controls continuously.
+- **Root causes:** Phone layout hid text rather than giving the dock proper columns, the icon and written Pause action had different state owners, and the Index inherited fixed top and bottom constraints. The map's keyboard-only toggle and overlap detection confused the intended layout with the currently visible hitbox. The decorative background had its own loop unrelated to simulation.
+- **Fixes:** Use a real habitat image and stable expedition choices on the launch screen, give every primary action a short visible label and full touch target, size the Index around each category, and put the real map under Habitat with deliberate touch travel. Separate map layout, visibility and pointer ownership.
+- **Verification:** Compare frozen baseline with actual desktop mouse and compact/standard/rotated touch-browser journeys, count idle repaints, verify pause labels and geometry, then exercise map travel, panel coverage and existing Field Notes.
+
+### 2026-12-23 — readable-field-station — Implemented
+
+- **Issues → root causes → fixes:** A field-guide-style launch shows an actual grassland scene from this game (23KB WebP) and makes the three guided routes and sandbox easier to scan without changing save and resume behavior. No idle particle canvas is needed. Seven named controls remain visible; Pause shows Resume when paused, and the compact Index exposes Habitat, Journal, Workshop, Analysis and Settings. Habitat map is optional on mobile; tapping it travels without performing a world tool action. It keeps a stable layout under an overlapping Inspector, and stops receiving taps once fully transparent. No creature sprites, save format, creature counts, or ecology rules change.
+- **Verification:** The exact baseline drew the idle launch canvas 53/47/44/46 times over one second on desktop/compact/standard/rotated touch; the new launch drew it zero times in all four tests. Desktop Habitat Index was 640px and is now 417px; compact 320px touch has seven 44×46px real, visible hit targets. `scripts/station-interface-proof.mjs` passed actual Chromium desktop mouse and WebKit touch at 320×568, 390×844 and 844×390, reaching the expected map coordinates without a feeding or selection change. The real desktop Inspector kept an overlapping map hidden across multiple coverage polls and releasing it restored the map. Notes opened and closed in all four journeys, no page errors. Browser emulation and idle draw counts do not establish physical-device performance.
+
 ### 2026-12-23 — living-habitat-rendering — Planned
 
 - **Issues:** Guided expeditions had bare ground, forage and props looked like tiny neon markers, world map was hard to read, and frame pacing collapsed in crowded habitats. Painting food while paused could update the model without making it queryable by the render index.

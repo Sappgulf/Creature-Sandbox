@@ -30,7 +30,6 @@ import { touchOnboarding } from './touch-onboarding.js';
 import {
   resolveReducedMotionPreference,
   setReducedMotion,
-  isReducedMotion,
   REDUCED_MOTION_STORAGE_KEY
 } from './accessibility-prefs.js';
 import { buildAccessibilitySummary } from './accessibility-summary.js';
@@ -1655,7 +1654,6 @@ export async function initializeApp() {
     setHomePageActive(true);
 
     const homePage = domCache.get('homePage') || document.getElementById('home-page');
-    const homeBg = domCache.get('homeBg') || document.getElementById('home-bg');
     const continueBtn = domCache.get('continueBtn') || document.getElementById('btn-continue');
     const continueHint = domCache.get('continueHint') || document.getElementById('continue-hint');
     const newGameBtn = domCache.get('newGameBtn') || document.getElementById('btn-new-game');
@@ -1694,9 +1692,6 @@ export async function initializeApp() {
           }
         }
       }
-
-      // Start background animation
-      startHomeBackgroundAnimation(homeBg);
     }, 'Home page display');
 
     // Initialize audio on first user interaction
@@ -1834,187 +1829,6 @@ export async function initializeApp() {
     // #btn-campaign already registers a panel-open listener above; a second
     // listener here double-fired (and called startNewGame) if it was ever
     // revealed, so it was removed.
-  }
-
-  // Home page animated background
-  function startHomeBackgroundAnimation(canvas) {
-    if (!canvas) return;
-
-    // Restarting the home page (e.g. after a failed Continue) must not stack
-    // loops or leak resize listeners.
-    canvas._homeBgCleanup?.();
-
-    const ctx = canvas.getContext('2d');
-    const particles = [];
-    const stars = [];
-    const nebulae = [];
-    let animationId = null;
-
-    // Resize canvas to fill screen
-    function resize() {
-      canvas.width = window.innerWidth;
-      canvas.height = window.innerHeight;
-      if (isReducedMotion()) renderFrame();
-    }
-    resize();
-    window.addEventListener('resize', resize);
-
-    // === LAYER 1: Deep starfield (parallax background) ===
-    const starCount = Math.min(120, Math.floor((canvas.width * canvas.height) / 12000));
-    for (let i = 0; i < starCount; i++) {
-      stars.push({
-        x: Math.random() * canvas.width,
-        y: Math.random() * canvas.height,
-        r: 0.3 + Math.random() * 1.2,
-        alpha: 0.3 + Math.random() * 0.6,
-        twinkleSpeed: 0.5 + Math.random() * 2,
-        twinkleOffset: Math.random() * Math.PI * 2,
-        hue: 180 + Math.random() * 80
-      });
-    }
-
-    // === LAYER 2: Nebula clouds (soft, large, slow-moving) ===
-    const nebulaCount = 5;
-    for (let i = 0; i < nebulaCount; i++) {
-      nebulae.push({
-        x: Math.random() * canvas.width,
-        y: Math.random() * canvas.height,
-        r: 150 + Math.random() * 200,
-        hue: i % 2 === 0 ? 195 : 270, // cyan or purple
-        alpha: 0.06 + Math.random() * 0.08,
-        vx: (Math.random() - 0.5) * 0.15,
-        vy: (Math.random() - 0.5) * 0.1
-      });
-    }
-
-    // === LAYER 3: Floating creature-like particles (foreground) ===
-    const numParticles = 25;
-    for (let i = 0; i < numParticles; i++) {
-      particles.push({
-        x: Math.random() * canvas.width,
-        y: Math.random() * canvas.height,
-        size: 8 + Math.random() * 20,
-        speedX: (Math.random() - 0.5) * 0.5,
-        speedY: (Math.random() - 0.5) * 0.5,
-        hue: Math.random() * 360,
-        alpha: 0.1 + Math.random() * 0.3,
-        wobble: Math.random() * Math.PI * 2,
-        wobbleSpeed: 0.02 + Math.random() * 0.03
-      });
-    }
-
-    function drawStar(star, time) {
-      const twinkle = 0.5 + 0.5 * Math.sin(time * star.twinkleSpeed + star.twinkleOffset);
-      ctx.fillStyle = `hsla(${star.hue}, 70%, 80%, ${star.alpha * twinkle})`;
-      ctx.beginPath();
-      ctx.arc(star.x, star.y, star.r, 0, Math.PI * 2);
-      ctx.fill();
-      // Soft glow for larger stars
-      if (star.r > 0.8) {
-        ctx.fillStyle = `hsla(${star.hue}, 70%, 80%, ${star.alpha * twinkle * 0.3})`;
-        ctx.beginPath();
-        ctx.arc(star.x, star.y, star.r * 3, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-
-    function drawNebula(nebula) {
-      const gradient = ctx.createRadialGradient(nebula.x, nebula.y, 0, nebula.x, nebula.y, nebula.r);
-      gradient.addColorStop(0, `hsla(${nebula.hue}, 60%, 50%, ${nebula.alpha})`);
-      gradient.addColorStop(0.5, `hsla(${nebula.hue}, 60%, 50%, ${nebula.alpha * 0.4})`);
-      gradient.addColorStop(1, `hsla(${nebula.hue}, 60%, 50%, 0)`);
-      ctx.fillStyle = gradient;
-      ctx.beginPath();
-      ctx.arc(nebula.x, nebula.y, nebula.r, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    function drawParticle(p) {
-      const wobbleOffset = Math.sin(p.wobble) * 3;
-
-      // Draw creature-like blob
-      ctx.beginPath();
-      ctx.ellipse(p.x + wobbleOffset, p.y, p.size, p.size * 0.8, 0, 0, Math.PI * 2);
-      ctx.fillStyle = `hsla(${p.hue}, 60%, 50%, ${p.alpha})`;
-      ctx.fill();
-
-      // Draw simple eyes
-      const eyeSize = p.size * 0.15;
-      const eyeOffset = p.size * 0.3;
-      ctx.fillStyle = `rgba(255,255,255,${p.alpha * 1.5})`;
-      ctx.beginPath();
-      ctx.arc(p.x + eyeOffset + wobbleOffset, p.y - p.size * 0.2, eyeSize, 0, Math.PI * 2);
-      ctx.arc(p.x + eyeOffset * 0.6 + wobbleOffset, p.y - p.size * 0.2, eyeSize, 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    function renderFrame() {
-      const time = performance.now() * 0.001;
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-      // Draw nebulae (behind everything)
-      for (const n of nebulae) {
-        n.x += n.vx;
-        n.y += n.vy;
-        if (n.x < -n.r) n.x = canvas.width + n.r;
-        if (n.x > canvas.width + n.r) n.x = -n.r;
-        if (n.y < -n.r) n.y = canvas.height + n.r;
-        if (n.y > canvas.height + n.r) n.y = -n.r;
-        drawNebula(n);
-      }
-
-      // Draw stars
-      for (const star of stars) {
-        drawStar(star, time);
-      }
-
-      // Draw floating creature particles
-      for (const p of particles) {
-        p.x += p.speedX;
-        p.y += p.speedY;
-        p.wobble += p.wobbleSpeed;
-
-        if (p.x < -p.size) p.x = canvas.width + p.size;
-        if (p.x > canvas.width + p.size) p.x = -p.size;
-        if (p.y < -p.size) p.y = canvas.height + p.size;
-        if (p.y > canvas.height + p.size) p.y = -p.size;
-
-        drawParticle(p);
-      }
-    }
-
-    function stopHomeBackground() {
-      if (animationId) {
-        cancelAnimationFrame(animationId);
-        animationId = null;
-      }
-      window.removeEventListener('resize', resize);
-      if (canvas._homeBgCleanup === stopHomeBackground) {
-        canvas._homeBgCleanup = null;
-      }
-    }
-    canvas._homeBgCleanup = stopHomeBackground;
-
-    function animate() {
-      renderFrame();
-
-      // Check if home page still visible
-      const homePage = domCache.get('homePage');
-      if (homePage && !homePage.classList.contains('hidden')) {
-        animationId = requestAnimationFrame(animate);
-      } else {
-        stopHomeBackground();
-      }
-    }
-
-    // Reduced motion: render one static composition and skip the rAF loop.
-    // The resize handler redraws the static frame when the viewport changes.
-    if (isReducedMotion()) {
-      renderFrame();
-      return;
-    }
-
-    animate();
   }
 
   function applyReplayKickoff() {

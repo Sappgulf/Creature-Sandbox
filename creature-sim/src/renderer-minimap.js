@@ -20,7 +20,14 @@ export function applyMinimapMethods(Renderer) {
     return canvas;
   };
 
-  Renderer.prototype.drawMiniMap = function (world, opts = {}) {
+  Renderer.prototype._miniMapDisplayLayout = function (world, opts = {}) {
+    // The adaptive backing store may differ from the device's DPR.
+    const layoutWidth = Number(opts.viewportWidth || this._viewportWidth || 0);
+    const dpr = layoutWidth > 0 ? this.ctx.canvas.width / layoutWidth : window.devicePixelRatio || 1;
+    return this._getMiniMapLayout(world, opts, dpr);
+  };
+
+  Renderer.prototype.drawMiniMap = function (world, opts = {}, layout = this._miniMapDisplayLayout(world, opts)) {
     const ctx = this.ctx;
     const camera = this.camera;
 
@@ -34,22 +41,19 @@ export function applyMinimapMethods(Renderer) {
     // Smooth fade
     this.miniMapOpacity += (this.miniMapTargetOpacity - this.miniMapOpacity) * 0.15;
 
-    // Skip drawing if fully transparent
-    if (this.miniMapOpacity < 0.01) return;
+    // The canvas no longer shows a map, so these pixels belong to the field.
+    if (this.miniMapOpacity < 0.01) {
+      this.lastMiniMap = null;
+      return;
+    }
 
     // Reset transform for overlay
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.globalAlpha = this.miniMapOpacity;
 
-    // Backing-store scale: derive it from the canvas instead of assuming
-    // window.devicePixelRatio, because adaptive resolution can render at
-    // 1/1.25/1.5/1.75/etc. A mismatched dpr offsets the minimap and breaks
-    // its click mapping.
-    const layoutWidth = Number(opts.viewportWidth || this._viewportWidth || 0);
-    const dpr = layoutWidth > 0 ? this.ctx.canvas.width / layoutWidth : window.devicePixelRatio || 1;
-    const layout = this._getMiniMapLayout(world, opts, dpr);
-    const { mapXCss, mapYCss, mapX, mapY, mapW, mapH, mapWCanvas, mapHCanvas, scaleX, scaleY, aspectRatio } = layout;
+    const { mapXCss, mapYCss, mapX, mapY, mapW, mapH, mapWCanvas, mapHCanvas, scaleX, scaleY, aspectRatio, dpr } =
+      layout;
     // Store CSS coordinates for click handler
     this.lastMiniMap = {
       x: mapXCss,
@@ -328,7 +332,7 @@ export function applyMinimapMethods(Renderer) {
     // Label
     ctx.fillStyle = 'rgba(216, 225, 239, 0.8)';
     ctx.font = `bold ${10 * dpr}px sans-serif`;
-    ctx.fillText('HABITAT MAP', mapX + 4 * dpr, mapY - 6 * dpr);
+    ctx.fillText(this.isMobile ? 'MAP · TAP TO TRAVEL' : 'HABITAT MAP', mapX + 4 * dpr, mapY - 6 * dpr);
 
     ctx.restore();
   };
@@ -365,8 +369,8 @@ export function applyMinimapMethods(Renderer) {
     // FULLY FIXED: Show complete world with perfect aspect ratio
     // Narrow screens got the same 220px map, a quarter of a phone's field.
     const narrow = cssWidth < 600;
-    const maxMapWidth = narrow ? 150 : 220;
-    const maxMapHeight = narrow ? 110 : 160;
+    const maxMapWidth = narrow ? 132 : this.isMobile ? 166 : 220;
+    const maxMapHeight = narrow ? 100 : this.isMobile ? 118 : 160;
     const aspectRatio = world.width / world.height; // 4000/2800 = 1.43
 
     // Calculate map size maintaining world aspect ratio

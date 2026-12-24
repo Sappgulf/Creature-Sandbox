@@ -111,6 +111,9 @@
     <symbol id="i-moments" viewBox="0 0 24 24">
       <g class="fj-icon"><circle cx="12" cy="12" r="8.4"/><path d="M12 6.8V12l3.4 2"/></g>
     </symbol>
+    <symbol id="i-map" viewBox="0 0 24 24">
+      <path d="M3 6.5l5.5-3 7 3L21 3.5v14l-5.5 3-7-3L3 20.5zM8.5 3.5v14m7-11v14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </symbol>
     <symbol id="i-recenter" viewBox="0 0 24 24">
       <g class="fj-icon"><circle cx="12" cy="12" r="5.4"/><path d="M12 3.2v3M12 17.8v3M3.2 12h3M17.8 12h3"/></g>
       <circle cx="12" cy="12" r="1.3" class="fj-solid"/>
@@ -363,8 +366,8 @@
         <span class="ctrl-icon">1×</span><span class="ctrl-label">Speed</span>
       </button>
       <div class="ctrl-divider"></div>
-      <button id="ctrl-food" class="ctrl-btn" title="Nudge · Paint food" aria-label="Nudge: paint food">
-        <span class="ctrl-icon"><svg class="ctrl-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-food"/></svg></span><span class="ctrl-label">Nudge</span>
+      <button id="ctrl-food" class="ctrl-btn" title="Paint food (F)" aria-label="Paint food">
+        <span class="ctrl-icon"><svg class="ctrl-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-food"/></svg></span><span class="ctrl-label">Food</span>
       </button>
       <button id="ctrl-spawn" class="ctrl-btn ctrl-spawn-btn" title="Spawn Creature" aria-label="Spawn creature"
         aria-haspopup="dialog" aria-controls="spawn-drawer" aria-expanded="false">
@@ -372,16 +375,16 @@
         <span class="ctrl-caret">▾</span>
       </button>
       <div class="ctrl-divider"></div>
-      <button id="ctrl-inspect" class="ctrl-btn active" title="Observe · Inspect creature" aria-label="Observe: inspect creature"
+      <button id="ctrl-inspect" class="ctrl-btn active" title="Inspect creatures" aria-label="Inspect creatures"
         aria-pressed="true">
-        <span class="ctrl-icon"><svg class="ctrl-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-inspect"/></svg></span><span class="ctrl-label">Observe</span>
+        <span class="ctrl-icon"><svg class="ctrl-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-inspect"/></svg></span><span class="ctrl-label">Inspect</span>
       </button>
       <button id="ctrl-watch" class="ctrl-btn" title="Watch Mode" aria-label="Toggle watch mode">
         <span class="ctrl-icon"><svg class="ctrl-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-watch"/></svg></span><span class="ctrl-label">Watch</span>
       </button>
-      <button id="ctrl-more" class="ctrl-btn" title="Remember · Field Journal and more" aria-label="Remember: open Field Journal and more" aria-haspopup="dialog"
+      <button id="ctrl-more" class="ctrl-btn" title="Station index" aria-label="Open station index" aria-haspopup="dialog"
         aria-controls="overflow-drawer" aria-expanded="false">
-        <span class="ctrl-icon"><svg class="ctrl-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-more"/></svg></span><span class="ctrl-label">Index</span>
+        <span class="ctrl-icon"><svg class="ctrl-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-more"/></svg></span><span class="ctrl-label">Menu</span>
       </button>
     </div>
   </div>
@@ -473,6 +476,7 @@
           <button class="menu-item" id="menu-food" data-action="food"><svg class="menu-item-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-food"/></svg><span class="menu-item-label">Paint Food</span><kbd class="menu-kbd">F</kbd></button>
           <button class="menu-item" id="menu-god-mode" data-action="god-mode"><svg class="menu-item-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-godmode"/></svg><span class="menu-item-label">God Mode</span></button>
           <button class="menu-item" data-action="props"><svg class="menu-item-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-prop"/></svg><span class="menu-item-label">Sandbox Props</span><kbd class="menu-kbd">P</kbd></button>
+          <button class="menu-item" id="menu-minimap" type="button" data-action="minimap" aria-pressed="false"><svg class="menu-item-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-map"/></svg><span class="menu-item-label">Habitat map</span><kbd class="menu-kbd">N</kbd></button>
         </div>
         <div class="menu-section">
           <div class="menu-section-title">Field archive</div>
@@ -737,20 +741,20 @@
 
   <!-- Home Page (Start Screen) -->
   <div id="home-page" class="home-page">
-    <!-- Animated background canvas -->
-    <canvas id="home-bg" class="home-bg"></canvas>
-
     <!-- Main content -->
     <div class="home-content">
       <!-- Hero Section -->
       <header class="home-hero">
         <span class="home-eyebrow">NATURAL HISTORY STATION <span aria-hidden="true">/</span> NO. 01</span>
-        <img class="home-hero-banner" src="./assets/sprites/ui/home_hero.svg" alt="" aria-hidden="true" width="720" height="180" />
         <h1 class="home-title">Creature Sandbox</h1>
         <p class="home-tagline">Follow one animal. Change its habitat. See what survives.</p>
+        <figure class="home-field-plate">
+          <img src="./assets/sprites/ui/home_field_plate.webp" alt="" width="960" height="430" />
+          <figcaption><span aria-hidden="true">01 /</span> In the simulation · Grassland herd</figcaption>
+        </figure>
       </header>
 
-      <div class="field-title-rule"><span>FIELD EXPEDITIONS</span><i></i><span id="field-route-readiness" aria-live="polite">Preparing habitat…</span></div>
+      <div class="field-title-rule"><span>CHOOSE AN EXPEDITION</span><i></i><span id="field-route-readiness" aria-live="polite">Preparing habitat…</span></div>
       <!-- Action Buttons -->
       <div class="home-actions" aria-busy="true">
         <button disabled id="btn-continue" class="home-btn home-btn-primary hidden">
@@ -763,8 +767,8 @@
           <span class="home-btn-text">Rescue the herd</span>
           <span class="home-btn-hint">First expedition · 2 sim min</span>
         </button>
-        <button disabled data-field-route="drought_rescue" class="home-btn home-btn-secondary"><span class="home-btn-icon">02</span><span class="home-btn-text">Outlast the drought</span><span class="home-btn-hint">Food &amp; survival · 3½ sim min</span></button>
-        <button disabled data-field-route="lineage_guardian" class="home-btn home-btn-secondary"><span class="home-btn-icon">03</span><span class="home-btn-text">Follow a family</span><span class="home-btn-hint">Inheritance · Long expedition</span></button>
+        <button disabled data-field-route="drought_rescue" class="home-btn home-btn-secondary"><span class="home-btn-icon" aria-hidden="true">02</span><span class="home-btn-text">Outlast the drought</span><span class="home-btn-hint">Food &amp; survival · 3½ sim min</span></button>
+        <button disabled data-field-route="lineage_guardian" class="home-btn home-btn-secondary"><span class="home-btn-icon" aria-hidden="true">03</span><span class="home-btn-text">Follow a family</span><span class="home-btn-hint">Inheritance · Long expedition</span></button>
         <button disabled id="btn-new-game" class="home-btn home-btn-secondary">
           <span class="home-btn-icon"><svg class="btn-glyph" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-expedition"/></svg></span>
           <span class="home-btn-text">New Sandbox</span><span class="home-btn-hint">Free play · all 18 expeditions</span>

@@ -422,7 +422,7 @@ export class InputManager {
         break;
       case 'n':
         if (renderer) {
-          renderer.enableMiniMap = !renderer.enableMiniMap;
+          renderer.setFeature('MINIMAP', !renderer.enableMiniMap);
         }
         break;
       case 'a':
