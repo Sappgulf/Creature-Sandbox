@@ -128,10 +128,10 @@ function buildStamp(type) {
   return { image, badge, cooling, style };
 }
 
-export function drawPropField(ctx, prop, zoom) {
+export function drawPropField(ctx, prop) {
   const kind = PROP_VISUALS[prop.type] ? prop.type : 'unknown';
   if (!cache.has(kind)) cache.set(kind, buildStamp(kind));
-  const { image, badge, cooling, style } = cache.get(kind);
+  const { image, style } = cache.get(kind);
   const radius = Number(prop.radius) || 40;
   if (style.field === 'direction') {
     ctx.save();
@@ -140,12 +140,18 @@ export function drawPropField(ctx, prop, zoom) {
     ctx.drawImage(image, -radius, -radius, radius * 2, radius * 2);
     ctx.restore();
   } else ctx.drawImage(image, prop.x - radius, prop.y - radius, radius * 2, radius * 2);
-  // Short, upright field signs at playable zoom. Never rotate labels with belt
-  // orientation. Hide them at map scale rather than packing unreadable text.
-  if (zoom >= 0.72) {
-    const w = (128 / zoom) * 0.78,
-      h = (26 / zoom) * 0.78;
-    const activeCooldown = Number.isFinite(prop.cooldown) && prop.cooldown > 0;
-    ctx.drawImage(activeCooldown ? cooling : badge, prop.x - w / 2, prop.y + radius * 0.7 - h / 2, w, h);
-  }
+}
+
+// Ink signs sit above loose resources, but below the actual animals. A
+// Food Button cannot bury its own cooldown sign under the forage it drops.
+export function drawPropBadge(ctx, prop, zoom) {
+  const kind = PROP_VISUALS[prop.type] ? prop.type : 'unknown';
+  const stamp = cache.get(kind);
+  if (!stamp || zoom < 0.72) return;
+  const { badge, cooling } = stamp;
+  const radius = Number(prop.radius) || 40;
+  const w = (128 / zoom) * 0.78,
+    h = (26 / zoom) * 0.78;
+  const activeCooldown = Number.isFinite(prop.cooldown) && prop.cooldown > 0;
+  ctx.drawImage(activeCooldown ? cooling : badge, prop.x - w / 2, prop.y + radius * 0.7 - h / 2, w, h);
 }

@@ -8,7 +8,7 @@ import { isReducedMotion } from './accessibility-prefs.js';
 import { CreatureAgentTuning } from './creature-agent-constants.js';
 import { godPowers } from './god-powers.js';
 import { assetLoader } from './asset-loader.js';
-import { drawPropField } from './prop-presentation.js';
+import { drawPropField, drawPropBadge } from './prop-presentation.js';
 import { applyFeatureVizMethods } from './renderer-features-viz.js';
 import { applyMinimapMethods } from './renderer-minimap.js';
 import { applyCreatureMethods } from './renderer-creatures.js';
@@ -269,6 +269,7 @@ export class Renderer {
 
     this.drawFood(world);
     this.drawCorpses(world); // NEW: Draw corpses for scavengers
+    this.drawSandboxPropBadges();
 
     // Feature 2: Draw memory for selected creature
     if (this.enableMemory && selectedId) {
@@ -862,6 +863,8 @@ export class Renderer {
 
   drawSandboxProps(world) {
     const props = world.sandbox?.props;
+    const visible = this._visiblePropFields || (this._visiblePropFields = []);
+    visible.length = 0;
     if (!props?.length) return;
     const ctx = this.ctx,
       bounds = this._viewBounds,
@@ -877,9 +880,16 @@ export class Renderer {
           prop.y - radius > bounds.y2)
       )
         continue;
-      drawPropField(ctx, prop, zoom);
+      drawPropField(ctx, prop);
+      visible.push(prop);
       if (zoom >= 0.7) this._drawSandboxPropSprite(prop);
     }
+  }
+
+  drawSandboxPropBadges() {
+    const zoom = this.camera.zoom;
+    if (zoom < 0.72) return;
+    for (const prop of this._visiblePropFields || []) drawPropBadge(this.ctx, prop, zoom);
   }
 
   /**
