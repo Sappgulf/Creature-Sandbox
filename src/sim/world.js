@@ -90,7 +90,9 @@ export class World {
     if (this.tick % 50 === 0) this.sortKinds(); this.story.step(); if (this.tick % 600 === 0) this.prune();
   }
   /** On a wild island, animals that die out can swim ashore again. */
-  visitors() { if (this.packs > 0 || this.creatures.length < 26) { this.quiet = this.t; return; } if (this.t - (this.quiet ?? 0) > 110) { this.quiet = this.t; for (let i = 0; i < 60; i++) { const a = this.rng.next() * TAU, x = Math.cos(a) * 44, z = Math.sin(a) * 44; if (this.land.height(x, z) > 0.3) { this.arrive('hunter', 3, [x, z]); return; } } } }
+  /** On a kind island (the journey) a small family lands when the grazers are nearly gone. */
+  rescue() { if (!this.o.kind || this.tick % 100 || this.creatures.length - this.packs >= 4) return; const [x, z] = this.find(0, this.rng, 18); this.arrive('meadow', 5, [x, z]); for (const c of this.creatures) if (c.p.hunter) c.energy = 1; }
+  visitors() { this.rescue(); if (this.packs > 0 || this.creatures.length < 26) { this.quiet = this.t; return; } if (this.t - (this.quiet ?? 0) > 110) { this.quiet = this.t; for (let i = 0; i < 60; i++) { const a = this.rng.next() * TAU, x = Math.cos(a) * 44, z = Math.sin(a) * 44; if (this.land.height(x, z) > 0.3) { this.arrive('hunter', 3, [x, z]); return; } } } }
   index() { const g = this.grid; g.clear(); for (const c of this.creatures) { const k = ((c.x + 80) >> 3) * 64 + ((c.z + 80) >> 3); const a = g.get(k); if (a) a.push(c); else g.set(k, [c]); } if (!this.pg || this.pgn !== this.plants.length || this.tick % 20 === 0) { this.pgn = this.plants.length; } }
   around(x, z, R, f) { const a = Math.max(0, (x - R + 80) >> 3), b = (x + R + 80) >> 3, c = Math.max(0, (z - R + 80) >> 3), d = (z + R + 80) >> 3, q = R * R; for (let i = a; i <= b; i++) for (let j = c; j <= d; j++) { const l = this.grid.get(i * 64 + j); if (l) for (const o of l) if (!o.gone && (o.x - x) ** 2 + (o.z - z) ** 2 < q) f(o); } }
 
@@ -155,7 +157,8 @@ export class World {
   }
   seekFood2(c) { return this.rng.chance(0.5) ? this.seekFood(c) : false; }
   mate(c) {
-    const p = c.p;    let best = null, bs = 0; const full = this.creatures.length + this.due, crowd = c.p.hunter ? 0 : Math.max(clamp((full - 66) / (CROWD - 66)), clamp(((c.kin ?? 0) - 26) / 34)); if (this.rng.next() < crowd ** 0.6 || full >= CROWD || this.fertile <= 0) return null;
+    const p = c.p; if (p.hunter && this.creatures.length - this.packs < (this.packs + 1) * 8) return null; // hunters only raise young while there is plenty to eat
+       let best = null, bs = 0; const full = this.creatures.length + this.due, crowd = c.p.hunter ? 0 : Math.max(clamp((full - 66) / (CROWD - 66)), clamp(((c.kin ?? 0) - 26) / 34)); if (this.rng.next() < crowd ** 0.6 || full >= CROWD || this.fertile <= 0) return null;
     this.around(c.x, c.z, 24, (o) => { if (o.sex === c.sex || o.age < GROWN || o.age > o.life * 0.86 || o.cool > 0 || o.preg || o.energy < 0.5 || o.dying != null || o.held || o.act === 'flee' || o.act === 'sleep' || (o.act === 'court' && o.goal?.id !== c.id)) return; const few = p.hunter ? this.packs < 9 : this.creatures.length < 14; if (!few && (o.mom && (o.mom === c.mom || o.mom === c.id) || c.mom === o.id || o.dad && (o.dad === c.dad || o.dad === c.id) || c.dad === o.id)) return; const a = apart(o.g, c.g); if (a > KIN) return; const s = (0.5 + o.energy + 0.4 * o.p.horns + 0.3 * o.p.tail - a * 5) / (6 + Math.sqrt(near2(o, c))); if (s > bs) { bs = s; best = o; } }); return best;
   }
 
@@ -178,8 +181,10 @@ export class World {
     if (c.act !== 'sleep') c.huddle = 0;
     // moving
     const h0 = L.height(c.x, c.z), can = p.swim > 0.4 || c.p.legLen * p.scale * sc > -h0 * 1.15 && h0 > -0.6; c.swim = h0 < -0.22 - p.legLen * p.scale * sc * 0.35;
+    // room for each other: two soft circles, one at the shoulders and one at the hips, so nobody stands inside a neighbor
+    { const e = 0.36 * p.scale * sc, fx = Math.sin(c.h) * e, fz = Math.cos(c.h) * e; let mx = 0, mz = 0; this.around(c.x, c.z, 2.4, (o) => { if (o === c || o.dying != null || o.held) return; const os = o.p.scale * lerp(0.34, 1, clamp(o.age / GROWN)), q = 0.4 * (p.scale * sc + os) * (c.act === 'sleep' ? 0.85 : 1), oe = 0.36 * os, ox = Math.sin(o.h) * oe, oz = Math.cos(o.h) * oe; for (const u of [1, -1]) for (const v of [1, -1]) { const dx = c.x + fx * u - o.x - ox * v, dz = c.z + fz * u - o.z - oz * v, d = Math.sqrt(dx * dx + dz * dz) + 0.01; if (d < q) { const m = (q - d) * 0.14; mx += (dx / d) * m; mz += (dz / d) * m; } } }); if (mx || mz) { const nx = clamp(c.x + clamp(mx, -0.09, 0.09), -62, 62), nz = clamp(c.z + clamp(mz, -0.09, 0.09), -62, 62); if (L.height(nx, nz) > Math.min(h0, 0) - 0.2) { c.x = nx; c.z = nz; } } }
     if (want > 0 && tx !== null) {
-      let a = Math.atan2(tx - c.x, tz - c.z), sep = 0; this.around(c.x, c.z, 1.6, (o) => { if (o === c) return; const d = Math.sqrt(near2(o, c)) + 0.01, q = 0.55 * (p.scale * sc + o.p.scale * lerp(0.34, 1, clamp(o.age / GROWN))); if (d < q) { const m = (q - d) * 0.35; c.x += ((c.x - o.x) / d) * m * 0.4; c.z += ((c.z - o.z) / d) * m * 0.4; sep = 1; } }); void sep;
+      let a = Math.atan2(tx - c.x, tz - c.z);
       if (!this.dry(c, a, 1.3 + want * 0.25, can)) { const s = (c.id + Math.floor(c.at / 5)) % 2 ? 1 : -1; for (const o of [0.5, -0.5, 1, -1, 1.5, -1.5, 2.1, -2.1, 2.7]) if (this.dry(c, a + o * s, 1.3, can)) { a += o * s; break; } }
       const da = wrap(a - c.h), rate = (want > walk * 1.5 ? 5.5 : 3.6) * dt; c.h = wrap(c.h + clamp(da, -rate, rate)); if (Math.abs(da) > 1.2) want *= 0.35;
     } else want = 0;
