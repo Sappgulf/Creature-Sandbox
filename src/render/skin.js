@@ -86,7 +86,7 @@ void main() {
     c *= 0.75 + 0.25 * smoothstep(0.95, 0.3, e.y + 0.25); float hi = smoothstep(0.24, 0.17, length(q - vec2(-0.26, 0.34))) + 0.6 * smoothstep(0.13, 0.08, length(q - vec2(0.24, -0.26))); 
     float blink = g6.x, mood = g6.y, up = mix(0.93, -0.3, blink) - abs(mood) * 0.12 + (mood < 0.0 ? mood * -0.5 * e.x * -1.0 : 0.0) , lo = mix(-1.05, -0.3, blink) + max(0.0, mood) * 0.34 - 0.2 * e.x * e.x * max(0.0, mood); up -= 0.18 * e.x * e.x;
     float lid = max(smoothstep(up - 0.03, up + 0.03, e.y), smoothstep(lo + 0.03, lo - 0.03, e.y)), edge = smoothstep(0.12, 0.0, abs(e.y - up)) ;
-    vec3 L = lit(mix(c, vec3(0.05), edge * 0.5), n, v, vP, 1.0, 0.6, shadeAt(vP, n, 0.05)); L += hi * (0.35 + uSunC * 0.35 + uSky * 0.5) * (1.0 - lid); vec3 sk = lit(g0.rgb * 0.82, n, v, vP, 0.9, 0.5, shadeAt(vP, n, 0.05)); L = mix(L, sk, lid);
+    vec3 L = lit(mix(c, vec3(0.05), edge * 0.5), n, v, vP, 1.0, 0.6, shadeAt(vP, n, 0.05)); L += hi * (0.35 + uSunC * 0.35 + uSky * 0.5) * (1.0 - lid); if (lid > 0.0) { float a0, a1; vec3 k = coat(a0, a1) * 0.93; k = mix(k, k * 0.22, smoothstep(0.13, 0.05, abs(e.y - up + 0.02)) * smoothstep(0.95, 0.8, abs(e.x)) * smoothstep(0.6, 0.9, blink)); L = mix(L, lit(k * k, n, v, vP, 0.92, 0.5, shadeAt(vP, n, 0.05)), lid); }
     L += g4.w > 0.5 && g4.w < 1.5 ? g5.rgb * 0.25 * uNight : vec3(0.0); gl_FragColor = vec4(haze(L, vP, vD), 1.0); return;
   }
   c = coat(glow, gloss); float bare = 0.0;
