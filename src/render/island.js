@@ -1,0 +1,111 @@
+// The ground, the sea and the grass, all drawn from the same few maps the
+// simulation keeps, so what you see is what the creatures live on.
+import * as THREE from 'three';
+import { U, LIGHT } from './light.js';
+import { HN, GN, SIZE } from '../sim/land.js';
+
+U.uZone = { value: null }; U.uST = { value: 0 }; U.uSpring = { value: 0 }; U.uAutumn = { value: 0 }; U.uBrush = { value: new THREE.Vector4(0, 0, 0, 0) }; U.uBrushC = { value: new THREE.Color(1, 1, 1) }; U.uView = { value: 0 }; U.uEye = { value: new THREE.Vector3() };
+
+const FN = (HN - 1) * 2 + 1; // the drawn land is twice as fine as the one the animals walk on
+export const MAPS = /* glsl */ `
+uniform sampler2D uLand, uField, uZone, uTint; uniform float uST, uSpring, uAutumn, uSize;
+float hAt(vec2 p) { return texture2D(uLand, ((p + 64.0) * 2.0 + 0.5) / ${FN}.0).r; }
+vec3 nAt(vec2 p) { float e = 0.8; return normalize(vec3(hAt(p - vec2(e, 0.0)) - hAt(p + vec2(e, 0.0)), 2.0 * e, hAt(p - vec2(0.0, e)) - hAt(p + vec2(0.0, e)))); }
+vec4 fieldAt(vec2 p) { return texture2D(uField, (p + 64.0) / 128.0); }
+vec4 zoneAt(vec2 p) { return texture2D(uZone, (p + 64.0) / 128.0); }
+float tempAt(vec4 f) { return f.a * 2.4 - 1.2 + uST; }
+float snowAt(vec4 f, vec2 p) { float pt = sin(p.x * 0.41 + sin(p.y * 0.33) * 1.7) * sin(p.y * 0.37 + sin(p.x * 0.29) * 2.0); return smoothstep(-0.2, -0.46, tempAt(f) - 0.34 * smoothstep(0.05, 0.7, pt) * smoothstep(0.0, -0.3, f.a * 2.4 - 1.2) * smoothstep(0.45, 0.1, uST)); }
+`;
+const GROUND = /* glsl */ `
+// colours are written the way a painter sees them and squared for the light
+vec3 grassCol(vec4 z, float n, float m) { float md = max(0.0, 1.0 - z.x - z.y - z.z - z.w); vec3 c = md * mix(vec3(0.45, 0.58, 0.31), vec3(0.63, 0.68, 0.36), n) + z.x * mix(vec3(0.43, 0.51, 0.43), vec3(0.62, 0.62, 0.5), n) + z.y * mix(vec3(0.34, 0.47, 0.29), vec3(0.47, 0.55, 0.31), n) + z.z * mix(vec3(0.78, 0.7, 0.4), vec3(0.86, 0.77, 0.46), n) + z.w * mix(vec3(0.36, 0.52, 0.38), vec3(0.5, 0.61, 0.4), n);
+  c = mix(c, mix(c, vec3(0.78, 0.6, 0.3), 0.4), uAutumn * (1.0 - z.z) * (1.0 - z.w * 0.75)); c = mix(c, c * vec3(0.94, 1.07, 0.9), uSpring); return c * (0.9 + 0.2 * m); }
+vec3 soilCol(vec4 z, float n) { float md = max(0.0, 1.0 - z.x - z.y - z.z - z.w); return (md * vec3(0.6, 0.48, 0.35) + z.x * vec3(0.56, 0.52, 0.48) + z.y * vec3(0.47, 0.35, 0.25) + z.z * mix(vec3(0.93, 0.78, 0.54), vec3(0.88, 0.66, 0.42), n) + z.w * vec3(0.42, 0.37, 0.28)) * (0.88 + 0.24 * n); }
+`;
+const VT = /* glsl */ `${MAPS} attribute vec2 iT; varying vec3 vP; varying float vD; varying vec3 vN2; void main() { vec3 p = position; p.xz += iT; vec2 q = clamp(p.xz, vec2(-64.0), vec2(64.0)); p.y = hAt(q); vP = p; vN2 = nAt(q); vec4 m = viewMatrix * vec4(p, 1.0); vD = -m.z; gl_Position = projectionMatrix * m; }`;
+const FT = /* glsl */ `${LIGHT}${MAPS}${GROUND}
+varying vec3 vP; varying float vD; varying vec3 vN2; uniform vec4 uBrush; uniform vec3 uBrushC; uniform float uView; uniform sampler2D uSplat;
+void main() {
+  vec2 p = vP.xz; vec4 a = texture2D(uNoise, p / 14.0), b = texture2D(uNoise, p / 4.3), c0 = texture2D(uNoise, p / 1.7); vec4 f = fieldAt(p), z = zoneAt(p); vec3 n = normalize(vN2); float h = vP.y, slope = 1.0 - n.y;
+  float n1 = a.r * 0.6 + b.g * 0.4; vec3 soil = soilCol(z, n1), g = grassCol(z, n1, b.r);
+  float ripple = sin((p.x * 0.8 + p.y * 1.7 + a.r * 7.0) * 2.2) * 0.5 + 0.5; soil = mix(soil, soil * (0.94 + 0.1 * ripple), z.z);
+  float bio = f.r * 1.7 - f.b * 0.42; float k = smoothstep(0.06, 0.34, bio + (b.g - 0.5) * 0.34 + (c0.b - 0.5) * 0.2); vec3 c = mix(soil, g, k);
+  float beach = smoothstep(0.46, 0.2, h + (n1 - 0.5) * 0.3) * (1.0 - z.w * 0.8); c = mix(c, mix(vec3(0.93, 0.84, 0.64), vec3(0.87, 0.75, 0.54), b.r), beach); c = mix(c, mix(vec3(0.45, 0.4, 0.28), vec3(0.4, 0.46, 0.27), b.g), z.w * smoothstep(0.32, 0.02, h + (n1 - 0.5) * 0.25) * 0.75);
+  { float gr = smoothstep(0.72, 0.8, c0.a * 0.5 + c0.g * 0.5) * (1.0 - k * (1.0 - beach)); c *= 1.0 - 0.16 * gr; float fine = texture2D(uNoise, p / 0.62).b; c *= 0.93 + 0.14 * fine; float rp = sin(h * 46.0 + (a.g - 0.5) * 9.0 + (b.r - 0.5) * 4.0); c *= 1.0 + beach * 0.045 * rp; c = mix(c, c * vec3(1.06, 1.02, 0.92), smoothstep(0.4, 0.7, b.a) * 0.6); }
+  float rock = smoothstep(0.13, 0.27, slope + (b.r - 0.5) * 0.12 + z.x * 0.03); vec3 rc = mix(vec3(0.52, 0.5, 0.5), vec3(0.67, 0.62, 0.57), b.g) * (0.82 + 0.3 * c0.r); rc = mix(rc, rc * vec3(1.18, 0.95, 0.76), z.z); c = mix(c, rc, rock);
+  { float sc = z.x * smoothstep(0.48, 0.62, a.g * 0.65 + b.b * 0.35) * (1.0 - beach); float st = c0.a * 0.55 + texture2D(uNoise, p / 0.9).g * 0.45; vec3 pc = mix(vec3(0.46, 0.46, 0.5), vec3(0.7, 0.68, 0.68), smoothstep(0.35, 0.65, st)); c = mix(c, pc, sc * 0.85); }
+  float leafy = z.y * uAutumn * smoothstep(0.5, 0.75, c0.g); c = mix(c, vec3(0.8, 0.42, 0.16), leafy * 0.6 * (1.0 - rock));
+  float s = snowAt(f, p); s = smoothstep(0.22, 0.6, s + (n1 - 0.5) * 0.5 - rock * 0.35 * smoothstep(0.2, 0.36, slope)); vec3 sc = mix(vec3(0.85, 0.89, 0.96), vec3(0.74, 0.82, 0.95), smoothstep(0.3, 0.75, b.r) * 0.8 + 0.2 * smoothstep(0.4, 0.7, a.g)); float tr = smoothstep(0.18, 0.6, f.b); sc *= 1.0 - tr * 0.13;
+  float wetln = smoothstep(0.24, 0.0, h) * 0.38 + uWet * 0.22 * (1.0 - s); c *= 1.0 - wetln; c = mix(c, sc, s);
+  // little bumps so the light catches the ground
+  vec2 e = vec2(0.02, 0.0); float bh = b.b; vec3 bn = normalize(n + vec3(bh - texture2D(uNoise, p / 4.3 + e).b, 0.0, bh - texture2D(uNoise, p / 4.3 + e.yx).b) * (0.9 - 0.5 * s));
+  float sh = shadeAt(vP, n, 0.03); vec3 v = normalize(cameraPosition - vP); float ao = 0.86 + 0.14 * smoothstep(0.2, 0.7, a.g);
+  vec3 L = lit(c * c, bn, v, vP, ao, 0.12, sh); vec3 hv = normalize(uSun + v); L += uSunC * sh * (s * step(0.988, h_(floor(p * 85.0))) * smoothstep(22.0, 8.0, vD) * 0.9 * pow(max(dot(hv, bn), 0.0), 6.0) + wetln * 0.25 * pow(max(dot(hv, bn), 0.0), 30.0));
+  if (h < 0.0) { float cs = texture2D(uNoise, p / 5.0 + uTime * 0.02).g * texture2D(uNoise, p / 4.1 - uTime * 0.017).b; L *= 1.0 + smoothstep(0.16, 0.42, cs) * 0.9 * smoothstep(-3.0, -0.2, h) * smoothstep(0.0, -0.25, h); }
+  if (uView > 0.5) { float t = tempAt(f), gr = f.r; vec3 o = uView < 1.5 ? (t < 0.0 ? mix(vec3(0.95, 0.95, 0.9), vec3(0.18, 0.42, 0.92), clamp(-t * 1.5, 0.0, 1.0)) : mix(vec3(0.95, 0.95, 0.9), vec3(0.95, 0.3, 0.12), clamp(t * 1.5, 0.0, 1.0))) : mix(vec3(0.75, 0.4, 0.2), vec3(0.2, 0.8, 0.3), smoothstep(0.02, 0.6, gr)); L = mix(L, o * o * (0.35 + dot(L, vec3(0.5))), 0.72); }
+  if (uBrush.w > 0.0) { float d = length(p - uBrush.xy), R = uBrush.z; float ring = smoothstep(0.13, 0.03, abs(d - R)) + smoothstep(R, 0.0, d) * 0.16; float dash = step(0.35, fract(atan(p.y - uBrush.y, p.x - uBrush.x) * 5.1 + uTime * 0.35)); L += uBrushC * (smoothstep(0.13, 0.03, abs(d - R)) * dash + smoothstep(R, 0.0, d) * 0.16) * uBrush.w; ring; }
+  gl_FragColor = vec4(haze(L, vP, vD), 1.0);
+}`.replace('void main() {', 'float h_(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }\nvoid main() {');
+
+const VS = /* glsl */ `varying vec3 vP; varying float vD; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; vec4 m = viewMatrix * w; vD = -m.z; gl_Position = projectionMatrix * m; }`;
+const FS = /* glsl */ `${LIGHT}${MAPS}
+varying vec3 vP; varying float vD;
+void main() {
+  vec2 p = vP.xz; float inside = step(max(abs(p.x), abs(p.y)), 63.9), far1 = smoothstep(52.0, 63.0, max(abs(p.x), abs(p.y))), h = mix(inside > 0.5 ? hAt(p) : -5.0, -5.0, far1), d = -h; if (d < -0.12) discard;
+  vec4 a = texture2D(uNoise, p / 9.0 + vec2(uTime * 0.012, uTime * 0.008)), b = texture2D(uNoise, p / 6.1 - vec2(uTime * 0.01, uTime * 0.015)), c = texture2D(uNoise, p / 2.3 + vec2(-uTime * 0.03, uTime * 0.022)); vec4 f = fieldAt(p); float marsh = zoneAt(p).w * inside * (1.0 - far1);
+  float dist = clamp(vD / 90.0, 0.0, 1.0); vec3 n = normalize(vec3((a.g + b.b - 1.0) * 0.34 + (c.g - 0.5) * 0.2, 1.0 + dist * 2.0, (a.b + b.g - 1.0) * 0.34 + (c.b - 0.5) * 0.2)); vec3 v = normalize(cameraPosition - vP);
+  vec3 sh1 = mix(vec3(0.36, 0.78, 0.74), vec3(0.23, 0.42, 0.33), marsh), dp = mix(vec3(0.05, 0.4, 0.6), vec3(0.08, 0.21, 0.23), marsh); float k = 1.0 - exp(-max(d, 0.0) * mix(0.62, 3.0, marsh)); vec3 col = mix(sh1 * sh1, dp * dp, k);
+  float s = shadeAt(vP, vec3(0.0, 1.0, 0.0), 0.0) * cloudAt(p); vec3 L = col * (uSunC * (0.35 + 0.65 * s) * 0.6 + uSky * 0.85); float fr = 0.03 + 0.97 * pow(1.0 - max(dot(n, v), 0.0), 5.0); fr = max(fr, marsh * (0.42 + 0.35 * pow(1.0 - max(v.y, 0.0), 2.0))); vec3 rf = reflect(-v, n); rf.y = abs(rf.y); vec2 rq = rf.xz / (0.16 + rf.y); float cl = smoothstep(0.46, 0.72, texture2D(uNoise, rq * 0.11 + uTime * 0.0011).a * 0.62 + texture2D(uNoise, rq * 0.32 + uTime * 0.0016).r * 0.38) * smoothstep(0.02, 0.25, rf.y); L = mix(L, mix(mix(uFog * 0.62, uSky * 1.05, smoothstep(0.0, 0.5, rf.y)), uSunC * 0.3 + uSky * 0.6, cl * 0.75) * mix(vec3(1.0), vec3(0.78, 1.08, 1.12), marsh), fr * 0.72);
+  vec3 hv = normalize(uSun + v); float sp = pow(max(dot(n, hv), 0.0), 260.0); L += uSunC * s * sp * 3.0;
+  float w = d + (a.r - 0.5) * 0.22 + 0.06 * sin(uTime * 0.9 + a.g * 6.0); float foam = smoothstep(0.13, 0.03, w) + smoothstep(0.035, 0.0, abs(w - 0.3 - 0.12 * sin(uTime * 0.7 + b.r * 5.0))) * 0.55 * smoothstep(0.35, 0.6, c.r + 0.2); foam *= 1.0 - marsh * 0.8; float al = mix(mix(0.42, 0.16, marsh), 0.97, smoothstep(0.0, mix(1.9, 0.34, marsh), d)); L += marsh * uSunC * 0.1 * smoothstep(0.05, 0.0, abs(d - 0.035 + (c.r - 0.5) * 0.05)); 
+  float ice = snowAt(f, p) * (1.0 - smoothstep(0.0, 0.6, far1)) * inside * smoothstep(3.4, 1.0, d + (a.r - 0.5) * 2.0) * step(0.3, snowAt(f, p)); vec3 ic = mix(vec3(0.72, 0.86, 0.94), vec3(0.95, 0.97, 1.0), smoothstep(0.4, 0.7, a.r)); ic = mix(ic, vec3(0.6, 0.78, 0.9), smoothstep(0.03, 0.0, abs(b.r - 0.5)) * 0.6); L = mix(L, lit(ic * ic, vec3(0.0, 1.0, 0.0), v, vP, 1.0, 0.0, s), ice * 0.93); al = max(al, ice * 0.96); foam *= 1.0 - ice;
+  L = mix(L, (uSunC * (0.3 + 0.7 * s) * 0.5 + uSky) * 0.86, clamp(foam, 0.0, 1.0) * 0.85); al = max(al, clamp(foam, 0.0, 1.0) * 0.9); gl_FragColor = vec4(haze(L, vP, vD), al * smoothstep(-0.12, 0.02, d));
+}`;
+
+/** One tuft repeated many times around the point you look at. */
+function tuft(blades) { const pos = [], idx = [], r = (i) => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }; for (let b = 0; b < blades; b++) { const a = r(b) * 6.283, d = Math.sqrt(r(b + 50)) * 0.5, x = Math.cos(a) * d, z = Math.sin(a) * d, t = r(b + 90) * 6.283, w = 0.5, i = pos.length / 4, q = r(b + 130); const C = Math.cos(t) * w, S = Math.sin(t) * w; const P = (u, y) => pos.push(x, z, y, 0); void P; for (const [u, y] of [[-1, 0], [1, 0], [-0.75, 0.55], [0.75, 0.55], [0, 1]]) pos.push(x, z, y, q, C * u, S * u, Math.cos(t + 1.57), Math.sin(t + 1.57)); void i; const o = b * 5; idx.push(o, o + 1, o + 2, o + 1, o + 3, o + 2, o + 2, o + 3, o + 4); } return { data: new Float32Array(pos), idx }; }
+const VG = /* glsl */ `${MAPS}${GROUND}
+attribute vec4 aA, aB; attribute vec2 aC; attribute vec3 iC; uniform float uTime, uWind, uSpan, uD0; uniform sampler2D uNoise; varying vec3 vP, vN, vC; varying float vD, vT;
+float h1(vec2 p) { p = fract(p * vec2(0.1031, 0.1137)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
+void main() {
+  vec2 cell = iC.xy + aC * iC.z; vec2 e2 = mod(cell, 2.0), e4 = mod(cell, 4.0), e8 = mod(cell, 8.0); float rk = dot(e8, e8) < 0.5 ? 3.0 : dot(e4, e4) < 0.5 ? 2.0 : dot(e2, e2) < 0.5 ? 1.0 : 0.0; float r1 = h1(cell + 91.7), r2 = h1(cell.yx + 17.3); vec2 p = (cell + (vec2(r1, r2) - 0.5) * exp2(rk)) * uSpan;
+  gl_Position = vec4(0.0, 0.0, -9.0, 1.0); vP = vN = vC = vec3(0.0); vD = vT = 0.0; float h = hAt(p), far = distance(cameraPosition, vec3(p.x, h, p.y)) / uD0, edge = smoothstep(1.0, 0.72, far * exp2(-rk)); if (h < 0.2 || edge < 0.01) return; float wide = max(uSpan / 0.3, 0.6) * max(1.0, far * 1.45);
+  vec4 f = fieldAt(p), z = zoneAt(p); float sn = snowAt(f, p); vec3 n = nAt(p); float nz = texture2D(uNoise, p / 14.0).r * 0.6 + texture2D(uNoise, p / 4.3).g * 0.4;
+  float bio = f.r * 1.5 - f.b * 0.36; bio -= z.x * 0.9 * smoothstep(0.47, 0.6, texture2D(uNoise, p / 14.0).g * 0.65 + texture2D(uNoise, p / 4.3).b * 0.35); float on = smoothstep(0.08, 0.3, bio + (r1 - 0.5) * 0.28) * smoothstep(0.2, 0.38, h) * step(1.0 - n.y, 0.17) * edge; float tall = mix(0.1, 0.36, clamp(bio, 0.0, 1.0)) * (0.65 + 0.7 * r2) * (1.0 + z.w * 0.5 - z.x * 0.25) * (1.0 - sn * 0.3); on *= step(sn * 0.94, r2); if (on < 0.02) return;
+  float flower = step(0.94 - 0.035 * uSpring + 0.05 * (z.z + z.w), r1) * (1.0 - sn) * smoothstep(0.35, 0.6, f.r) * (1.0 - uAutumn * 0.8) * step(aA.w, 0.24); tall *= 1.0 + flower * 0.35;
+  vec2 bp = p + aA.xy * 0.45 * wide; float y = aA.z; float gust = texture2D(uNoise, p / 34.0 - vec2(uTime * 0.045, uTime * 0.02)).r; vec2 bend = vec2(0.75, 0.35) * (gust * 0.7 - 0.12 + 0.1 * sin(uTime * 2.6 + r1 * 6.28 + p.x)) * uWind + (vec2(aA.w, fract(aA.w * 7.3)) - 0.5) * 0.9;
+  float bw = 0.03 * wide * (1.0 + flower * y * 2.6) * (0.7 + 0.6 * aA.w); vec3 w = vec3(bp.x + aB.x * bw, 0.0, bp.y + aB.y * bw); w.y = hAt(bp) - 0.03 + y * tall * on; w.xz += bend * y * y * tall * on;
+  vec3 col = grassCol(z, nz, texture2D(uNoise, p / 4.3).r); col *= mix(0.74, 1.1, y); col = mix(col, vec3(0.9, 0.83, 0.5), 0.3 * r2 * y * (1.0 - z.w)); vec3 fc = r2 < 0.25 ? vec3(1.0, 0.95, 0.93) : r2 < 0.5 ? vec3(1.0, 0.8, 0.28) : r2 < 0.72 ? vec3(0.93, 0.55, 0.72) : vec3(0.68, 0.6, 0.95); col = mix(col, fc, flower * smoothstep(0.7, 0.95, y)); col = mix(col, vec3(0.84, 0.89, 0.97), sn * smoothstep(0.2, 0.9, y) * 0.85);
+  vC = col; vT = y; vN = normalize(mix(n, vec3(aB.z, 0.4, aB.w), 0.28)); vP = w; vec4 m = viewMatrix * vec4(w, 1.0); vD = -m.z; gl_Position = projectionMatrix * m;
+}`;
+const FG = /* glsl */ `${LIGHT} varying vec3 vP, vN, vC; varying float vD, vT; void main() { vec3 v = normalize(cameraPosition - vP), n = normalize(vN); float sh = shadeAt(vP, vec3(0.0, 1.0, 0.0), 0.05); vec3 L = lit(vC * vC, n, v, vP, 0.55 + 0.45 * vT, 0.35, sh); L += vC * vC * uSunC * sh * pow(max(dot(-v, uSun), 0.0), 3.0) * 0.8 * vT; gl_FragColor = vec4(haze(L, vP, vD), 1.0); }`;
+
+const CH = 8, SPAN = 0.17, TILE = 8.25;
+export class Island {
+  constructor(scene) {
+    this.sp = new THREE.Sphere(); this.scene = scene; const half = new Uint16Array(FN * FN); this.half = half; this.fine = new Float32Array(FN * FN); this.tmp = new Float32Array(FN * FN); const tex = (d, n, f, t) => { const x = new THREE.DataTexture(d, n, n, f, t); x.minFilter = x.magFilter = THREE.LinearFilter; x.needsUpdate = true; return x; };
+    U.uLand.value = tex(half, FN, THREE.RedFormat, THREE.HalfFloatType); this.field = new Uint8Array(GN * GN * 4); U.uField.value = tex(this.field, GN, THREE.RGBAFormat, THREE.UnsignedByteType); this.zone = new Uint8Array(GN * GN * 4); U.uZone.value = tex(this.zone, GN, THREE.RGBAFormat, THREE.UnsignedByteType);
+    const g = new THREE.InstancedBufferGeometry(), pl = new THREE.PlaneGeometry(TILE, TILE, 16, 16).rotateX(-Math.PI / 2); g.setAttribute('position', pl.attributes.position); g.setIndex(pl.index); this.tiles = new THREE.InstancedBufferAttribute(new Float32Array(512), 2); this.tiles.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iT', this.tiles); this.ground = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: U, vertexShader: VT, fragmentShader: FT })); this.ground.frustumCulled = false; scene.add(this.ground);
+    this.sea = new THREE.Mesh(new THREE.CircleGeometry(700, 64).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms: U, vertexShader: VS, fragmentShader: FS, transparent: true, depthWrite: false })); this.sea.renderOrder = 5; scene.add(this.sea); this.version = -1; this.setGrass(100);
+  }
+  /** n: how much grass, 100 = the full field. */
+  setGrass(n) {
+    if (this.grass) { this.scene.remove(this.grass); this.grass.geometry.dispose(); this.grass.material.dispose(); this.grass = null; } this.count = n; if (!n) return; const { data, idx } = tuft(n < 60 ? 5 : 6), V = data.length / 8, all = new Float32Array(V * 10 * CH * CH), ix = new Uint16Array(idx.length * CH * CH);
+    for (let k = 0; k < CH * CH; k++) { for (let i = 0; i < V; i++) { const o = (k * V + i) * 10; for (let q = 0; q < 8; q++) all[o + q] = data[i * 8 + q]; all[o + 8] = k % CH; all[o + 9] = Math.floor(k / CH); } for (let i = 0; i < idx.length; i++) ix[k * idx.length + i] = idx[i] + k * V; }
+    const g = new THREE.InstancedBufferGeometry(), b = new THREE.InterleavedBuffer(all, 10); g.setAttribute('aA', new THREE.InterleavedBufferAttribute(b, 4, 0)); g.setAttribute('aB', new THREE.InterleavedBufferAttribute(b, 4, 4)); g.setAttribute('aC', new THREE.InterleavedBufferAttribute(b, 2, 8)); g.setAttribute('position', new THREE.InterleavedBufferAttribute(b, 3, 0)); g.setIndex(new THREE.BufferAttribute(ix, 1)); this.patch = new THREE.InstancedBufferAttribute(new Float32Array(3 * 900), 3); this.patch.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iC', this.patch); g.instanceCount = 0;
+    this.d0 = 15 * Math.sqrt(n / 100); this.grass = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { ...U, uSpan: { value: SPAN }, uD0: { value: this.d0 } }, vertexShader: VG, fragmentShader: FG, side: THREE.DoubleSide })); this.grass.frustumCulled = false; this.scene.add(this.grass);
+  }
+  /** Send only the ground and grass that the camera can see: fine tufts close by, wider ones further off. */
+  view(eye, fr, land) {
+    const T = this.tiles, S = this.sp; let n = 0; for (let j = 0; j < 16; j++) for (let i = 0; i < 16; i++) { const x = (i - 7.5) * TILE, z = (j - 7.5) * TILE; S.center.set(x, 2.5, z); S.radius = TILE * 0.71 + 5; if (fr.intersectsSphere(S)) T.setXY(n++, x, z); } T.clearUpdateRanges(); T.addUpdateRange(0, n * 2); T.needsUpdate = true; this.ground.geometry.instanceCount = n;
+    if (!this.grass) return; const P = this.patch, w = CH * SPAN; let m = 0;
+    const go = (ix, iz, l) => { const st = 2 ** l, sz = w * st, x = (ix * SPAN) + sz / 2, z = (iz * SPAN) + sz / 2, h = land.height(Math.max(-63.9, Math.min(63.9, x)), Math.max(-63.9, Math.min(63.9, z))), r = sz * 0.75 + 0.7; if (h < -0.35 * sz - 0.3) return; S.center.set(x, h, z); S.radius = r + sz * 0.3; if (!fr.intersectsSphere(S)) return; const d = Math.hypot(eye.x - x, eye.y - h, eye.z - z) - S.radius; if (l && d < this.d0 * 2 ** (l - 1)) { const q = CH * st / 2; go(ix, iz, l - 1); go(ix + q, iz, l - 1); go(ix, iz + q, l - 1); go(ix + q, iz + q, l - 1); return; } if (d > this.d0 * 8 || m >= 900) return; P.setXYZ(m++, ix, iz, st); };
+    const R = Math.ceil(64 / (w * 8)); for (let j = -R; j < R; j++) for (let i = -R; i < R; i++) go(i * CH * 8, j * CH * 8, 3); P.clearUpdateRanges(); P.addUpdateRange(0, m * 3); P.needsUpdate = true; this.grass.geometry.instanceCount = m;
+  }
+  sync(land, st, snap = false) {
+    if (land.version !== this.version || snap) { this.version = land.version; this.smooth(land.h); U.uLand.value.needsUpdate = true; for (let k = 0; k < GN * GN; k++) for (let q = 0; q < 4; q++) this.zone[k * 4 + q] = land.zone[k * 5 + q + 1] * 255; U.uZone.value.needsUpdate = true; }
+    const F = this.field, m = snap ? 1 : 0.25; for (let k = 0; k < GN * GN; k++) { const o = k * 4, a = (v, i) => { const t = v * 255, c = F[o + i], d = (t - c) * m; F[o + i] = Math.abs(d) < 1 && Math.abs(t - c) >= 1 ? c + Math.sign(d) : c + d; }; a(land.grass[k], 0); a(land.wet[k], 1); a(land.trod[k], 2); a((land.baseT(k) + 1.2) / 2.4, 3); } U.uField.value.needsUpdate = true; U.uST.value = st;
+  }
+  smooth(h) { const F = this.fine, T = this.tmp, N = FN, H = HN; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = i >> 1, b = j >> 1, c = Math.min(H - 1, a + (i & 1)), d = Math.min(H - 1, b + (j & 1)); F[j * N + i] = (h[b * H + a] + h[b * H + c] + h[d * H + a] + h[d * H + c]) / 4; } for (let k = 0; k < 2; k++) { for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const o = j * N + i; T[o] = i && i < N - 1 ? (F[o - 1] + 2 * F[o] + F[o + 1]) / 4 : F[o]; } for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const o = j * N + i; F[o] = j && j < N - 1 ? (T[o - N] + 2 * T[o] + T[o + N]) / 4 : T[o]; } } for (let i = 0; i < F.length; i++) this.half[i] = THREE.DataUtils.toHalfFloat(F[i]); }
+}
+void SIZE;

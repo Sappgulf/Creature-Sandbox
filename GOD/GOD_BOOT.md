@@ -1,3 +1,0 @@
-# GOD BOOT
-
-Read GOD/GOD/START.md

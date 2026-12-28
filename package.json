@@ -1,75 +1,24 @@
 {
   "name": "creature-sandbox",
-  "version": "2.0.0",
-  "description": "Creature simulation with genetic evolution, predator-prey dynamics, and real-time analytics",
+  "version": "3.0.0",
+  "description": "Raise a family of creatures on a small island and see what they become.",
   "type": "module",
+  "private": true,
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:twin": "vite build --config twin.config.js",
     "preview": "vite preview",
-    "test": "node scripts/save-system.test.mjs && node scripts/core-modules.test.mjs && node scripts/regression-fixes.test.mjs && node scripts/reboot-experience.test.mjs && node scripts/creature-presentation.test.mjs && node scripts/scenario-contract.test.mjs && node scripts/e2e-journey.test.mjs && node scripts/save-migration.test.mjs && node scripts/field-biology.test.mjs && node scripts/expedition-life.test.mjs && node scripts/habitat-terrain.test.mjs && node scripts/field-watch.test.mjs && node scripts/prop-mechanics.test.mjs && node scripts/motion-clips.test.mjs",
-    "smoke:field": "node scripts/field-patch-proof.mjs && node scripts/dossier-close-proof.mjs && node scripts/field-cold-start-proof.mjs && node scripts/field-station-proof.mjs && node scripts/field-lineage-proof.mjs && node scripts/field-feeding-proof.mjs && node scripts/field-scenarios-proof.mjs",
-    "smoke:browser": "node scripts/browser-smoke.mjs",
-    "smoke:browser:headed": "node scripts/browser-smoke.mjs --headed",
-    "smoke:main": "node scripts/browser-smoke.mjs --main",
-    "smoke:worker": "node scripts/browser-smoke.mjs --worker",
-    "smoke:scenarios": "node scripts/scenario-balance-smoke.mjs",
-    "smoke:realtime": "node scripts/realtime-smoke.mjs",
-    "smoke:scenarios:variance": "node scripts/scenario-balance-smoke.mjs --runs 5",
-    "smoke:menus": "node scripts/menu-interaction-proof.mjs",
-    "smoke:production": "CREATURE_SMOKE_URL=https://creature-sandbox.vercel.app CREATURE_SMOKE_REUSE_SERVER=1 CREATURE_SMOKE_OUT_DIR=output/browser-smoke-production node scripts/browser-smoke.mjs",
-    "smoke:production:vitals": "CREATURE_VITALS_URL=https://creature-sandbox.vercel.app node scripts/production-vitals-smoke.mjs",
-    "proof:release": "node scripts/release-proof.mjs",
-    "proof:release:production": "node scripts/release-proof.mjs --production",
-    "proof:vercel": "node scripts/vercel-deploy-proof.mjs",
-    "evidence:release": "node scripts/release-evidence-board.mjs",
-    "check:bundle": "node scripts/bundle-budget.mjs",
-    "test:coverage": "npm test",
-    "lint": "eslint creature-sim/src",
-    "lint:fix": "eslint creature-sim/src --fix",
-    "format": "prettier --write \"creature-sim/src/**/*.js\" \"scripts/**/*.mjs\" \"*.md\" \"docs/**/*.md\" \"AGENTS.md\"",
-    "format:check": "prettier --check \"creature-sim/src/**/*.js\" \"scripts/**/*.mjs\" \"*.md\" \"docs/**/*.md\" \"AGENTS.md\"",
-    "prepare": "husky",
-    "analyze": "vite build --mode analyze",
-    "type-check": "command -v tsc >/dev/null 2>&1 && tsc --noEmit -p jsconfig.json || echo \"type-check: tsc not installed, skipped\"",
-    "smoke:habitat": "node scripts/habitat-visual-proof.mjs"
+    "test": "node --test \"tests/*.test.mjs\""
+  },
+  "dependencies": {
+    "three": "^0.185.1"
   },
   "devDependencies": {
-    "eslint": "^10.10.0",
-    "eslint-config-prettier": "^10.1.8",
-    "globals": "^17.12.0",
-    "husky": "^9.1.7",
-    "lint-staged": "^17.5.0",
-    "playwright": "^1.63.0",
-    "prettier": "^3.9.6",
-    "rollup-plugin-visualizer": "^7.1.1",
-    "vite": "^8.2.2"
-  },
-  "keywords": [
-    "simulation",
-    "evolution",
-    "genetics",
-    "ai",
-    "ecosystem",
-    "canvas",
-    "javascript"
-  ],
-  "author": "Sappgulf",
-  "license": "MIT",
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/Sappgulf/Creature-Sandbox.git"
+    "vite": "^8.4.6"
   },
   "engines": {
     "node": ">=20"
   },
-  "lint-staged": {
-    "*.{js,mjs}": [
-      "prettier --write",
-      "eslint --fix"
-    ],
-    "*.md": [
-      "prettier --write"
-    ]
-  }
+  "license": "MIT"
 }

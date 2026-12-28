@@ -1,0 +1,21 @@
+// Your hands on the island. cost = hearts in the journey; free on an open island.
+import { KITS } from '../sim/world.js';
+export const TOOLS = [
+  { id: 'hand', name: 'Hand', icon: 'hand', tip: 'Tap an animal to meet it. Hold and drag to carry it.' },
+  { id: 'food', name: 'Plant', icon: 'bush', subs: [
+    { id: 'bush', name: 'Berry bush', icon: 'bush', cost: 2, tip: 'Berries feed everyone.' },
+    { id: 'tree', name: 'Fruit tree', icon: 'tree', cost: 3, tip: 'High fruit. Only the tall can reach it.' },
+    { id: 'root', name: 'Roots', icon: 'root', cost: 2, tip: 'Long snouts dig them up, even under snow.' }] },
+  { id: 'rain', name: 'Rain', icon: 'rain', cost: 3, r: 9, tip: 'Brings grass back and fills the bushes.' },
+  { id: 'climate', name: 'Climate', icon: 'temp', view: 1, subs: [
+    { id: 'warm', name: 'Warm it', icon: 'warm', cost: 2, r: 10, drag: 0.22, tip: 'Thin coats do well in warm places.' },
+    { id: 'cool', name: 'Cool it', icon: 'cool', cost: 2, r: 10, drag: 0.22, tip: 'Cold places favor thick coats.' }] },
+  { id: 'land', name: 'Land', icon: 'raise', subs: [
+    { id: 'raise', name: 'Raise land', icon: 'raise', cost: 2, r: 4.2, drag: 0.16, tip: 'Make a bridge or a hill.' },
+    { id: 'dig', name: 'Dig water', icon: 'dig', cost: 2, r: 4.2, drag: 0.16, tip: 'A channel keeps two groups apart.' }] },
+  { id: 'den', name: 'Shelter', icon: 'den', cost: 6, tip: 'Hunters cannot see inside, and sleepers stay warm.' },
+  { id: 'spark', name: 'Spark', icon: 'spark', cost: 5, tip: 'Tap an animal. Its next young will change more than usual.' },
+  { id: 'call', name: 'Call', icon: 'call', cost: 0, r: 26, tip: 'Everyone nearby comes to this spot.' },
+  { id: 'arrive', name: 'Invite', icon: 'arrive', cost: 12, tip: 'Bring a new family ashore.', subs: Object.entries(KITS).map(([id, k]) => ({ id: 'arrive', kit: id, name: k.name, icon: id === 'hunter' ? 'fang' : 'paw', cost: 12, face: k.base, tip: { meadow: 'Sturdy grazers. They carry a hidden star coat.', stilt: 'Tall and slim. Some carry a glow.', frost: 'Woolly and low. At home in snow.', dune: 'Small, quick and big-eared. They like it hot.', reed: 'Web-footed swimmers from the marsh.', hunter: 'Meat eaters. The herd will change because of them.' }[id] })) },
+];
+export const byTool = Object.fromEntries(TOOLS.map((t) => [t.id, t]));

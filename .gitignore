@@ -1,37 +1,4 @@
-# Dependencies
-node_modules/
-package-lock.json
-yarn.lock
-
-# Vercel
-.vercel
-
-# OS
+node_modules
+dist
+dist-twin
 .DS_Store
-Thumbs.db
-
-# IDE
-.vscode/
-.idea/
-.claude/
-.cursor/
-*.swp
-*.swo
-*~
-
-# Logs
-bundle-stats.html
-*.log
-npm-debug.log*
-output/
-.playwright-mcp/
-.playwright-cli/
-
-# Environment
-.env
-.env.local
-.env.*.local
-
-# Build
-dist/
-build/

@@ -1,0 +1,81 @@
+// Everything that grows or stands on the island, drawn many at a time.
+import * as THREE from 'three';
+import { U, LIGHT } from './light.js';
+import { flora, SHAPES, FRUIT } from '../art/flora.js';
+import { leafSheet } from '../art/leaves.js';
+import { Rng } from '../core/rng.js';
+import { PLANTS } from '../sim/world.js';
+
+const V = /* glsl */ `
+attribute vec3 aCol; attribute vec4 aExt, iPos, iMisc; attribute float iHide; uniform float uTime, uWind; varying vec3 vP, vN, vC, vL; varying vec4 vE; varying float vD, vR2, vCold, vHide;
+void main() {
+  vE = aExt; vR2 = fract(iMisc.z); { float q = clamp((uTime - abs(iHide)) / 0.4, 0.0, 1.0); vHide = iHide == 0.0 ? 0.0 : iHide > 0.0 ? q : 1.0 - q; } float c = cos(iPos.w), s = sin(iPos.w), sc = iMisc.x; vec3 p = position; float k = aExt.z, sd = aExt.w; vCold = iMisc.w; vL = position;
+  if (k > 6.5 && k < 7.5) { float g = smoothstep(aExt.x - 0.1, aExt.x + 0.06, iMisc.y); p = position - normal * 0.1 * (1.0 - g); if (g < 0.02) p = vec3(0.0, -9.0, 0.0); }
+  bool stiff = k > 5.5 && k < 6.5 || k > 9.5; float hgt = max(0.0, p.y), gust = sin(uTime * 0.9 + iPos.x * 0.24 + iPos.z * 0.17) * 0.6 + 0.4 * sin(uTime * 2.1 + iPos.x * 0.7);
+  vec3 w = vec3(p.x * c + p.z * s, p.y, -p.x * s + p.z * c) * sc; vec3 n = vec3(normal.x * c + normal.z * s, normal.y, -normal.x * s + normal.z * c); w += iPos.xyz;
+  if (!stiff) { w.xz += vec2(0.022, 0.012) * (gust + 0.35) * hgt * hgt * uWind * 0.6; if (k > 0.5 && k < 4.5 || k > 8.5) { float f = uTime * 3.4 + sd * 40.0 + w.y * 1.5; w += vec3(sin(f), sin(f * 0.83 + 1.0) * 0.7, cos(f * 0.9)) * 0.011 * uWind * (0.6 + 0.4 * gust); } }
+  vP = w; vN = normalize(n); vC = aCol; vec4 m = viewMatrix * vec4(w, 1.0); vD = -m.z; gl_Position = projectionMatrix * m;
+}`;
+const ALPHA = /* glsl */ `
+vec4 card(vec4 e, float bare) { if (e.z > 0.5 && e.z < 2.5 || e.z > 8.5 && e.z < 9.5) { vec4 t = texture2D(uLeaf, e.xy); vec2 d = fwidth(e.xy) * vec2(1024.0, 512.0); t.a *= 1.0 + max(0.0, log2(max(d.x, d.y))) * 0.09; if (e.z < 1.5 && e.w < bare) t.a = 0.0; return t; } return vec4(0.62, 0.62, 0.0, 1.0); }`;
+const F = /* glsl */ `${LIGHT}
+uniform sampler2D uLeaf; uniform float uAutumn, uWinter, uSpring; varying vec3 vP, vN, vC, vL; varying vec4 vE; varying float vD, vR2, vCold, vHide; ${ALPHA}
+void main() {
+  float dz = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+  { float hide = max(vHide * 1.2, smoothstep(2.2, 1.2, vD) * 1.25); if (hide > 0.03 && dz < hide) discard; }
+  float cold = clamp(uWinter * 0.75 + vCold * 1.4, 0.0, 1.0), k = vE.z; vec4 t = card(vE, clamp(max(uWinter, vCold * 0.4) * 1.35 - 0.2, 0.0, 1.0)); float a = clamp((t.a - 0.5) / max(fwidth(t.a), 0.08) + 0.5, 0.0, 1.0); if (a < 0.1) discard;
+  vec3 n = normalize(vN), v = normalize(cameraPosition - vP); bool leaf = k > 0.5 && k < 4.5 || k > 8.5 && k < 9.5; if (!gl_FrontFacing && !leaf) n = -n; float tone = t.r * 1.55, sn = 0.0; vec3 c = vC;
+  if (leaf) { c *= mix(0.72, 1.12, t.r) ; c = mix(c, c * vec3(1.08, 1.03, 0.86), fract(vR2 * 5.3)); }
+  if (k > 3.5 && k < 4.5) { float ax = abs(vE.x), vn = abs(fract(vE.y * 7.0 - ax * 1.4) - 0.5); c *= 1.0 + 0.2 * smoothstep(0.42, 0.5, vn) * smoothstep(1.0, 0.7, ax) + 0.25 * smoothstep(0.07, 0.02, ax) - 0.12 * smoothstep(0.75, 1.0, ax); }
+  if (k > 0.5 && k < 1.5) { vec3 au = mix(vec3(0.98, 0.72, 0.24), vec3(0.88, 0.33, 0.17), fract(vR2 * 3.7 + vE.w * 0.35)); c = mix(c, au * (0.5 + 0.65 * length(vC)) * mix(0.75, 1.15, t.r), clamp(uAutumn * 1.7 - vE.w * 0.55, 0.0, 1.0) * 0.94); float bl = uSpring * step(0.62, fract(vE.w * 7.0)) * step(0.42, vR2) * step(vR2, 0.8); c = mix(c, mix(vec3(1.0, 0.78, 0.85), vec3(1.0, 0.94, 0.92), fract(vE.w * 13.0)) * mix(0.86, 1.06, t.r) * (0.62 + 0.5 * length(vC)), bl * 0.92); }
+  if (k > 8.5 && k < 9.5) c = mix(vec3(0.36, 0.5, 0.3), c, smoothstep(0.3, 0.7, t.b)) * mix(0.75, 1.1, t.r);
+  if (k > 4.5 && k < 5.5) { float m = texture2D(uNoise, vec2(vE.w * 1.2, vL.y * 0.9)).g; c = mix(c, vec3(0.2, 0.18, 0.18), smoothstep(0.66, 0.74, texture2D(uNoise, vec2(vE.w * 0.5 + 0.1, vL.y * 3.4)).r) * 0.85); c *= 0.9 + 0.2 * m; }
+  if (k > 7.5 && k < 8.5) { float f1 = texture2D(uNoise, vec2(vE.w * 3.0 + sin(vL.y * 3.0) * 0.05, vL.y * 0.34 + vR2)).g, f2 = texture2D(uNoise, vec2(vE.w * 6.0, vL.y * 0.9)).b; float groove = smoothstep(0.34, 0.5, f1 * 0.7 + f2 * 0.3); c *= mix(0.55, 1.12, groove); n = normalize(n + (vec3(f1, 0.0, f2) - vec3(0.5, 0.0, 0.5)) * 0.5); float moss = smoothstep(0.75, 0.0, vL.y) * smoothstep(0.4, 0.62, f2) * (1.0 - smoothstep(0.2, 0.6, cold)); c = mix(c, vec3(0.36, 0.5, 0.22), moss * 0.75); }
+  if (k > 5.5 && k < 6.5 || k > 9.5 && k < 10.5) { vec4 r1 = texture2D(uNoise, vP.xz / 1.9 + vP.y * 0.31), r2 = texture2D(uNoise, vP.zy / 0.8 + vP.x * 0.2); c *= 0.78 + 0.34 * r1.g + 0.16 * (r2.b - 0.5); n = normalize(n + (vec3(r1.b, r2.g, r2.b) - 0.5) * 0.38); if (k > 9.5) c *= mix(vec3(0.86, 0.74, 0.68), vec3(1.1, 1.06, 1.0), smoothstep(0.35, 0.65, texture2D(uNoise, vec2(r1.r * 0.05, vP.y * 0.62)).g)); else { float moss = smoothstep(0.45, 0.85, n.y) * smoothstep(0.45, 0.66, r1.r) * (1.0 - smoothstep(0.1, 0.5, cold)) * step(0.3, vR2); c = mix(c, vec3(0.42, 0.55, 0.26), moss * 0.7); } }
+  if (k > 11.5 && k < 12.5) { c = mix(vec3(0.85, 0.89, 0.96), vec3(0.76, 0.83, 0.95), smoothstep(0.35, 0.7, texture2D(uNoise, vP.xz / 4.3).b)); a *= smoothstep(0.0, 0.1, vL.y); }
+  sn = smoothstep(0.12, 0.62, cold) * smoothstep(0.18, 0.72, n.y + (leaf ? (t.r - 0.5) * 0.9 : 0.0) + (texture2D(uNoise, vP.xz / 2.3).g - 0.5) * 0.4); c = mix(c, vec3(0.84, 0.89, 0.97) * mix(0.84, 1.03, t.r), (k > 6.5 && k < 7.5 ? 0.3 : k > 1.5 && k < 2.5 && vL.y < 0.9 ? 0.62 : 0.94) * sn);
+  float raw = shadeAt(vP, n, leaf ? 0.16 : 0.05), sh = leaf ? mix(0.16, 1.0, raw) : raw; vec3 L = lit(c * c, n, v, vP, 0.94, leaf ? 0.38 : 0.12, sh);
+  if (leaf) { float th = pow(max(dot(-v, uSun), 0.0), 3.0); L += c * c * vec3(1.05, 1.1, 0.55) * uSunC * (0.25 + 0.75 * raw) * (th * 0.85 + 0.07) * (1.0 - sn); }
+  float fr = pow(1.0 - max(dot(n, v), 0.0), 4.0); L += fr * uSky * 0.16; if (k > 6.5 && k < 7.5) { vec3 hv = normalize(uSun + v); L += uSunC * raw * pow(max(dot(n, hv), 0.0), 34.0) * 0.4 + c * c * (0.1 + 0.25 * fr); }
+  if (uWet > 0.0 && !leaf) { vec3 hv = normalize(uSun + uSky * 0.0 + v); L = mix(L, L * 0.8, uWet * 0.5) + uSky * uWet * 0.12 * pow(max(n.y, 0.0), 2.0); }
+  if (k > 10.5 && k < 11.5) L = L * 0.5 + c * c * (0.35 + 3.2 * uNight);
+  if (k > 12.5) { float w = texture2D(uNoise, vP.xz / 2.0 + uTime * 0.03).g * texture2D(uNoise, vP.xz / 1.4 - uTime * 0.025).b; vec3 q = mix(vec3(0.45, 0.95, 0.9), vec3(0.1, 0.5, 0.58), smoothstep(0.1, 0.95, 1.0 - vE.x)); L = q * q * (uSunC * 0.45 * raw + uSky * 0.9) + smoothstep(0.2, 0.42, w) * 0.35 * (uSky + uSunC * 0.4); }
+  gl_FragColor = vec4(haze(L, vP, vD), a);
+}`;
+U.uLeaf = { value: null }; U.uWinter = { value: 0 };
+const TALL = new Set(['oak', 'beech', 'birch', 'pine', 'willow', 'palm', 'cactus', 'acacia', 'mangrove', 'snag', 'tree', 'crag', 'mesa', 'arch', 'oldoak']);
+const TINY = new Set(['pebble', 'tuft', 'daisy', 'bells', 'shell', 'star', 'lily', 'shroom', 'heather', 'fern0', 'ice']);
+const CAP = { pebble: 700, tuft: 420, fern0: 340, daisy: 260, heather: 300, bush: 200, tree: 150 };
+
+const clampR = (r) => Math.min(74, Math.max(11, r));
+export class Scenery {
+  constructor(scene, casters, o = {}) {
+    this.scene = scene; this.casters = casters; const { px, w, h } = leafSheet(o.sheet ?? 256), t = new THREE.DataTexture(px, w, h); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; U.uLeaf.value = t;
+    this.mat = new THREE.ShaderMaterial({ uniforms: U, vertexShader: V, fragmentShader: F, side: THREE.DoubleSide, alphaToCoverage: true });
+    this.dep = new THREE.ShaderMaterial({ uniforms: U, vertexShader: V, fragmentShader: `uniform sampler2D uLeaf; uniform float uWinter; varying vec4 vE; varying float vCold; ${ALPHA} void main() { if (card(vE, clamp(max(uWinter, vCold * 0.4) * 1.35 - 0.2, 0.0, 1.0)).a < 0.45) discard; gl_FragColor = vec4(1.0); }`, side: THREE.DoubleSide });
+    this.sets = {}; this.far = {}; const near = flora(0), light = flora(1); for (const k of Object.keys(near)) { this.sets[k] = this.set(near[k], light[k], CAP[k] ?? 140); this.far[k] = this.set(k === 'spiral' ? near[k] : light[k], light[k], CAP[k] ?? 140); }
+    this.blooms = []; this.bits = []; this.lodAt = 34; this.eye = new THREE.Vector3(); this.aim = new THREE.Vector3();
+  }
+  set(m, l, cap) { const a = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4), b = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4); a.setUsage(THREE.DynamicDrawUsage); b.setUsage(THREE.DynamicDrawUsage); const geo = (m) => { const g = new THREE.InstancedBufferGeometry(), A = (n, d, s) => g.setAttribute(n, new THREE.BufferAttribute(d, s)); A('position', m.pos, 3); A('normal', m.nor, 3); A('aCol', m.col, 3); A('aExt', m.ext, 4); g.setIndex(new THREE.BufferAttribute(m.index, 1)); g.setAttribute('iPos', a); g.setAttribute('iMisc', b); g.setAttribute('iHide', hd); g.instanceCount = 0; return g; }; const hd = new THREE.InstancedBufferAttribute(new Float32Array(cap), 1); hd.setUsage(THREE.DynamicDrawUsage); const a2 = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4), b2 = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4); a2.setUsage(THREE.DynamicDrawUsage); b2.setUsage(THREE.DynamicDrawUsage); const g = geo(m), h = geo(l); h.setAttribute('iPos', a2); h.setAttribute('iMisc', b2); h.deleteAttribute('iHide'); const s = new THREE.Mesh(g, this.mat), d = new THREE.Mesh(h, this.dep); s.frustumCulled = d.frustumCulled = false; s.visible = d.visible = false; this.scene.add(s); this.casters.add(d); return { g, h, a, b, a2, b2, hd, cap, n: 0, m: 0, s, d }; }
+  /** Small things on the ground, for looks only: they follow the land, not the rules. */
+  scatter(w, full = 1) {
+    const r = new Rng(w.seed ^ 0x77), L = w.land, z = new Float32Array(5); this.bits = []; const put = (k, x, y, s) => w.marks.some((m) => (m.x - x) ** 2 + (m.z - y) ** 2 < (m.r + 0.7) ** 2) ? 0 : this.bits.push([k, x, y, r.next() * 6.28, s * r.range(0.75, 1.3), r.next()]);
+    for (let i = 0; i < 9000 * full && this.bits.length < 2100 * full; i++) { const x = r.range(-63, 63), y = r.range(-63, 63), h = L.height(x, y); L.zoneAt(x, y, z); const q = r.next();
+      if (h < 0) { if (h > -0.7 && h < -0.12 && z[4] > 0.45 && q < 0.8) put('lily', x, y, 1); continue; } if (h < 0.1 || h > 7.4 || Math.abs(L.height(x + 0.8, y) - L.height(x - 0.8, y)) + Math.abs(L.height(x, y + 0.8) - L.height(x, y - 0.8)) > 1.1) continue;
+      if (h < 0.42 && z[4] < 0.5) { if (q < 0.7) put(q < 0.3 ? 'pebble' : q < 0.44 ? 'shell' : q < 0.5 ? 'star' : q < 0.55 ? 'drift' : 'tuft', x, y, 1); continue; }
+      let a = q; for (const [zi, list] of [[0, [['daisy', 0.24], ['bells', 0.04], ['pebble', 0.03]]], [1, [['heather', 0.15], ['juniper', 0.09], ['mound', 0.1], ['pebble', 0.1], ['ice', L.height(x, y) > 3 ? 0.05 : 0.015]]], [2, [['fern0', 0.3], ['shroom', 0.08], ['bells', 0.12], ['pebble', 0.03]]], [3, [['tuft', 0.18], ['scrub', 0.15], ['agave', 0.09], ['pebble', 0.14]]], [4, [['giant', 0.16], ['fern0', 0.12], ['bells', 0.04], ['shroom', 0.03]]]]) { if (z[zi] < 0.4) continue; let hit = false; for (const [k, p] of list) { a -= p * z[zi]; if (a < 0) { put(k, x, y, 1); hit = true; break; } } if (hit) break; } }
+  }
+  put(k, x, y, z, a, s, food, r, cold, own) { const veil = own && (TALL.has(k) || own.look) ? this.veil(own, x, y + 1.5 * s, z) : 0, list = SHAPES[k]; if (list) k = list[Math.floor(r * 7.31 * list.length) % list.length]; const far = Math.hypot(x - this.eye.x, y - this.eye.y, z - this.eye.z) > this.lodAt * (TINY.has(k) ? 0.45 : 1), S = (far ? this.far : this.sets)[k]; if (!S || S.n >= S.cap) return; const i = S.n++; S.a.setXYZW(i, x, y, z, a); S.b.setXYZW(i, s, food, Math.min(0.999, r), cold); S.hd.setX(i, veil); const near = (TALL.has(k) ? this.reach : 3) + this.cast; if (!(this.cast > 24 && TINY.has(k)) && (x - this.aim.x) ** 2 + (z - this.aim.z) ** 2 < near * near) { const j = S.m++; S.a2.setXYZW(j, x, y, z, a); S.b2.setXYZW(j, s, food, Math.min(0.999, r), cold); } }
+  /** Tall things between you and what you look at fade out, all at once, and come back the same way. */
+  veil(q, x, y, z) { const e = this.eye, f = this.aim, ax = f.x - e.x, ay = f.y - e.y, az = f.z - e.z, dl = Math.hypot(ax, ay, az) || 1, qx = x - e.x, qy = y - e.y, qz = z - e.z, al = (qx * ax + qy * ay + qz * az) / dl, d2 = qx * qx + qy * qy + qz * qz, r = Math.sqrt(Math.max(0, d2 - al * al)), R = (1.7 + dl * 0.06) * (q.veil > 0 ? 1.25 : 1), on = r < R && al > 0 && al < dl - 0.8 || d2 < (q.veil > 0 ? 30 : 20); if (this.snap) q.veil = on ? 0.001 : 0; else if (on !== q.veil > 0) q.veil = on ? this.t : q.veil ? -this.t : 0; return q.veil ?? 0; }
+  sync(w, t, focus, dist, eye, clock = 0, snap = false) { this.snap = snap;
+    this.eye.copy(eye); this.aim.copy(focus); this.t = Math.max(0.01, clock); const all = [...Object.values(this.sets), ...Object.values(this.far)]; this.cast = clampR(dist * 0.95 + 5) * 1.42; this.reach = 8 / Math.max(0.3, U.uSun.value.y / Math.hypot(U.uSun.value.x, U.uSun.value.z)); for (const S of all) S.n = S.m = 0; const L = w.land, cold = (x, z) => w.snow(x, z) * 0.8;
+    for (const q of w.trees) this.put(q.k, q.x, L.height(q.x, q.z) - 0.05, q.z, q.a, q.s, 1, (q.a * 0.37) % 1, cold(q.x, q.z), q);
+    for (const m of w.marks) this.put(m.k, m.x, Math.max(m.k === 'spiral' ? -0.35 : -9, L.height(m.x, m.z)) - 0.04, m.z, m.a, 1, 1, 0.5, m.k === 'spring' ? 0 : cold(m.x, m.z), m.k === 'oldoak' || m.k === 'arch' ? m : null);
+    for (const p of w.plants) { const g = p.age < 1 ? p.age * p.age * (3 - 2 * p.age) : 1, pop = p.age < 1 ? 1 + 0.12 * Math.sin(p.age * 9) : 1, s = p.kind === 'tree' ? p.h / 1.98 : p.s; this.put(p.kind === 'tree' ? (p.look ??= FRUIT[L.zoneOf(p.x, p.z)][p.id % FRUIT[L.zoneOf(p.x, p.z)].length]) : p.kind, p.x, L.height(p.x, p.z) - (p.kind === 'reed' ? 0 : 0.03), p.z, p.a, s * (0.08 + 0.92 * g) * pop, Math.min(1, p.food / PLANTS[p.kind].max), (p.a * 0.31) % 1, cold(p.x, p.z), p); }
+    const R = dist * 1.35 + 14; if (dist < 70) for (const b of this.bits) { if (Math.abs(b[1] - focus.x) > R || Math.abs(b[2] - focus.z) > R) continue; const h = L.height(b[1], b[2]); if (b[0] === 'lily') { if (h < -0.1) this.put('lily', b[1], 0, b[2], b[3], b[4], 1, b[5], 0); } else if (h > 0.05) { const cd = cold(b[1], b[2]); if (b[0] === 'mound') { if (cd > 0.3) this.put('mound', b[1], h - 0.1, b[2], b[3], b[4] * Math.min(1, cd * 1.4), 1, b[5], 1); } else this.put(b[0], b[1], h - 0.02, b[2], b[3], b[4], 1, b[5], cd); } }
+    for (const d of w.dens) this.put('den', d.x, L.height(d.x, d.z) - 0.06, d.z, d.a, 1, 1, 0, cold(d.x, d.z)); for (const m of w.meat) if (m.food > 0.05) this.put('meat', m.x, L.height(m.x, m.z), m.z, m.a, 0.55 + 0.07 * m.food, 1, 0, 0);
+    this.blooms = this.blooms.filter((b) => t - b.t < 90 && t >= b.t); for (const b of this.blooms) { const q = t - b.t, s = Math.min(1, q / 4) * Math.min(1, (90 - q) / 10); this.put('bloom', b.x, L.height(b.x, b.z), b.z, b.a, s * 1.15, 1, 0, 0); }
+    for (const S of all) { S.g.instanceCount = S.n; S.h.instanceCount = S.m; const send = (q, n) => { q.clearUpdateRanges(); q.addUpdateRange(0, n * q.itemSize); q.needsUpdate = true; }; if (S.n) { send(S.a, S.n); send(S.b, S.n); send(S.hd, S.n); } if (S.m) { send(S.a2, S.m); send(S.b2, S.m); } S.s.visible = S.n > 0; S.d.visible = S.m > 0; }
+  }
+}
