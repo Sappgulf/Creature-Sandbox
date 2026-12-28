@@ -3,3 +3,5 @@ Original prompt: i want to upgrade and polish the game futher. improve performan
 2026-12-28 — Working from the 3D rebuild at 8fee15e. Compare fixed camera views and field updates on seed 4243. Check desktop and mobile, terrain edits, tests and both builds.
 
 Shipped scope includes terrain visibility, meadow and ocean shading, and Your herd from the paw count. Local checks covered all 18 tests, both builds, desktop and phone-sized Chrome sessions. See CHANGELOG.md for CPU and geometry comparisons. Physical phone frame timing remains unmeasured.
+
+2026-12-28 — Living island. Verified the social play, environment and pose changes with 22 tests, both builds, scripted browser interactions, a 100-body benchmark and a guided replay comparison. See CHANGELOG.md for details. Future checks include hardware frame pacing and the existing founder selection in tools/goals.mjs.

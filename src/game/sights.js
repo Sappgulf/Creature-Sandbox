@@ -11,7 +11,7 @@ export class Sights {
   constructor(g) { this.g = g; this.wo = new Wonders(g.stage.scene, g.stage.shadow.scene); this.hold = {}; }
   reset(w) { this.wo.reset(w); this.pins = w.marks.map((m) => ({ ...m, y: w.land.height(m.x, m.z) })); this.hold = {}; }
   tick(dt, rate) {
-    const g = this.g, S = g.stage; this.wo.tick(dt, rate, S.cam, S.focus, S.dist, S.t); if (g.mode === 'title' || g.mode === 'goal') return; const now = this.wo.now;
+    const g = this.g, S = g.stage; this.wo.tick(dt, rate, S.cam, S.focus, S.dist, S.t, g.set.calm); if (g.mode === 'title' || g.mode === 'goal') return; const now = this.wo.now;
     for (const id of ['rainbow', 'whale', 'geese', 'aurora', 'shooting', 'devil']) if (now[id]) { this.hold[id] = (this.hold[id] ?? 0) + dt; if (this.hold[id] > (id === 'shooting' ? 0.2 : 1.2)) this.find(id); } else this.hold[id] = 0;
     for (const p of this.pins) if (hyp(p.x - S.focus.x, p.z - S.focus.z) < 5 && S.dist < 26) { this.hold[p.k] = (this.hold[p.k] ?? 0) + dt; if (this.hold[p.k] > 0.8) this.find(p.k); }
   }

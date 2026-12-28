@@ -21,6 +21,13 @@ export class Rig {
   constructor(p, mesh, row, seed) {
     this.p = p; this.f = mesh.frame; this.rest = mesh.rest; this.row = row; this.t = seed * 13.7; this.seed = seed; this.phase = seed * 5; this.spd = 0; this.v = {}; this.g = {}; for (const k of KEYS) this.v[k] = this.g[k] = 0;
     this.nextBlink = 1 + seed * 3; this.nextTwitch = 2; this.twitch = 0; this.glance = [0, 0]; this.nextGlance = 0; this.turn = 0; this.lastH = null; this.hop = 0; this.head = [0, 0, 0]; this.feet = [0, 0, 0, 0]; this.stepped = -1; this.wet = 0; this.snow = 0; this.fade = 1; this.flash = 0;
+    // Segment lengths and rest angles are fixed for this animal, even as it grows.
+    this.legs = this.f.legs.map(({ top, mid, foot }) => ({
+      upper: Math.hypot(mid[1] - top[1], mid[2] - top[2]),
+      lower: Math.hypot(foot[1] - mid[1], foot[2] - mid[2]),
+      r1: Math.atan2(top[2] - mid[2], top[1] - mid[1]),
+      r2: Math.atan2(mid[2] - foot[2], mid[1] - foot[1])
+    }));
     this.loc = Array.from({ length: NB }, () => [0, 0, 0, 0, 0, 0, 1, 1, 1]);
   }
   /** s: {x,y,z,h (heading), speed, act, k (0..1 through the act), grow, look:[x,y,z]|null, slopeP, slopeR, swim, cold, hot, food:[x,y,z]|null, happy} */
@@ -46,8 +53,31 @@ export class Rig {
       case 'sit': g.rear = 0.42; g.side = 1; g.headP += 0.2; g.mood = 0.6; break;
       case 'groom': g.neckY = 1.7 * (this.seed > 0.5 ? 1 : -1); g.neckP = 0.35; g.headY = g.neckY * 0.45; g.headP = 0.3 + Math.sin(t * 7) * 0.18; g.blink = 0.7; break;
       case 'court': g.headP = -0.1 + Math.sin(t * 5) * 0.25; g.neckP = -0.25; g.tailP = 0.7; g.tailY = Math.sin(t * 7) * 0.6; g.mood = 1; g.roll = Math.sin(t * 5) * 0.1; g.bodyY = Math.abs(Math.sin(t * 5)) * 0.09; g.headR = Math.sin(t * 2.5) * 0.25; break;
-      case 'nuzzle': g.neckP = 0.35 + Math.sin(t * 3) * 0.1; g.headP = 0.25; g.headR = Math.sin(t * 3) * 0.3; g.blink = 0.8; g.mood = 1; break;
-      case 'play': { const c = (t * 1.5 + this.seed) % 2; g.mood = 1; if (c < 0.8) { g.pitch = 0.5; g.tailP = 0.9; g.tailY = Math.sin(t * 16) * 0.8; g.neckP = -0.5; } else { const h = Math.sin(((c - 0.8) / 1.2) * Math.PI); g.bodyY = h * 0.75; g.pitch = lerp(-0.35, 0.3, (c - 0.8) / 1.2); g.fold = h * 0.35; g.twist = Math.sin(t * 2.1) * 0.4; } g.mouth = 0.3; break; }
+      case 'nurse': {
+        const sip = Math.sin(t * 8.4);
+        g.neckP = 0.24 + sip * 0.06; g.headP = -0.32; g.mouth = 0.16 + sip * 0.12;
+        g.earP = -0.2; g.blink = 0.55; g.tailY = Math.sin(t * 5) * 0.32; g.mood = 0.9;
+        break;
+      }
+      case 'nuzzle': {
+        const lean = Math.sin(clamp((s.elapsed ?? 0) / 1.6) * Math.PI);
+        g.neckP = 0.28 + lean * 0.22; g.headP = 0.16; g.headR = Math.sin(t * 3) * 0.32;
+        g.earP = -0.55 * lean; g.tailP = 0.45; g.tailY = Math.sin(t * 10) * (0.3 + lean * 0.55);
+        g.blink = 0.88; g.mood = 1; g.crouch = lean * 0.16;
+        break;
+      }
+      case 'play': {
+        // Bow, spring, then absorb the landing. Partners bound out of phase.
+        const beat = (t * (0.72 + this.seed * 0.13)) % 1;
+        const flight = clamp((beat - 0.35) / 0.42), hop = 4 * flight * (1 - flight);
+        const bow = smooth(0, 0.22, beat) * (1 - smooth(0.26, 0.38, beat));
+        const land = smooth(0.72, 0.8, beat) * (1 - smooth(0.8, 1, beat));
+        g.crouch = 0.48 * bow + 0.42 * land; g.pitch = 0.31 * bow + (flight - 0.5) * hop * 0.85;
+        g.bodyY = hop * 0.58; g.fold = hop * 0.32; g.twist = Math.sin(t * 3) * hop * 0.24;
+        g.neckP = -0.42 * bow; g.earP = 0.35 * bow - 0.5 * hop;
+        g.tailP = 0.75; g.tailY = Math.sin(t * 13) * 0.78; g.mood = 1; g.mouth = 0.28;
+        break;
+      }
       case 'alert': g.neckP = -0.45; g.headP = 0.25; g.earP = 0.3; g.earS = -0.15; g.mood = -0.1; g.neckY = this.glance[0] * 1.2; g.lookY = 0; g.tailP = 0.6; break;
       case 'flee': g.earP = -0.95; g.neckP = 0.15; g.mood = -0.3; g.tailP = 0.8; break;
       case 'stalk': g.crouch = 0.55; g.neckP = 0.45; g.headP = -0.35; g.earP = 0.2; g.tailP = -0.2; g.tailY = Math.sin(t * 2.4) * 0.5; g.mood = -0.8; g.neckY = 0; g.headY = 0; break;
@@ -61,7 +91,7 @@ export class Rig {
     if (s.swim) { g.fold = Math.max(g.fold, 0.3); g.neckP = Math.min(g.neckP, -0.4); g.pitch = -0.1; }
     if (s.cold > 0.2) { g.shake = s.cold; g.earP = -0.7; g.tailP = -0.3; g.crouch = Math.max(g.crouch, 0.25); g.mood = Math.min(g.mood, -0.15); }
     if (s.hot > 0.2) { g.mouth = Math.max(g.mouth, 0.35 + 0.25 * Math.sin(t * 13)); g.headP += 0.12; }
-    if (s.look && act !== 'sleep' && act !== 'die' && act !== 'eat' && act !== 'graze' && act !== 'dig' && act !== 'reach') {
+    if (s.look && act !== 'nurse' && act !== 'nuzzle' && act !== 'sleep' && act !== 'die' && act !== 'eat' && act !== 'graze' && act !== 'dig' && act !== 'reach') {
       const dx = s.look[0] - s.x, dz = s.look[2] - s.z, a = wrap(Math.atan2(dx, dz) - s.h), d = Math.hypot(dx, dz), e = Math.atan2(s.look[1] - (s.y + (f.head[1] - drop) * sc), d); if (Math.abs(a) < 2.3) { const c = clamp(a, -1.5, 1.5); g.neckY = c * 0.5; g.headY = c * 0.42; g.headP = -e * 0.7; g.lookX = clamp(a - c * 0.92, -0.5, 0.5) * 1.5; g.lookY = clamp(e, -0.6, 0.6); } }
     if (blinking) g.blink = 1;
     for (const k of KEYS) v[k] = damp(v[k], g[k], k === 'blink' ? 30 : k === 'mouth' ? 22 : k === 'fold' || k === 'rear' ? 4.5 : act === 'play' ? 14 : 7.5, dt);
@@ -89,8 +119,8 @@ export class Rig {
       if (q < sw) { const k = q / sw; fz = lerp(-0.5, 0.5, k * k * (3 - 2 * k)); fy = Math.sin(k * Math.PI) * (0.075 + 0.16 * run + f.L * 0.1); if (this.feet[i] === 0) this.feet[i] = 1; } else { fz = lerp(0.5, -0.5, (q - sw) / (1 - sw)); fy = 0; if (this.feet[i] === 1) { this.feet[i] = 0; this.stepped = i; } }
       const mv = 1 - still; fz *= stride * mv * 0.92; fy *= mv; if (swimK) { fz = Math.sin(t * 7 + i * 1.7) * 0.18; fy = 0.12 + Math.cos(t * 7 + i * 1.7) * 0.08; }
       let tx = leg.foot[0] * (1 - v.fold * 0.0) , ty = leg.foot[1] + fy, tz = leg.foot[2] + fz;
-      if (v.fold > 0.01) { const k = v.fold, r = f.r; tx = lerp(tx, leg.sx * (r * 0.92), k); tz = lerp(tz, front ? leg.top[2] + r * 0.85 : leg.top[2] + r * 0.55, k); ty = lerp(ty, leg.foot[1], k); if (act === 'play' && v.bodyY > 0.15) ty += v.bodyY * 0.8 ; }
-      else if (act === 'play' && v.bodyY > 0.15) ty += v.bodyY * 0.8;
+      if (v.fold > 0.01) { const k = v.fold, r = f.r; tx = lerp(tx, leg.sx * (r * 0.92), k); tz = lerp(tz, front ? leg.top[2] + r * 0.85 : leg.top[2] + r * 0.55, k); ty = lerp(ty, leg.foot[1], k); }
+      if (act === 'play') ty += v.bodyY * (front ? 1.04 : 0.9);
       if (act === 'held') { ty -= 0; tz += Math.sin(t * 4 + i * 1.5) * 0.12; ty += 0.05; }
       if (front && v.rear > 0.05) { const k = clamp(v.rear * 1.6); if (v.side < 0.5) { ty = lerp(ty, ty + f.L * 0.75 + v.rear * 0.5, k); tz = lerp(tz, tz - 0.02 + v.rear * 0.12, k); } else if (act === 'wave' && i === 0) { ty += 0.45 + 0.1 * Math.sin(t * 9); tz += 0.12; } }
       // hip position in world, target in world
@@ -98,10 +128,11 @@ export class Rig {
       const wx = root[0] * tx + root[1] * ty + root[2] * tz + root[3], wy = root[4] * tx + root[5] * ty + root[6] * tz + root[7], wz = root[8] * tx + root[9] * ty + root[10] * tz + root[11];
       const isc2 = 1 / (sc * sc), dx = wx - hipM[3], dy = wy - hipM[7], dz = wz - hipM[11]; // into body axes
       const lx = (root[0] * dx + root[4] * dy + root[8] * dz) * isc2, ly = (root[1] * dx + root[5] * dy + root[9] * dz) * isc2, lz = (root[2] * dx + root[6] * dy + root[10] * dz) * isc2;
-      const a1 = Math.hypot(leg.mid[1] - leg.top[1], leg.mid[2] - leg.top[2]) * legK, a2 = Math.hypot(leg.foot[1] - leg.mid[1], leg.foot[2] - leg.mid[2]) * legK, D = clamp(Math.hypot(ly, lz), Math.abs(a1 - a2) + 0.02, (a1 + a2) * 0.999), stretch = Math.max(1, Math.hypot(ly, lz) / (a1 + a2)), base = Math.atan2(-lz, -ly); // angle from straight down
+      const { upper, lower, r1, r2 } = this.legs[i], a1 = upper * legK, a2 = lower * legK;
+      const length = Math.sqrt(ly * ly + lz * lz), D = clamp(length, Math.abs(a1 - a2) + 0.02, (a1 + a2) * 0.999);
+      const stretch = Math.max(1, length / (a1 + a2)), base = Math.atan2(-lz, -ly);
       const cosA = clamp((a1 * a1 + D * D - a2 * a2) / (2 * a1 * D), -1, 1), bend = front ? 1 : -1, A = base + bend * Math.acos(cosA); // thigh angle
       const kx = -Math.sin(A) * a1, ky = -Math.cos(A) * a1, fzz = -Math.sin(base) * D, fyy = -Math.cos(base) * D, S = Math.atan2(-(fzz - kx), -(fyy - ky)), out = Math.atan2(lx, Math.max(0.05, -ly)) * 0.9;
-      const r1 = Math.atan2(-(leg.mid[2] - leg.top[2]), -(leg.mid[1] - leg.top[1])), r2 = Math.atan2(-(leg.foot[2] - leg.mid[2]), -(leg.foot[1] - leg.mid[1]));
       const st = Math.min(1.25, stretch);
       legM(W[b], root, hipM, 0, 0, 0, A - r1, out, legK * st); const m = W[b], ox = leg.mid[0] - leg.top[0], oy = leg.mid[1] - leg.top[1], oz = leg.mid[2] - leg.top[2]; hipM[3] = m[0] * ox + m[1] * oy + m[2] * oz + m[3]; hipM[7] = m[4] * ox + m[5] * oy + m[6] * oz + m[7]; hipM[11] = m[8] * ox + m[9] * oy + m[10] * oz + m[11];
       legM(W[b + 1], root, hipM, 0, 0, 0, S - r2, out, legK * st); const m2 = W[b + 1], ux = leg.foot[0] - leg.mid[0], uy = leg.foot[1] - leg.mid[1], uz = leg.foot[2] - leg.mid[2]; hipM[3] = m2[0] * ux + m2[1] * uy + m2[2] * uz + m2[3]; hipM[7] = m2[4] * ux + m2[5] * uy + m2[6] * uz + m2[7]; hipM[11] = m2[8] * ux + m2[9] * uy + m2[10] * uz + m2[11];

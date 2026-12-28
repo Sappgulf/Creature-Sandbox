@@ -25,7 +25,7 @@ export class Stage {
     this.syncAt -= dt; if (this.syncAt <= 0 || this.fresh) { this.syncAt = 0.2; this.island.sync(w.land, w.sT, this.fresh); this.flora.sync(w, w.t, this.focus, this.dist, this.cam.position, this.t, this.fresh); }
     this.air.dist = this.dist; { const L = w.land, q = this.fresh ? this.want : this.focus, z = L.zoneAt(q.x, q.z, zs), k = clamp((46 - this.dist) / 24); this.air.zone ??= [0, 0, 0, 0, 0]; for (let i = 0; i < 5; i++) this.air.zone[i] = damp(this.air.zone[i], z[i] * k, this.fresh ? 1e3 : 1.5, dt); } this.air.set(w, this.fresh ? 10 : dt, still); this.camera(dt);
     // bodies: a few new ones each frame so nothing hitches
-    const alive = new Set(); this.herd.mesher.take(this.fresh ? 4 : 1); for (const c of w.creatures) { alive.add(c.id); if (!this.herd.all.has(c.id)) this.herd.add(c.id, c.p, (c.id * 0.6180339) % 1); } for (const id of [...this.herd.all.keys()]) if (!alive.has(id)) this.herd.remove(id);
+    this.herd.mesher.take(this.fresh ? 4 : 1); for (const c of w.creatures) { if (!this.herd.all.has(c.id)) this.herd.add(c.id, c.p, (c.id * 0.6180339) % 1); } for (const id of this.herd.all.keys()) if (!w.byId.has(id)) this.herd.remove(id);
     const cp = this.cam.position, k = this.pxh / (2 * Math.tan((this.cam.fov * Math.PI) / 360)); this.planes();
     for (const c of w.creatures) { const b = this.herd.all.get(c.id); if (b) this.pose(b, c, a, adt, cp, k); }
     this.herd.detail(); this.herd.upload(); this.fresh = false;
@@ -35,17 +35,30 @@ export class Stage {
   warm() { const gl = this.gl; gl.setRenderTarget(this.post.main); const go = gl.compileAsync ? gl.compileAsync(this.scene, this.cam) : null; gl.compile(this.shadow.scene, this.shadow.cam); gl.setRenderTarget(null); go?.catch?.(() => {}); }
   /** Move the middle of the picture, so a card never sits on top of what it is about. */
   aside(dt) { const o = this.off, s = this.shift; if (Math.abs(o[0] - s[0]) + Math.abs(o[1] - s[1]) < 0.3) { if (o[0] === s[0] && o[1] === s[1]) return; o[0] = s[0]; o[1] = s[1]; } else for (let i = 0; i < 2; i++) o[i] = damp(o[i], s[i], this.snapCam ? 1e3 : 6, dt); if (o[0] || o[1]) this.cam.setViewOffset(this.w, this.h, o[0], o[1], this.w, this.h); else this.cam.clearViewOffset(); }
-  planes() { this.cam.updateMatrixWorld(); this.pm = new THREE.Matrix4().multiplyMatrices(this.cam.projectionMatrix, this.cam.matrixWorldInverse); this.fr = new THREE.Frustum().setFromProjectionMatrix(this.pm); }
+  planes() { this.cam.updateMatrixWorld(); this.pm ??= new THREE.Matrix4(); this.fr ??= new THREE.Frustum(); this.fr.setFromProjectionMatrix(this.pm.multiplyMatrices(this.cam.projectionMatrix, this.cam.matrixWorldInverse)); }
   pose(b, c, a, dt, cp, k) {
     const w = this.world, L = w.land, x = lerp(c.px, c.x, a), z = lerp(c.pz, c.z, a), h = c.ph + wrap(c.h - c.ph) * a; let y = L.height(x, z); const g = clamp(c.age / GROWN), grow = g * g * (3 - 2 * g), p = c.p, sc = p.scale * lerp(0.34, 1, grow); let lift = 0;
     b.swim = damp(b.swim ?? 0, c.swim ? 1 : 0, 5, dt); if (b.swim > 0.01) { const fl = -(b.rig.f.yb * 0.86) * sc + Math.sin(this.t * 2 + c.id) * 0.03; y = Math.max(y, lerp(y, fl, b.swim)); }
-    b.held = damp(b.held ?? 0, c.held ? 1 : 0, 7, dt); lift = b.held * (1.5 + 0.12 * Math.sin(this.t * 2.4)); const e = 0.5 * sc, sx = Math.sin(h), cx = Math.cos(h), sp = b.swim > 0.4 || b.held > 0.1 ? 0 : clamp(Math.atan2(L.height(x - sx * e, z - cx * e) - L.height(x + sx * e, z + cx * e), 2 * e), -0.6, 0.6), sr = b.swim > 0.4 || b.held > 0.1 ? 0 : clamp(Math.atan2(L.height(x + cx * e, z - sx * e) - L.height(x - cx * e, z + sx * e), 2 * e), -0.35, 0.35); b.sp = damp(b.sp ?? sp, sp, 9, dt); b.sr = damp(b.sr ?? sr, sr, 9, dt);
+    b.held = damp(b.held ?? 0, c.held ? 1 : 0, 7, dt); lift = b.held * (1.5 + 0.12 * Math.sin(this.t * 2.4));
     b.pop = damp(b.pop ?? 0.2, 1, 5, dt); if (c.dying != null && c.dying < 1.2) b.rig.fade = damp(b.rig.fade, 0, 3.5, dt); if (c.gone && !b.bloomed) { b.bloomed = true; } if (c.dying != null && !b.bloomed && c.dying < 1) { b.bloomed = true; this.flora.blooms.push({ x: c.x, z: c.z, a: c.id, t: w.t }); }
+    const d = Math.max(0.5, Math.hypot(cp.x - x, cp.y - y, cp.z - z)), s = this.v3.set(x, y + lift + 0.8 * sc, z), seen = this.fr.intersectsSphere(sph.set(s, 1.9 * sc + 0.4)); b.px = (k * 1.3 * sc) / d; b.cast.visible = (x - this.focus.x) ** 2 + (z - this.focus.z) ** 2 < (this.flora.cast + 5) ** 2; b.seen = seen;
+    b.x = x; b.y = y + lift; b.z = z; b.sc = sc;
+    // Keep world positions and life events current, but skip unseen skeletons.
+    if (!seen && !b.cast.visible && c.id !== this.sel && c.id !== this.follow) {
+      b.rig.head[0] = x; b.rig.head[1] = b.y + b.rig.f.head[1] * sc; b.rig.head[2] = z;
+      b.skipped = true;
+      return;
+    }
+    if (b.skipped) {
+      // Settle the current pose once on return, without replaying missed steps.
+      b.skipped = false; b.rig.lastH = h; b.sp = b.sr = b.v = undefined;
+      dt = Math.max(dt, 0.2);
+    }
+    const e = 0.5 * sc, sx = Math.sin(h), cx = Math.cos(h), sp = b.swim > 0.4 || b.held > 0.1 ? 0 : clamp(Math.atan2(L.height(x - sx * e, z - cx * e) - L.height(x + sx * e, z + cx * e), 2 * e), -0.6, 0.6), sr = b.swim > 0.4 || b.held > 0.1 ? 0 : clamp(Math.atan2(L.height(x + cx * e, z - sx * e) - L.height(x - cx * e, z + sx * e), 2 * e), -0.35, 0.35); b.sp = damp(b.sp ?? sp, sp, 9, dt); b.sr = damp(b.sr ?? sr, sr, 9, dt);
     let look = null; const G = c.goal, o = G && w.byId.get(G.id || G.foe || G.prey); if (o && this.herd.all.get(o.id)) look = this.herd.all.get(o.id).rig.head; else if ((c.id === this.sel || this.lookAll) && c.act !== 'graze') look = [cp.x, cp.y, cp.z];
-    const v = hyp(c.x - c.px, c.z - c.pz) / 0.1; b.v = damp(b.v ?? v, v, 12, dt); const act = c.act === 'stalk' ? 'stalk' : c.act;
-    b.rig.update(dt, { x, y, z, h, speed: c.held ? 0 : b.v, act, grow, pop: b.pop, lift, slopeP: b.sp, slopeR: b.sr, swim: b.swim > 0.4, cold: c.cold ?? 0, hot: c.hot ?? 0, look, food: G?.plant ? [G.plant.x, L.height(G.plant.x, G.plant.z) + G.plant.h, G.plant.z] : null, happy: c.act === 'play' || c.act === 'court', wet: c.wetK, snow: w.weather.kind === 'snow' ? w.weather.k * 0.6 : 0 });
-    if (c.id === this.sel || c.id === this.hover) b.rig.rim(1.6, 1.3, 0.7, c.id === this.sel ? 0.75 : 0.55); else b.rig.rim(0, 0, 0, 0); b.x = x; b.y = y + lift; b.z = z; b.sc = sc;
-    const d = Math.max(0.5, Math.hypot(cp.x - x, cp.y - y, cp.z - z)), s = this.v3.set(x, y + 0.8 * sc, z), seen = this.fr.intersectsSphere(sph.set(s, 1.9 * sc + 0.4)); b.px = (k * 1.3 * sc) / d; b.cast.visible = (x - this.focus.x) ** 2 + (z - this.focus.z) ** 2 < (this.flora.cast + 5) ** 2; b.seen = seen;
+    const v = hyp(c.x - c.px, c.z - c.pz) / 0.1; b.v = damp(b.v ?? v, v, 12, dt); const act = c.act;
+    b.rig.update(dt, { x, y, z, h, speed: c.held ? 0 : b.v, act, elapsed: c.at, grow, pop: b.pop, lift, slopeP: b.sp, slopeR: b.sr, swim: b.swim > 0.4, cold: c.cold ?? 0, hot: c.hot ?? 0, look, food: G?.plant ? [G.plant.x, L.height(G.plant.x, G.plant.z) + G.plant.h, G.plant.z] : null, happy: c.act === 'play' || c.act === 'court', wet: c.wetK, snow: w.weather.kind === 'snow' ? w.weather.k * 0.6 : 0 });
+    if (c.id === this.sel || c.id === this.hover) b.rig.rim(1.6, 1.3, 0.7, c.id === this.sel ? 0.75 : 0.55); else b.rig.rim(0, 0, 0, 0);
   }
   camera(dt) {
     if (dt) this.aside(dt);

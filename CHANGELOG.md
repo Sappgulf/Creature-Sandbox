@@ -39,3 +39,23 @@
 - **Root Causes:** No herd-wide view of animal status.
 - **Fixes:** Open Your herd from the paw count. Rank urgent needs first, offer four filters and visit via the existing selection path. Request six portraits per page and skip detached requests.
 - **Verification:** All 18 tests and both Vite builds passed. Chrome exercised pagination, Young, Care, Favorites, visiting and Follow with a hungry favorite in a temporary browser session. Checked 960×700 and 375×667 layouts.
+
+### 2026-12-28 — Living island — Planned
+
+- **Date:** 2026-12-28
+- **Scope:** simulation | render
+- **Type:** Planned
+- **Issues:** Young animals can keep playing after their partner leaves. The animation snaps the feet upward. A full herd incurs pose work even outside the picture.
+- **Root Causes:** One-sided partner choice, a foot lift threshold, repeated leg measurements and late visibility checks.
+- **Fixes:** Let youngsters respond to each other, blend jumps and landings, add reactions in the water and meadow, and avoid solving unseen skeletons.
+- **Verification:** Check 100 bodies in three camera views, compare both journey seeds and nine expeditions, and inspect interactions at desktop and phone sizes.
+
+### 2026-12-28 — Living island — Implemented
+
+- **Date:** 2026-12-28
+- **Scope:** simulation | render
+- **Type:** Implemented
+- **Issues:** Unresponsive play partners, stiff movement, little reaction around swimmers and unnecessary animation work.
+- **Root Causes:** Partner availability was unchecked. Play used abrupt foot targets. Visibility was evaluated after posing. Swimming had splash particles but no surface wakes.
+- **Fixes:** Open Island youngsters can answer invitations, rest after play and disengage when a partner becomes unavailable. A first trial across modes took 2275 seconds on journey seed 4243 and the assisted hide run timed out, so guided modes retain their established decisions. All modes get play bows and staggered leaps, nursing and nuzzling poses, butterflies that scatter, and water rings in the existing particle batch. Skip posing unseen non-casters unless selected or followed. Cache leg lengths and angles.
+- **Verification:** 22 tests passed. All four new tests failed against b207ace. Both builds passed. Chrome checked play and petting at 850×540 and rain at 390×740 with staged local animal and terrain states. Journey and goals output matched b207ace byte for byte. Journeys finished in 1017 and 1020 seconds. The line helper still loses its chosen founder at 23 seconds. Node 22.23.1 median CPU time per 100 poses over 11 batches of 80 frames on a 10×10 grid spaced 7 m apart fell from 0.482 to 0.150 ms at aspect 1.6 and 0.478 to 0.149 ms at aspect 0.46 with 32 bodies in view or casting shadows. The wide view with all 100 active went from 0.469 to 0.430 ms. These timings exclude GPU work and are not device FPS.

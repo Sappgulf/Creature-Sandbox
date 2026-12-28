@@ -33,3 +33,7 @@ npm run build
 ## Find an animal
 
 Tap the paw count to open **Your herd**. Urgent needs come first. Choose **Care** for animals that are hungry, weak, hot or cold. **Young** shows growing animals and **Favorites** shows those you starred. Pick a portrait to visit that animal, then choose **Follow** to keep it in view.
+
+## Watch the herd
+
+On an open island, young animals can answer each other’s play bows. They take breaks and stop when a partner needs care or gets picked up. Follow a youngster to see it spring and land. Moving animals can scatter butterflies, and swimmers leave widening rings on the water.
