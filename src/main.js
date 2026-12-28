@@ -27,7 +27,7 @@ export class Game {
   fit() { this.refit = false; const w = innerWidth, h = innerHeight; if (!w || !h) return; this.ui.fit(w, h); this.pace.size(w, h); }
 
   // ------------------------------------------------------------ which island
-  open(w, at, dist = 15) { this.run = (this.run ?? 0) + 1; this.between = false; this.world = w; w.events.length = 0; this.stage.reset(w); this.sights.reset(w); this.acc = 0; this.select(0); const m = at ?? middle(w); Object.assign(this.stage.want, { x: m.x, z: m.z, dist }); this.tiltBy = 0; this.stage.want.tilt = this.autoTilt(); this.stage.follow = 0; this.stage.snapCam = true; this.found = new Set(); this.log = []; this.seenTraits(); }
+  open(w, at, dist = 15) { this.run = (this.run ?? 0) + 1; this.rate = 1; this.between = false; this.world = w; w.events.length = 0; this.stage.reset(w); this.sights.reset(w); this.acc = 0; this.select(0); const m = at ?? middle(w); Object.assign(this.stage.want, { x: m.x, z: m.z, dist }); this.tiltBy = 0; this.stage.want.tilt = this.autoTilt(); this.stage.follow = 0; this.stage.snapCam = true; this.found = new Set(); this.log = []; this.seenTraits(); }
   title(first) {
     if (!first) this.save(); this.mode = 'title'; this.rate = 1; const w = new World({ seed: 4243, families: [['meadow', 9, [-9, 2]], ['stilt', 6, [-13, -2]], ['dune', 3, [-6, -3]], ['reed', 3, [-4, 5]]], wild: false, start: 0.1 }); for (let i = 0; i < 260; i++) w.step(); w.t = 90 * 0.12 + 90; w.season(); w.weather = { kind: 'clear', k: 0, left: 1e9 }; this.goal = null; this.open(w, { x: -9, z: 2 }, 13); this.letters.build(this.pace.level === 'low'); this.stage.want.yaw = 0.6; this.ui.show('title');
   }
