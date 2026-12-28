@@ -17,7 +17,10 @@ export class Portraits {
     const e = document.createElement('canvas'); e.width = e.height = N; e.className = 'face'; e.style.width = e.style.height = size + 'px'; key += young ? 'y' : ''; const have = this.map.get(key); if (have) { e.getContext('2d').drawImage(have, 0, 0); return e; }
     const q = this.queue.find((q) => q.key === key); if (q) q.to.push(e); else this.queue.push({ key, p, young, to: [e] }); return e;
   }
-  tick() { if (this.busy) return; const j = this.queue.shift(); if (!j) return; this.busy = true; this.stage.herd.mesher.ask(j.p, [0.05], ([m]) => { if (!this.stage.herd.free.length) { this.busy = false; this.queue.push(j); return; } this.draw(j, m); }); }
+  tick() { if (this.busy) return; let j;
+    // Paging through the herd can leave requests with no portrait on screen.
+    do { j = this.queue.shift(); } while (j && !j.to.some(canvas => canvas.isConnected));
+    if (!j) return; this.busy = true; this.stage.herd.mesher.ask(j.p, [0.05], ([m]) => { if (!this.stage.herd.free.length) { this.busy = false; this.queue.push(j); return; } this.draw(j, m); }); }
   draw(j, m) {
     const gl = this.stage.gl, row = this.stage.herd.free.pop(), rig = new Rig(j.p, m, row, 0.37); rig.dress(paint(j.p)); for (let i = 0; i < 24; i++) rig.update(1 / 30, { x: 0, y: 0, z: 0, h: 0.62, speed: 0, act: 'idle', grow: j.young ? 0.25 : 1, happy: true }); rig.rim(0.7, 0.8, 0.9, 0.35);
     const g = geometry(m, row), a = own(new THREE.Mesh(g, skinMat), row), fg = shells(g, 14), f = own(new THREE.Mesh(fg, furMats[0]), row); a.frustumCulled = f.frustumCulled = false; f.visible = j.p.coat > 0.06; this.scene.add(a, f);

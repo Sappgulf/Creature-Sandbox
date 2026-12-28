@@ -1,6 +1,6 @@
 // Everything you read and press. The world itself stays in charge; this only shows and asks.
 import { h, icon, fill, svg, secs } from './dom.js';
-import { MOOD, seasons, list } from './words.js';
+import { care, MOOD, seasons, list } from './words.js';
 import { Portraits } from './portrait.js';
 import { TOOLS, byTool } from '../game/tools.js';
 import { STEPS } from '../game/journey.js';
@@ -26,7 +26,7 @@ export class UI {
   build() {
     const g = this.g, E = this.el; E.dial = this.dial(); E.chips = h('div.chips'); E.task = h('div.task'); E.feed = h('div.feed', { role: 'log', 'aria-live': 'polite' }); E.tray = h('div.tray', { role: 'toolbar', 'aria-label': 'Tools' }); E.sub = h('div.sub'); E.card = h('div.card', { role: 'region', 'aria-label': 'Animal' }); E.speed = h('div.speed', { role: 'group', 'aria-label': 'Time' });
     E.n = h('b', null, '0'); E.hn = h('b', null, '0'); E.gn = h('b', null, '0'); E.hc = h('b', null, '0'); E.heart = h('div.chip.hearts', { title: 'Hearts. Births, new traits and finished tasks earn them. Tools cost them.' }, icon('heart', 18, true), E.hc); E.hunt = h('div.chip', { title: 'Hunters' }, icon('fang', 17), E.hn);
-    E.chips.append(E.heart, h('div.chip', { title: 'Animals on the island' }, icon('paw', 17, false), E.n), E.hunt, h('div.chip', { title: 'Generation' }, icon('branch', 17), E.gn));
+    E.chips.append(E.heart, h('button.chip', { type: 'button', title: 'Your herd', 'aria-haspopup': 'dialog', on: { click: () => this.herd() } }, icon('paw', 17, false), E.n), E.hunt, h('div.chip', { title: 'Generation' }, icon('branch', 17), E.gn));
     for (const [r, ic, t] of [[0, 'pause', 'Pause'], [1, 'play', 'Normal speed'], [3, 'fast', 'Fast'], [8, 'faster', 'Very fast']]) E.speed.append(h('button', { type: 'button', data: { r }, 'aria-label': t, title: t, on: { click: () => g.speed(r) } }, icon(ic, 19, true)));
     E.hud.append(h('div.tl', null, h('div.row', null, E.dial, E.chips), E.task), h('div.tr', null, E.speed, h('div.row', null, btn('round', 'camera', 'Take a picture', () => g.photo(), { bare: 1, title: 'Take a picture' }), btn('round', 'menu', 'Menu', () => this.menu(), { bare: 1, title: 'Menu' }))), E.feed, E.bottom = h('div.bottom', null, E.sub, E.tray), E.card); new ResizeObserver(() => this.root.style.setProperty('--bh', E.bottom.offsetHeight + 'px')).observe(E.bottom); this.root.addEventListener('click', (e) => { if (e.detail > 0 && !this.modal) e.target.closest('.hud button')?.blur(); });
   }
@@ -55,7 +55,7 @@ export class UI {
   }
   drawDial() {
     const w = this.g.w, a = w.yp * Math.PI * 2, d = w.dp, n = w.night; this.hand.setAttribute('cx', Math.sin(a) * 27); this.hand.setAttribute('cy', -Math.cos(a) * 27); const t = n > 0.5 ? (d - 0.68) / 0.3 : d / 0.7, x = -11 + 22 * clamp(t), y = 5 - 12 * Math.sin(clamp(t) * Math.PI); for (const [k, v] of [['cx', x], ['cy', y]]) this.orb.setAttribute(k, v); this.bite.setAttribute('cx', x + 3); this.bite.setAttribute('cy', y - 1.6); this.bite.style.opacity = n > 0.5 ? 1 : 0; this.orb.setAttribute('fill', n > 0.5 ? '#fff3cf' : '#ffd25e'); const m = (p, q) => Math.round(p + (q - p) * n); this.sky.setAttribute('fill', `rgb(${m(191, 51)},${m(227, 67)},${m(245, 107)})`); const k = w.weather.k > 0.3 ? w.weather.kind : ''; if (this.wk !== k) { this.wk = k; this.wx.replaceChildren(); if (k === 'rain' || k === 'snow') for (let i = 0; i < 5; i++) this.wx.append(k === 'rain' ? svg('path', { d: `M${-10 + i * 5} 6l-2 5`, stroke: '#4f8fc7', 'stroke-width': 2, 'stroke-linecap': 'round' }) : svg('circle', { cx: -10 + i * 5, cy: 7 + (i % 2) * 4, r: 1.6, fill: '#fff' })); if (k === 'wind') this.wx.append(svg('path', { d: 'M-12 6c5-4 8 3 13 0s7-2 9 0', stroke: '#fff', 'stroke-width': 2, fill: 'none', 'stroke-linecap': 'round' })); } const s = SEASONS[w.si]; this.season.title = `Year ${w.year + 1}`; if (this.season.textContent !== s) this.season.textContent = s; }
-  count(now) { const E = this.el, g = this.g, w = g.w, S = (e, v) => { v = String(v); if (e.textContent !== v) { e.textContent = v; } }; let n = 0, hn = 0; for (const c of w.creatures) if (c.dying == null) { n++; if (c.p.hunter) hn++; } S(E.n, n); S(E.hn, hn); E.hunt.hidden = !hn; S(E.gn, w.count.gen); E.heart.hidden = g.mode !== 'journey'; S(E.hc, g.hearts); if (now) this.drawDial(); }
+  count(now) { const E = this.el, g = this.g, w = g.w, S = (e, v) => { v = String(v); if (e.textContent !== v) { e.textContent = v; } }; let n = 0, hn = 0; for (const c of w.creatures) if (c.dying == null) { n++; if (c.p.hunter) hn++; } if (E.n.textContent !== String(n) || !E.n.parentElement.hasAttribute('aria-label')) E.n.parentElement.setAttribute('aria-label', 'Your herd, ' + n + (n === 1 ? ' animal' : ' animals')); S(E.n, n); S(E.hn, hn); E.hunt.hidden = !hn; S(E.gn, w.count.gen); E.heart.hidden = g.mode !== 'journey'; S(E.hc, g.hearts); if (now) this.drawDial(); }
   heartsFrom(n, at) { const E = this.el, to = E.heart.getBoundingClientRect(), m = Math.min(n, 7), from = at && at[2] < 1 && at[0] > 0 && at[0] < innerWidth && at[1] > 0 && at[1] < innerHeight ? at : [innerWidth / 2, innerHeight * 0.4]; for (let i = 0; i < m; i++) { const e = h('i.hrt', { style: { left: from[0] + 'px', top: from[1] + 'px' } }, icon('heart', 20, true)); E.hearts.append(e); const a = i * 2.4, r = 16 + i * 5; e.animate([{ transform: 'translate(-50%,-50%) scale(.2)', opacity: 0 }, { transform: `translate(calc(-50% + ${Math.cos(a) * r}px), calc(-50% + ${Math.sin(a) * r - 24}px)) scale(1.1)`, opacity: 1, offset: 0.32 }, { transform: `translate(${to.left + 18 - from[0]}px, ${to.top + 12 - from[1]}px) scale(.7)`, opacity: 1 }], { duration: 850 + i * 70, easing: 'cubic-bezier(.4,0,.5,1)', delay: i * 45, fill: 'backwards' }).onfinish = () => { e.remove(); this.g.sound.play('heart'); this.count(); E.heart.classList.remove('bump'); void E.heart.offsetWidth; E.heart.classList.add('bump'); }; } }
 
   // ------------------------------------------------------------ the task
@@ -123,6 +123,44 @@ export class UI {
   /** The graphics chip let go of the picture, which phones do to apps left in the background. */
   lost() { if (!this.g.lost) return; this.open_('The picture went away', 'Your device took it back to save memory. Your island is saved.', [h('div.row.mid', null, btn('big', 'play', 'Bring it back', () => location.reload(), { solid: 1 }))], 'firm'); this.closable = false; }
   ask(t, lead, yes, f) { this.open_(t, lead, [h('div.row.mid', null, btn('big', 'check', yes, () => { this.close(); f(); }), btn('soft', 'back', 'Not now', () => this.close()))]); }
+  herd() {
+    const g = this.g, rows = g.w.creatures.filter(c => c.dying == null)
+      .map(c => ({ c, ...care(c) })).sort((a, b) => b.rank - a.rank || a.c.id - b.c.id);
+    const tabs = h('div.tabs'), list = h('div.items'), pages = h('div.row.mid');
+    const filters = [
+      ['All', () => true, 'No animals live here yet.'],
+      ['Care', r => r.rank, 'Everyone is doing well.'],
+      ['Young', r => r.c.age < GROWN, 'No young on the island yet.'],
+      ['Favorites', r => g.fav.has(r.c.id), 'Star an animal on its card to find it here.']
+    ];
+    const choosing = g.mode === 'goal' && g.goal.pick && !g.w.goalState.who;
+    const show = (index, page = 0) => {
+      const [, match, empty] = filters[index], animals = rows.filter(match), start = page * 6;
+      Array.from(tabs.children).forEach((b, i) => {
+        b.classList.toggle('on', i === index);
+        b.setAttribute('aria-pressed', String(i === index));
+      });
+      fill(list, animals.length ? animals.slice(start, start + 6).map(({ c, rank, text }) => {
+        const young = c.age < GROWN;
+        return h('button.item', { type: 'button', on: { click: () => { this.close(); g.goTo(c.id); } } },
+          this.port.get(c.id, c.p, 44, c.age < GROWN * 0.6),
+          h('span', null, h('b', null, c.name, g.fav.has(c.id) && icon('star', 15, true)),
+            h('small', null, young ? 'Young · ' : '', text || MOOD(c))),
+          rank === 2 && h('strong', null, 'Urgent'));
+      }) : h('p.lead', null, empty));
+      pages.hidden = animals.length <= 6;
+      prev.disabled = !page;
+      next.disabled = start + 6 >= animals.length;
+      count.textContent = `${page + 1} / ${Math.ceil(animals.length / 6)}`;
+      prev.onclick = () => show(index, page - 1);
+      next.onclick = () => show(index, page + 1);
+    };
+    const count = h('span', { 'aria-live': 'polite' }), prev = h('button.soft', { type: 'button' }, 'Previous'), next = h('button.soft', { type: 'button' }, 'Next');
+    pages.append(prev, count, next);
+    filters.forEach(([label], i) => tabs.append(btn('filter', null, label, () => show(i))));
+    show(0);
+    this.open_('Your herd', choosing ? 'Choose an animal to start your family line.' : 'Visit an animal. Urgent needs come first.', [tabs, list, pages], 'herd');
+  }
   menu() { const g = this.g, it = (ic, t, s, f) => h('button.item', { type: 'button', on: { click: f } }, h('i.ico', null, icon(ic, 22)), h('span', null, h('b', null, t), h('small', null, s))); this.open_(g.mode === 'goal' ? g.goal.name : 'Menu', null, [h('div.items', null, it('book', 'Field guide', 'Traits, sights, wishes and your album', () => this.guide()), it('chart', 'How the herd is changing', 'Numbers over time, and why', () => this.trends()), it('flag', 'Expeditions', 'Nine small puzzles about how life works', () => this.goals()), g.mode === 'goal' ? it('back', 'Start this one again', 'Same place, same animals', () => { this.close(); g.expedition(g.goal.id); }) : it('temp', g.lens === 1 ? 'Hide warm and cold' : 'Show warm and cold', 'See which places suit which coats', () => { g.lens = g.lens === 1 ? 0 : 1; g.stage.overlay(g.lens); this.close(); }), it('gear', 'Settings', 'Sound, picture and names', () => this.settings()), it('home', 'Back to the title', 'Your island is saved', () => { this.close(); g.title(); }))]); }
   goals() { const g = this.g; this.open_('Expeditions', 'Each one is a small world with one question and a few tools.', [h('div.goals', null, GOALS.map((G) => { const s = g.book.stars[G.id] ?? 0; return h('button.goal', { type: 'button', on: { click: () => { this.close(); g.expedition(G.id); } } }, h('i.ico', null, icon(G.icon, 26)), h('b', null, G.name), h('p', null, G.ask), h('span.stars', { 'aria-label': `${s} of 3 stars` }, [1, 2, 3].map((n) => icon('star', 17, n <= s)))); }))], 'wide'); }
   brief(G) { this.open_(G.name, G.ask, [h('div.toolsin', null, Object.entries(G.tools).map(([k, n]) => { const t = TOOLS.flatMap((x) => x.subs ?? [x]).find((x) => x.id === k); return h('span.tagx', null, icon(k === 'arrive' ? 'arrive' : t.icon, 17), k === 'arrive' ? 'Invite' : t.name, h('b', null, n)); })), h('div.row.mid', null, btn('big', 'play', 'Begin', () => this.close(), { solid: 1 })), h('p.small.mid', null, 'Out of ideas? The hint button is on the task.')]); this.after = () => { if (G.id === 'line') this.toast('Tap the founder you want to follow.', 6000); }; }

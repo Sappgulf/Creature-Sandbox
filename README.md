@@ -29,3 +29,7 @@ npm run build
 ```
 
 `tools/journey.mjs`, `tools/goals.mjs` and `tools/balance.mjs` play the game with no pictures and print how it went, which is how the pacing is set. `npm run build:twin` makes the picture-free copy of the simulation used by the twin habitats experiment on the project page.
+
+## Find an animal
+
+Tap the paw count to open **Your herd**. Urgent needs come first. Choose **Care** for animals that are hungry, weak, hot or cold. **Young** shows growing animals and **Favorites** shows those you starred. Pick a portrait to visit that animal, then choose **Follow** to keep it in view.

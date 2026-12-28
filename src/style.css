@@ -71,3 +71,14 @@ input.name { font: inherit; font-weight: 800; font-size: 18px; color: var(--ink)
 .short .modal { padding: 8px calc(10px + var(--sr)) 8px calc(10px + var(--sl)); } .short .panel { width: min(620px, 100%); padding: 13px 16px; border-radius: 22px; } .short .panel.wide { width: min(780px, 100%); } .short .in { margin: 9px -16px -13px; padding: 3px 16px 15px; gap: 11px; } .short .panel.wide .in > .row.mid:last-child { position: sticky; bottom: -8px; } .short h2 { font-size: 20px; } .short .lead { font-size: 14px; margin-top: 2px; } .short .items { grid-template-columns: 1fr 1fr; } .short .title { padding: 10px 12px calc(10px + var(--sb)); } .short .start { gap: 7px; } .short .start .line { display: none; } .short .start .big { min-height: 52px; }
 @keyframes rise { from { opacity: 0; transform: translateY(26px); } } @keyframes slide { from { opacity: 0; transform: translateX(40px); } } @keyframes drop { from { opacity: 0; transform: translateY(-18px) scale(.95); } } @keyframes pop { from { opacity: 0; transform: scale(.9); } } @keyframes out { to { opacity: 0; } } @keyframes bump { 40% { transform: scale(1.16); } } @keyframes glow { 50% { box-shadow: 0 0 0 5px rgba(239, 125, 87, .55); background: #ffe0cf; } } @keyframes spin { 50% { transform: scale(1.2) rotate(18deg); } }
 @media (prefers-reduced-motion: reduce) { *, *::before { animation-duration: .01s !important; transition-duration: .01s !important; } .tool.hint { box-shadow: 0 0 0 4px rgba(239, 125, 87, .6); } }
+
+button.chip:hover, button.chip:focus-visible { background: var(--paper); }
+.herd .in { gap: 10px; }
+.herd .tabs { margin: 0; }
+.herd .item { padding-block: 6px; }
+.herd .item .face { margin: 0; flex: none; }
+.herd .item span { min-width: 0; overflow-wrap: anywhere; }
+.herd .item strong { margin-left: auto; color: #a03c25; font-size: 13px; }
+.herd .item b .ic { display: inline-block; vertical-align: -2px; margin-left: 5px; color: #bd760e; }
+.herd .filter { min-height: 40px; }
+.herd .soft:disabled { opacity: .5; cursor: default; box-shadow: none; }

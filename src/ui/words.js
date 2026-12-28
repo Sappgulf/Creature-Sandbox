@@ -21,3 +21,14 @@ export function say(e, w, fav) {
   } return null;
 }
 export const MOOD = (c) => (c.dying != null ? 'At rest' : c.why ? c.why[0].toUpperCase() + c.why.slice(1) : { nuzzle: 'Nuzzling', birth: 'Having young', held: 'In your hand', alert: 'Watching for danger', play: 'Playing' }[c.act] ?? 'Taking it easy');
+
+// Same warning levels as the animal card. Keep the most urgent cases at the top.
+export function care(c) {
+  const needs = [];
+  if (c.energy < 0.4) needs.push(c.energy < 0.15 ? 'Starving' : 'Hungry');
+  if (c.hp < 0.4) needs.push('Weak');
+  if (c.cold > 0.1) needs.push(c.cold > 0.45 ? 'Freezing' : 'Chilly');
+  if (c.hot > 0.1) needs.push(c.hot > 0.45 ? 'Too hot' : 'Warm');
+  const urgent = c.energy < 0.15 || c.hp < 0.4 || c.cold > 0.45 || c.hot > 0.45;
+  return { rank: urgent ? 2 : needs.length ? 1 : 0, text: needs.join(' · ') };
+}
