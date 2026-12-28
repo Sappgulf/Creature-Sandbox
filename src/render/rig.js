@@ -20,7 +20,7 @@ const FEET = [[B.fl1, 0], [B.fr1, 0.5], [B.bl1, 0.72], [B.br1, 0.22]];
 export class Rig {
   constructor(p, mesh, row, seed) {
     this.p = p; this.f = mesh.frame; this.rest = mesh.rest; this.row = row; this.t = seed * 13.7; this.seed = seed; this.phase = seed * 5; this.spd = 0; this.v = {}; this.g = {}; for (const k of KEYS) this.v[k] = this.g[k] = 0;
-    this.nextBlink = 1 + seed * 3; this.nextTwitch = 2; this.twitch = 0; this.glance = [0, 0]; this.nextGlance = 0; this.turn = 0; this.lastH = null; this.hop = 0; this.head = [0, 0, 0]; this.feet = [0, 0, 0, 0]; this.stepped = -1; this.wet = 0; this.snow = 0; this.fade = 1; this.flash = 0;
+    this.nextBlink = 1 + seed * 3; this.nextTwitch = 0.5 + seed * 3; this.twitch = 0; this.glance = [0, 0]; this.nextGlance = 0; this.turn = 0; this.lastH = null; this.hop = 0; this.head = [0, 0, 0]; this.feet = [0, 0, 0, 0]; this.stepped = -1; this.wet = 0; this.snow = 0; this.fade = 1; this.flash = 0;
     // Segment lengths and rest angles are fixed for this animal, even as it grows.
     this.legs = this.f.legs.map(({ top, mid, foot }) => ({
       upper: Math.hypot(mid[1] - top[1], mid[2] - top[2]),
@@ -53,6 +53,16 @@ export class Rig {
       case 'sit': g.rear = 0.42; g.side = 1; g.headP += 0.2; g.mood = 0.6; break;
       case 'groom': g.neckY = 1.7 * (this.seed > 0.5 ? 1 : -1); g.neckP = 0.35; g.headY = g.neckY * 0.45; g.headP = 0.3 + Math.sin(t * 7) * 0.18; g.blink = 0.7; break;
       case 'court': g.headP = -0.1 + Math.sin(t * 5) * 0.25; g.neckP = -0.25; g.tailP = 0.7; g.tailY = Math.sin(t * 7) * 0.6; g.mood = 1; g.roll = Math.sin(t * 5) * 0.1; g.bodyY = Math.abs(Math.sin(t * 5)) * 0.09; g.headR = Math.sin(t * 2.5) * 0.25; break;
+      case 'greet': {
+        // A confident nod or a quieter head tilt, with a different beat for each partner.
+        const nod = Math.sin(t * (4 + p.social * 3) + this.seed * TAU);
+        g.neckP = -0.2 + nod * (0.12 + 0.18 * p.nerve);
+        g.headR = (this.seed < 0.5 ? -1 : 1) * (1 - p.nerve) * 0.45;
+        g.earP = 0.28 + 0.14 * nod; g.tailP = 0.2 + p.nerve * 0.5;
+        g.tailY = Math.sin(t * (5 + p.social * 6)) * (0.2 + 0.7 * p.social);
+        g.mouth = Math.max(0, nod) * 0.28; g.mood = 0.95;
+        break;
+      }
       case 'nurse': {
         const sip = Math.sin(t * 8.4);
         g.neckP = 0.24 + sip * 0.06; g.headP = -0.32; g.mouth = 0.16 + sip * 0.12;
@@ -62,7 +72,8 @@ export class Rig {
       case 'nuzzle': {
         const lean = Math.sin(clamp((s.elapsed ?? 0) / 1.6) * Math.PI);
         g.neckP = 0.28 + lean * 0.22; g.headP = 0.16; g.headR = Math.sin(t * 3) * 0.32;
-        g.earP = -0.55 * lean; g.tailP = 0.45; g.tailY = Math.sin(t * 10) * (0.3 + lean * 0.55);
+        g.earP = -(0.75 - p.nerve * 0.5) * lean; g.tailP = 0.2 + 0.4 * p.social;
+        g.tailY = Math.sin(t * (6 + p.social * 6)) * (0.2 + lean * p.social);
         g.blink = 0.88; g.mood = 1; g.crouch = lean * 0.16;
         break;
       }
@@ -87,6 +98,10 @@ export class Rig {
       case 'held': g.fold = 0; g.neckP = -0.1; g.mood = 0.3; g.earP = -0.4 + Math.sin(t * 6) * 0.1; g.tailY = Math.sin(t * 5) * 0.5; g.pitch = -0.25 + Math.sin(t * 2.2) * 0.08; g.roll = Math.sin(t * 1.7) * 0.12; break;
       case 'die': g.fold = 1; g.blink = 1; g.neckP = 1.1; g.headP = 0.3; g.tailP = -0.3; g.earP = -0.6; break;
       case 'wave': g.rear = 0.85; g.side = 1; g.neckP = 0.1; g.mood = 1; g.headR = Math.sin(t * 2.5) * 0.2; g.mouth = 0.25; break;
+    }
+    if (s.curious) {
+      g.headR = (this.seed < 0.5 ? -1 : 1) * (0.16 + p.nerve * 0.25);
+      g.earP = 0.45; g.tailP = 0.35;
     }
     if (s.swim) { g.fold = Math.max(g.fold, 0.3); g.neckP = Math.min(g.neckP, -0.4); g.pitch = -0.1; }
     if (s.cold > 0.2) { g.shake = s.cold; g.earP = -0.7; g.tailP = -0.3; g.crouch = Math.max(g.crouch, 0.25); g.mood = Math.min(g.mood, -0.15); }

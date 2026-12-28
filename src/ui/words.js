@@ -32,3 +32,10 @@ export function care(c) {
   const urgent = c.energy < 0.15 || c.hp < 0.4 || c.cold > 0.45 || c.hot > 0.45;
   return { rank: urgent ? 2 : needs.length ? 1 : 0, text: needs.join(' · ') };
 }
+
+// These describe the expressed genes, including both parents' contributions.
+export function temperament(p) {
+  const nerve = p.nerve < 0.4 ? 'Shy' : p.nerve >= 0.55 ? 'Bold' : 'Steady';
+  const social = p.social < 0.55 ? 'independent' : p.social >= 0.68 ? 'outgoing' : 'easygoing';
+  return nerve + ' and ' + social;
+}

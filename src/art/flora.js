@@ -44,6 +44,35 @@ function spruce(k, r, o) { // needle boughs that droop and lift at the tip
 
 export function flora(lod = 0) {
   const out = {}, make = (k, seed, f) => { const kit = new Kit(lod); f(kit, new Rng(seed)); out[k] = kit.done(); };
+  // Flower spikes rise above the grass, with pale unopened tips.
+  make('lupine', 152, (k, r) => {
+    const leaf = hex('#4c804c'), tip = hex('#efd9ff');
+    for (let i = 0; i < (lod ? 2 : 4); i++) {
+      const a = 2.4 * i, x = Math.cos(a) * 0.15, z = Math.sin(a) * 0.15, h = r.range(0.52, 0.85);
+      const c = hex(i === 1 ? '#cb689e' : '#6353c9');
+      k.tube([[x, -0.1, z], [x * 1.2, h * 0.76, z * 1.2]], [0.012, 0.006], leaf, leaf, 4, 0);
+      for (let j = 0; j < (lod ? 3 : 6); j++) k.petal([x, 0.09, z], a + j * 2.4, 0.18, 0.037, 0.14, hex('#8fba62'), leaf);
+      if (lod) {
+        k.tube([[x * 1.15, h * 0.55, z * 1.15], [x * 1.3, h, z * 1.3]], [0.064, 0.016], c, tip, 6, 0);
+      } else {
+        for (let j = 0; j < 22; j++) {
+          const f = j / 22, bloom = mix(c, tip, f * f), angle = a + j * 2.4;
+          k.petal([x * (1.15 + f * 0.15), h * (0.55 + f * 0.41), z * (1.15 + f * 0.15)],
+            angle, 0.078 - 0.05 * f, 0.036 - 0.018 * f, 0.043, bloom, c);
+        }
+      }
+    }
+  });
+  make('rush', 153, (k, r) => {
+    const green = hex('#597c46');
+    for (let i = 0; i < (lod ? 3 : 6); i++) {
+      const a = i * 2.4, x = Math.cos(a) * 0.23, z = Math.sin(a) * 0.23, h = r.range(0.69, 1.15);
+      k.tube([[x, -0.1, z], [x * 1.3, h, z * 1.3]], [0.016, 0.01], green, hex('#dfbf69'), 4, 0);
+      k.tube([[x * 1.25, h - 0.23, z * 1.25], [x * 1.3, h - 0.2, z * 1.3], [x * 1.3, h - 0.04, z * 1.3], [x * 1.3, h - 0.02, z * 1.3]],
+        [0.01, 0.038, 0.035, 0.008], hex('#6e3722'), hex('#c48147'), 6, 0);
+      for (let j = 0; j < (lod ? 2 : 4); j++) k.petal([x, 0, z], a + j * 2.4, 0.23, 0.033, h * r.range(0.42, 0.78), hex('#b0bd58'), green);
+    }
+  });
   // ---- meadow and forest
   make('oak0', 3, (k, r) => broadleaf(k, r, { h: 3.0, r: 0.17, w: 1.12, limbs: 6, n: 330, s: 0.225, a: '#3f7a3a', b: '#9cc65c' }));
   make('oak1', 8, (k, r) => broadleaf(k, r, { h: 2.3, r: 0.12, w: 0.84, limbs: 4, n: 210, s: 0.21, a: '#4b8a3e', b: '#aed067' }));

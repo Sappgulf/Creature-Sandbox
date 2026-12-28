@@ -44,9 +44,22 @@ void main() {
 }`;
 U.uLeaf = { value: null }; U.uWinter = { value: 0 };
 const TALL = new Set(['oak', 'beech', 'birch', 'pine', 'willow', 'palm', 'cactus', 'acacia', 'mangrove', 'snag', 'tree', 'crag', 'mesa', 'arch', 'oldoak']);
-const TINY = new Set(['pebble', 'tuft', 'daisy', 'bells', 'shell', 'star', 'lily', 'shroom', 'heather', 'fern0', 'ice']);
+const TINY = new Set(['pebble', 'tuft', 'daisy', 'bells', 'shell', 'star', 'lily', 'shroom', 'heather', 'fern0', 'ice', 'lupine', 'rush']);
 const CAP = { pebble: 700, tuft: 420, fern0: 340, daisy: 260, heather: 300, bush: 200, tree: 150 };
 
+// The bound has to cover all rotations and the shader's maximum wind displacement.
+function extent(positions) {
+  let radius2 = 0, height = 0;
+  for (let i = 0; i < positions.length; i += 3) {
+    const x = positions[i], y = positions[i + 1], z = positions[i + 2];
+    radius2 = Math.max(radius2, x * x + y * y + z * z);
+    height = Math.max(height, y);
+  }
+  return { radius: Math.sqrt(radius2), sway: 0.062 * height * height + 0.12 };
+}
+
+// Reuse batches while the eye and the view planes stay inside this margin.
+const PAN = 2, TURN = 0.085;
 const clampR = (r) => Math.min(74, Math.max(11, r));
 export class Scenery {
   constructor(scene, casters, o = {}) {
@@ -54,9 +67,11 @@ export class Scenery {
     this.mat = new THREE.ShaderMaterial({ uniforms: U, vertexShader: V, fragmentShader: F, side: THREE.DoubleSide, alphaToCoverage: true });
     this.dep = new THREE.ShaderMaterial({ uniforms: U, vertexShader: V, fragmentShader: `uniform sampler2D uLeaf; uniform float uWinter; varying vec4 vE; varying float vCold; ${ALPHA} void main() { if (card(vE, clamp(max(uWinter, vCold * 0.4) * 1.35 - 0.2, 0.0, 1.0)).a < 0.45) discard; gl_FragColor = vec4(1.0); }`, side: THREE.DoubleSide });
     this.sets = {}; this.far = {}; const near = flora(0), light = flora(1); for (const k of Object.keys(near)) { this.sets[k] = this.set(near[k], light[k], CAP[k] ?? 140); this.far[k] = this.set(k === 'spiral' ? near[k] : light[k], light[k], CAP[k] ?? 140); }
+    this.batches = [...Object.values(this.sets), ...Object.values(this.far)];
+    this.view = new THREE.Frustum();
     this.blooms = []; this.bits = []; this.lodAt = 34; this.eye = new THREE.Vector3(); this.aim = new THREE.Vector3();
   }
-  set(m, l, cap) { const a = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4), b = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4); a.setUsage(THREE.DynamicDrawUsage); b.setUsage(THREE.DynamicDrawUsage); const geo = (m) => { const g = new THREE.InstancedBufferGeometry(), A = (n, d, s) => g.setAttribute(n, new THREE.BufferAttribute(d, s)); A('position', m.pos, 3); A('normal', m.nor, 3); A('aCol', m.col, 3); A('aExt', m.ext, 4); g.setIndex(new THREE.BufferAttribute(m.index, 1)); g.setAttribute('iPos', a); g.setAttribute('iMisc', b); g.setAttribute('iHide', hd); g.instanceCount = 0; return g; }; const hd = new THREE.InstancedBufferAttribute(new Float32Array(cap), 1); hd.setUsage(THREE.DynamicDrawUsage); const a2 = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4), b2 = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4); a2.setUsage(THREE.DynamicDrawUsage); b2.setUsage(THREE.DynamicDrawUsage); const g = geo(m), h = geo(l); h.setAttribute('iPos', a2); h.setAttribute('iMisc', b2); h.deleteAttribute('iHide'); const s = new THREE.Mesh(g, this.mat), d = new THREE.Mesh(h, this.dep); s.frustumCulled = d.frustumCulled = false; s.visible = d.visible = false; this.scene.add(s); this.casters.add(d); return { g, h, a, b, a2, b2, hd, cap, n: 0, m: 0, s, d }; }
+  set(m, l, cap) { const a = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4), b = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4); a.setUsage(THREE.DynamicDrawUsage); b.setUsage(THREE.DynamicDrawUsage); const geo = (m) => { const g = new THREE.InstancedBufferGeometry(), A = (n, d, s) => g.setAttribute(n, new THREE.BufferAttribute(d, s)); A('position', m.pos, 3); A('normal', m.nor, 3); A('aCol', m.col, 3); A('aExt', m.ext, 4); g.setIndex(new THREE.BufferAttribute(m.index, 1)); g.setAttribute('iPos', a); g.setAttribute('iMisc', b); g.setAttribute('iHide', hd); g.instanceCount = 0; return g; }; const hd = new THREE.InstancedBufferAttribute(new Float32Array(cap), 1); hd.setUsage(THREE.DynamicDrawUsage); const a2 = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4), b2 = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4); a2.setUsage(THREE.DynamicDrawUsage); b2.setUsage(THREE.DynamicDrawUsage); const g = geo(m), h = geo(l); h.setAttribute('iPos', a2); h.setAttribute('iMisc', b2); h.deleteAttribute('iHide'); const s = new THREE.Mesh(g, this.mat), d = new THREE.Mesh(h, this.dep); s.frustumCulled = d.frustumCulled = false; s.visible = d.visible = false; this.scene.add(s); this.casters.add(d); return { ...extent(m.pos), g, h, a, b, a2, b2, hd, cap, n: 0, m: 0, s, d }; }
   /** Small things on the ground, for looks only: they follow the land, not the rules. */
   scatter(w, full = 1) {
     const r = new Rng(w.seed ^ 0x77), L = w.land, z = new Float32Array(5); this.bits = []; const put = (k, x, y, s) => w.marks.some((m) => (m.x - x) ** 2 + (m.z - y) ** 2 < (m.r + 0.7) ** 2) ? 0 : this.bits.push([k, x, y, r.next() * 6.28, s * r.range(0.75, 1.3), r.next()]);
@@ -64,16 +79,74 @@ export class Scenery {
       if (h < 0) { if (h > -0.7 && h < -0.12 && z[4] > 0.45 && q < 0.8) put('lily', x, y, 1); continue; } if (h < 0.1 || h > 7.4 || Math.abs(L.height(x + 0.8, y) - L.height(x - 0.8, y)) + Math.abs(L.height(x, y + 0.8) - L.height(x, y - 0.8)) > 1.1) continue;
       if (h < 0.42 && z[4] < 0.5) { if (q < 0.7) put(q < 0.3 ? 'pebble' : q < 0.44 ? 'shell' : q < 0.5 ? 'star' : q < 0.55 ? 'drift' : 'tuft', x, y, 1); continue; }
       let a = q; for (const [zi, list] of [[0, [['daisy', 0.24], ['bells', 0.04], ['pebble', 0.03]]], [1, [['heather', 0.15], ['juniper', 0.09], ['mound', 0.1], ['pebble', 0.1], ['ice', L.height(x, y) > 3 ? 0.05 : 0.015]]], [2, [['fern0', 0.3], ['shroom', 0.08], ['bells', 0.12], ['pebble', 0.03]]], [3, [['tuft', 0.18], ['scrub', 0.15], ['agave', 0.09], ['pebble', 0.14]]], [4, [['giant', 0.16], ['fern0', 0.12], ['bells', 0.04], ['shroom', 0.03]]]]) { if (z[zi] < 0.4) continue; let hit = false; for (const [k, p] of list) { a -= p * z[zi]; if (a < 0) { put(k, x, y, 1); hit = true; break; } } if (hit) break; } }
+    // Add groups at the meadow edge and shallow banks without moving older decorations.
+    for (let i = 0; i < 3000 * full; i++) {
+      const x = r.range(-55, 55), y = r.range(-55, 55), h = L.height(x, y);
+      if (h > -0.22 && h < 0.18 && L.zoneOf(x, y) === 4) put('rush', x, y, 1);
+      if (h < 0.6 || h > 2.8 || L.zoneOf(x, y) !== 0 || r.next() > 0.09) continue;
+      for (let j = 0; j < 3; j++) put('lupine', x + r.range(-0.8, 0.8), y + r.range(-0.8, 0.8), 1);
+    }
   }
-  put(k, x, y, z, a, s, food, r, cold, own) { const veil = own && (TALL.has(k) || own.look) ? this.veil(own, x, y + 1.5 * s, z) : 0, list = SHAPES[k]; if (list) k = list[Math.floor(r * 7.31 * list.length) % list.length]; const far = Math.hypot(x - this.eye.x, y - this.eye.y, z - this.eye.z) > this.lodAt * (TINY.has(k) ? 0.45 : 1), S = (far ? this.far : this.sets)[k]; if (!S || S.n >= S.cap) return; const i = S.n++; S.a.setXYZW(i, x, y, z, a); S.b.setXYZW(i, s, food, Math.min(0.999, r), cold); S.hd.setX(i, veil); const near = (TALL.has(k) ? this.reach : 3) + this.cast; if (!(this.cast > 24 && TINY.has(k)) && (x - this.aim.x) ** 2 + (z - this.aim.z) ** 2 < near * near) { const j = S.m++; S.a2.setXYZW(j, x, y, z, a); S.b2.setXYZW(j, s, food, Math.min(0.999, r), cold); } }
+  needsView(eye, frustum) {
+    if (!this.culling || eye.distanceToSquared(this.eye) > PAN * PAN) return true;
+    for (let i = 0; i < 4; i++) {
+      if (this.view.planes[i].normal.distanceToSquared(frustum.planes[i].normal) > TURN * TURN) return true;
+    }
+    return false;
+  }
+  put(k, x, y, z, a, s, food, r, cold, own) {
+    const veil = own && (TALL.has(k) || own.look) ? this.veil(own, x, y + 1.5 * s, z) : 0, list = SHAPES[k];
+    if (list) k = list[Math.floor(r * 7.31 * list.length) % list.length];
+    const dx = x - this.eye.x, dy = y - this.eye.y, dz = z - this.eye.z;
+    const distance = Math.sqrt(dx * dx + dy * dy + dz * dz), tiny = TINY.has(k);
+    const S = (distance > this.lodAt * (tiny ? 0.45 : 1) ? this.far : this.sets)[k];
+    if (!S) return;
+    // A plant outside the picture can still cast a shadow into it.
+    const near = (TALL.has(k) ? this.reach : 3) + this.cast;
+    if (S.m < S.cap && !(this.cast > 24 && tiny) && (x - this.aim.x) ** 2 + (z - this.aim.z) ** 2 < near * near) {
+      const j = S.m++;
+      S.a2.setXYZW(j, x, y, z, a); S.b2.setXYZW(j, s, food, Math.min(0.999, r), cold);
+    }
+    if (S.n >= S.cap) return;
+    if (this.culling) {
+      // Side planes pass through the eye. A normal change of TURN can move
+      // the plane at this point by at most TURN * distance, plus eye motion.
+      const margin = S.radius * s + S.sway + PAN + TURN * distance;
+      for (let i = 0; i < 4; i++) {
+        const n = this.view.planes[i].normal;
+        if (dx * n.x + dy * n.y + dz * n.z < -margin) return;
+      }
+    }
+    const i = S.n++;
+    S.a.setXYZW(i, x, y, z, a); S.b.setXYZW(i, s, food, Math.min(0.999, r), cold); S.hd.setX(i, veil);
+  }
   /** Tall things between you and what you look at fade out, all at once, and come back the same way. */
   veil(q, x, y, z) { const e = this.eye, f = this.aim, ax = f.x - e.x, ay = f.y - e.y, az = f.z - e.z, dl = Math.hypot(ax, ay, az) || 1, qx = x - e.x, qy = y - e.y, qz = z - e.z, al = (qx * ax + qy * ay + qz * az) / dl, d2 = qx * qx + qy * qy + qz * qz, r = Math.sqrt(Math.max(0, d2 - al * al)), R = (1.7 + dl * 0.06) * (q.veil > 0 ? 1.25 : 1), on = r < R && al > 0 && al < dl - 0.8 || d2 < (q.veil > 0 ? 30 : 20); if (this.snap) q.veil = on ? 0.001 : 0; else if (on !== q.veil > 0) q.veil = on ? this.t : q.veil ? -this.t : 0; return q.veil ?? 0; }
-  sync(w, t, focus, dist, eye, clock = 0, snap = false) { this.snap = snap;
-    this.eye.copy(eye); this.aim.copy(focus); this.t = Math.max(0.01, clock); const all = [...Object.values(this.sets), ...Object.values(this.far)]; this.cast = clampR(dist * 0.95 + 5) * 1.42; this.reach = 8 / Math.max(0.3, U.uSun.value.y / Math.hypot(U.uSun.value.x, U.uSun.value.z)); for (const S of all) S.n = S.m = 0; const L = w.land, cold = (x, z) => w.snow(x, z) * 0.8;
+  sync(w, t, focus, dist, eye, clock = 0, snap = false, frustum = null) {
+    this.snap = snap;
+    this.culling = !!frustum;
+    if (frustum) this.view.copy(frustum);
+    this.eye.copy(eye); this.aim.copy(focus); this.t = Math.max(0.01, clock); const all = this.batches; this.cast = clampR(dist * 0.95 + 5) * 1.42; this.reach = 8 / Math.max(0.3, U.uSun.value.y / Math.hypot(U.uSun.value.x, U.uSun.value.z)); for (const S of all) S.n = S.m = 0; const L = w.land, cold = (x, z) => w.snow(x, z) * 0.8;
     for (const q of w.trees) this.put(q.k, q.x, L.height(q.x, q.z) - 0.05, q.z, q.a, q.s, 1, (q.a * 0.37) % 1, cold(q.x, q.z), q);
     for (const m of w.marks) this.put(m.k, m.x, Math.max(m.k === 'spiral' ? -0.35 : -9, L.height(m.x, m.z)) - 0.04, m.z, m.a, 1, 1, 0.5, m.k === 'spring' ? 0 : cold(m.x, m.z), m.k === 'oldoak' || m.k === 'arch' ? m : null);
     for (const p of w.plants) { const g = p.age < 1 ? p.age * p.age * (3 - 2 * p.age) : 1, pop = p.age < 1 ? 1 + 0.12 * Math.sin(p.age * 9) : 1, s = p.kind === 'tree' ? p.h / 1.98 : p.s; this.put(p.kind === 'tree' ? (p.look ??= FRUIT[L.zoneOf(p.x, p.z)][p.id % FRUIT[L.zoneOf(p.x, p.z)].length]) : p.kind, p.x, L.height(p.x, p.z) - (p.kind === 'reed' ? 0 : 0.03), p.z, p.a, s * (0.08 + 0.92 * g) * pop, Math.min(1, p.food / PLANTS[p.kind].max), (p.a * 0.31) % 1, cold(p.x, p.z), p); }
-    const R = dist * 1.35 + 14; if (dist < 70) for (const b of this.bits) { if (Math.abs(b[1] - focus.x) > R || Math.abs(b[2] - focus.z) > R) continue; const h = L.height(b[1], b[2]); if (b[0] === 'lily') { if (h < -0.1) this.put('lily', b[1], 0, b[2], b[3], b[4], 1, b[5], 0); } else if (h > 0.05) { const cd = cold(b[1], b[2]); if (b[0] === 'mound') { if (cd > 0.3) this.put('mound', b[1], h - 0.1, b[2], b[3], b[4] * Math.min(1, cd * 1.4), 1, b[5], 1); } else this.put(b[0], b[1], h - 0.02, b[2], b[3], b[4], 1, b[5], cd); } }
+    const R = dist * 1.35 + 14;
+    if (dist < 70) for (const b of this.bits) {
+      const x = b[1], z = b[2];
+      if (Math.abs(x - focus.x) > R || Math.abs(z - focus.z) > R) continue;
+      const h = L.height(x, z);
+      // Recheck the waterline after the player raises or lowers the land.
+      if (b[0] === 'rush') {
+        if (h > -0.24 && h < 0.23) this.put('rush', x, h - 0.03, z, b[3], b[4], 1, b[5], cold(x, z));
+      } else if (b[0] === 'lily') {
+        if (h < -0.1) this.put('lily', x, 0, z, b[3], b[4], 1, b[5], 0);
+      } else if (h > 0.05) {
+        const cd = cold(x, z);
+        if (b[0] === 'mound') {
+          if (cd > 0.3) this.put('mound', x, h - 0.1, z, b[3], b[4] * Math.min(1, cd * 1.4), 1, b[5], 1);
+        } else this.put(b[0], x, h - 0.02, z, b[3], b[4], 1, b[5], cd);
+      }
+    }
     for (const d of w.dens) this.put('den', d.x, L.height(d.x, d.z) - 0.06, d.z, d.a, 1, 1, 0, cold(d.x, d.z)); for (const m of w.meat) if (m.food > 0.05) this.put('meat', m.x, L.height(m.x, m.z), m.z, m.a, 0.55 + 0.07 * m.food, 1, 0, 0);
     this.blooms = this.blooms.filter((b) => t - b.t < 90 && t >= b.t); for (const b of this.blooms) { const q = t - b.t, s = Math.min(1, q / 4) * Math.min(1, (90 - q) / 10); this.put('bloom', b.x, L.height(b.x, b.z), b.z, b.a, s * 1.15, 1, 0, 0); }
     for (const S of all) { S.g.instanceCount = S.n; S.h.instanceCount = S.m; const send = (q, n) => { q.clearUpdateRanges(); q.addUpdateRange(0, n * q.itemSize); q.needsUpdate = true; }; if (S.n) { send(S.a, S.n); send(S.b, S.n); send(S.hd, S.n); } if (S.m) { send(S.a2, S.m); send(S.b2, S.m); } S.s.visible = S.n > 0; S.d.visible = S.m > 0; }

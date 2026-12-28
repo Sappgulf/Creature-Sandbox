@@ -28,6 +28,17 @@ function playmate(o, c) {
   return o.act === 'idle' || o.act === 'sit' || o.act === 'groom' || (o.act === 'walk' && !o.goal?.id && !o.goal?.plant);
 }
 
+function comfortable(c) {
+  return c.age >= GROWN && !c.held && !c.swim && c.dying == null && c.fear < 0.2 &&
+    c.energy > (c.p.hunter ? 0.74 : 0.66) && c.hp > 0.5 && c.sleepy < 0.75 &&
+    !(c.hot > 0.12 || c.cold > 0.12);
+}
+
+function freeToGreet(c, now) {
+  return comfortable(c) && (c.greetAfter ?? 0) <= now &&
+    (c.act === 'idle' || c.act === 'sit' || (c.act === 'walk' && c.goal?.roam));
+}
+
 export class World {
   constructor(o = {}) {
     this.socialPlay = false;
@@ -120,6 +131,25 @@ export class World {
 
   // ------------------------------------------------------------ choosing
   go(c, act, goal, why = '') { if (c.act !== act) { c.act = act; c.at = 0; } c.goal = goal; c.why = why; }
+  // A short, mutual greeting. Keep the normal decision timer so danger, food,
+  // shelter and the player's call can still interrupt either animal.
+  greet(c) {
+    if (!freeToGreet(c, this.t) || !this.rng.chance(0.12 + c.p.social * 0.43)) return false;
+    let friend = null, best = Infinity;
+    this.around(c.x, c.z, 1.8 + 2.2 * c.p.social, o => {
+      if (c === o || o.p.hunter !== c.p.hunter || !freeToGreet(o, this.t)) return;
+      const family = o.line === c.line || c.mom === o.id || o.mom === c.id || c.dad === o.id || o.dad === c.id;
+      if (!family && Math.min(c.p.nerve, o.p.nerve) < 0.4) return;
+      const score = near2(c, o) * (family ? 0.55 : 1);
+      if (score < best) { friend = o; best = score; }
+    });
+    if (!friend) return false;
+    for (const [a, b] of [[c, friend], [friend, c]]) {
+      this.go(a, 'greet', { id: b.id }, 'greeting ' + b.name);
+      a.greetAfter = this.t + 32 - 22 * a.p.social;
+    }
+    return true;
+  }
   decide(c, grown) {
     const p = c.p, r = this.rng, L = this.land;
     if (c.act === 'court' && c.at < 4.5 || c.act === 'birth' && c.at < 4) return;
@@ -139,8 +169,13 @@ export class World {
     if ((c.cold > 0.12 || c.hot > 0.12) && c.energy > 0.25 && r.chance(0.6)) { const now = this.comfort(c, this.temp(c.x, c.z)), s0 = now[0] + now[1]; let bx = 0, bz = 0, bs = s0 - 0.04; for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU + r.next(), d = i % 2 ? 9 : 16, x = c.x + Math.cos(a) * d, z = c.z + Math.sin(a) * d; if (Math.abs(x) > 58 || Math.abs(z) > 58 || L.height(x, z) < 0.2) continue; const q = this.comfort(c, this.temp(x, z)), s = q[0] + q[1]; if (s < bs) { bs = s; bx = x; bz = z; } } if (bs < s0 - 0.04) return this.go(c, 'walk', { x: bx, z: bz, near: 1.5 }, c.cold > c.hot ? 'looking for somewhere warmer' : 'looking for somewhere cooler'); }
     // hunger
     const eating = c.act === 'graze' || c.act === 'eat' || c.act === 'reach' || c.act === 'dig'; if (c.energy < (eating ? 0.96 : p.hunter ? 0.74 : 0.66)) { if (p.hunter && grown ? this.seekPrey(c) : p.hunter ? this.seekMeat(c) || this.seekFood(c) : this.seekFood(c)) return; }
+    if (c.act === 'greet') {
+      if (c.at < 2.4) return;
+      this.go(c, 'idle', null);
+    }
     // company
     if (grown && c.energy > (p.hunter ? 0.5 : 0.66) && c.cool <= 0 && !c.preg && c.age < c.life * 0.86 && this.night < 0.6) { const m = this.mate(c); if (m) { if (near2(m, c) < (1.15 * (m.p.scale + p.scale)) ** 2 * 0.55) { for (const [a, b] of [[c, m], [m, c]]) { this.go(a, 'court', { id: b.id }, 'courting ' + b.name); a.next = 0.5; } return; } if (near2(m, c) < 64) { m.next = Math.min(m.next, 0.3); } return this.go(c, 'walk', { id: m.id, near: 1.0, mate: 1 }, 'following ' + m.name); } }
+    if (this.socialPlay && grown && this.night < 0.55 && this.greet(c)) return;
     if (this.socialPlay && c.act === 'play' && c.at >= 6) return this.go(c, 'rest', null, 'catching a breath');
     // Answer a nearby play bow on the youngster's own turn, after food and safety.
     if (!grown && c.energy > 0.45) {
@@ -163,7 +198,7 @@ export class World {
     if ((c.act === 'walk' || c.act === 'trot') && c.goal && c.at < 9 && !c.goal.mate) return;
     // stay with the group, or wander
     let sx = 0, sz = 0, n = 0; this.around(c.x, c.z, 15, (o) => { if (o !== c && o.p.hunter === p.hunter) { const w = o.line === c.line ? 2 : o.kg === c.kg ? 1 : 0.12; sx += o.x * w; sz += o.z * w; n += w; } }); if (n) { sx /= n; sz /= n; const d = hyp(sx - c.x, sz - c.z); if (d > 3.2 + 5.5 * (1 - p.social) && r.chance(0.3 + 0.6 * p.social)) return this.go(c, 'walk', { x: sx + r.range(-2, 2), z: sz + r.range(-2, 2), near: 1 }, 'keeping up with the others'); }
-    const q = r.next(); if (q < 0.34) return this.go(c, q < 0.12 ? 'rest' : q < 0.2 ? 'groom' : q < 0.27 ? 'sit' : 'idle', null, 'taking it easy'); const ideal = 0.28 - 0.67 * p.warmth, fit = (x, z) => Math.abs(L.baseT(L.cell(x, z)) - ideal), here = fit(c.x, c.z); if (here > 0.16 && r.chance(0.5)) { let b = here - 0.08, to = null; for (let i = 0; i < 7; i++) { const a = r.range(-Math.PI, Math.PI), d = r.range(8, 34), x = clamp(c.x + Math.sin(a) * d, -56, 56), z = clamp(c.z + Math.cos(a) * d, -56, 56); if (L.height(x, z) < 0.3) continue; const f = fit(x, z); if (f < b) { b = f; to = [x, z]; } } if (to) return this.go(c, 'walk', { x: to[0], z: to[1], near: 2 }, ideal < 0.1 ? 'looking for cooler ground' : 'looking for warmer ground'); } const a = c.h + r.range(-1.3, 1.3), d = r.range(3, 9) * (0.6 + p.nerve); this.go(c, 'walk', { x: clamp(c.x + Math.sin(a) * d, -58, 58), z: clamp(c.z + Math.cos(a) * d, -58, 58), near: 0.8 }, 'wandering');
+    const q = r.next(); if (q < 0.34) return this.go(c, q < 0.12 ? 'rest' : q < 0.2 ? 'groom' : q < 0.27 ? 'sit' : 'idle', null, 'taking it easy'); const ideal = 0.28 - 0.67 * p.warmth, fit = (x, z) => Math.abs(L.baseT(L.cell(x, z)) - ideal), here = fit(c.x, c.z); if (here > 0.16 && r.chance(0.5)) { let b = here - 0.08, to = null; for (let i = 0; i < 7; i++) { const a = r.range(-Math.PI, Math.PI), d = r.range(8, 34), x = clamp(c.x + Math.sin(a) * d, -56, 56), z = clamp(c.z + Math.cos(a) * d, -56, 56); if (L.height(x, z) < 0.3) continue; const f = fit(x, z); if (f < b) { b = f; to = [x, z]; } } if (to) return this.go(c, 'walk', { x: to[0], z: to[1], near: 2 }, ideal < 0.1 ? 'looking for cooler ground' : 'looking for warmer ground'); } const a = c.h + r.range(-1.3, 1.3), d = r.range(3, 9) * (0.6 + p.nerve); this.go(c, 'walk', { x: clamp(c.x + Math.sin(a) * d, -58, 58), z: clamp(c.z + Math.cos(a) * d, -58, 58), near: 0.8, roam: true }, 'wandering');
   }
   shore(c) { const L = this.land; for (let d = 1.5; d < 60; d += 2) { let best = null, bh = 0.12; for (let i = 0; i < 14; i++) { const a = (i / 14) * TAU + d, x = c.x + Math.cos(a) * d, z = c.z + Math.sin(a) * d; if (Math.abs(x) > 60 || Math.abs(z) > 60) continue; const h = L.height(x, z); if (h > bh) { bh = h; best = [x, z]; } } if (best) return best; } return null; }
   seekFood(c) {
@@ -208,6 +243,14 @@ export class World {
       case 'flee': { const o = this.byId.get(g?.foe); if (!o || near2(o, c) > 200) { c.act = 'alert'; c.at = 0; break; } let ax = c.x - o.x, az = c.z - o.z; const l = hyp(ax, az) || 1; ax /= l; az /= l; const j = Math.sin(this.t * 2.3 + c.id) * 0.6; tx = c.x + (ax * Math.cos(j) - az * Math.sin(j)) * 6 - c.x * 0.03; tz = c.z + (ax * Math.sin(j) + az * Math.cos(j)) * 6 - c.z * 0.03; want = run * (1 - 0.25 * c.tired); c.tired = Math.min(1, c.tired + dt * 0.16); break; }
       case 'alert': { const o = this.byId.get(g?.foe); if (o) this.face(c, o.x, o.z, 4); if (c.at > 3) c.next = 0; break; }
       case 'stalk': case 'chase': { const o = this.byId.get(g?.prey); if (!o || o.dying != null || o.held) { c.act = 'idle'; c.next = 0; break; } const d = Math.sqrt(near2(o, c)); tx = o.x + Math.sin(o.h) * o.v * 0.25; tz = o.z + Math.cos(o.h) * o.v * 0.25; near = 0.1; if (c.act === 'stalk') { want = walk * 0.95; if (d < 4.4 || o.act === 'flee') { c.act = 'chase'; c.at = 0; this.events.push({ t: this.t, type: 'chase', id: c.id, prey: o.id }); } else if (c.at > 16) { c.bad[o.id] = this.t + 25; c.next = 0; c.act = 'idle'; } } else { want = run * 1.16 * (1 - 0.22 * c.tired); c.tired += dt * 0.135; if (d < 0.55 + 0.35 * (p.scale + o.p.scale * lerp(0.34, 1, clamp(o.age / GROWN)))) this.pounce(c, o); else if (c.tired >= 1) { c.tired = 1; c.bad[o.id] = this.t + 30; this.events.push({ t: this.t, type: 'escape', id: o.id, foe: c.id }); this.story.fled(o, c); c.act = 'rest'; c.at = 0; c.next = 3; } } break; }
+      case 'greet': {
+        const other = this.byId.get(g?.id);
+        if (other?.act !== 'greet' || other.goal?.id !== c.id || !comfortable(c) || !comfortable(other) || near2(c, other) > 25) {
+          this.go(c, 'idle', null);
+          c.next = 0;
+        } else this.face(c, other.x, other.z, 2.5 + 2 * p.nerve);
+        break;
+      }
       case 'court': { const o = this.byId.get(g?.id); if (!o || o.dying != null || near2(o, c) > 16) { c.act = 'idle'; c.next = 0; break; } this.face(c, o.x, o.z, 5); if (c.at > 4) { const f = c.sex === 0 ? c : o, m = f === c ? o : c; if (!f.preg && f.cool <= 0 && m.cool <= 0) this.pair(f, m); c.act = 'nuzzle'; c.at = 0; c.next = 1.6; o.act = 'nuzzle'; o.at = 0; o.next = 1.6; } break; }
       case 'play': { const o = this.byId.get(g?.id); if (o) { if (near2(o, c) > 9) c.next = 0; else if (near2(o, c) > 1.6) { tx = o.x; tz = o.z; want = walk; near = 1; } else this.face(c, o.x, o.z, 3); } break; }
       case 'sleep': { c.huddle = 0; this.around(c.x, c.z, 2.2, (o) => { if (o !== c && o.act === 'sleep') c.huddle = Math.min(1, c.huddle + 0.35); }); for (const d of this.dens) if (hyp(d.x - c.x, d.z - c.z) < d.r + 0.5) c.huddle = 1.8; break; }
@@ -216,7 +259,34 @@ export class World {
     // moving
     const h0 = L.height(c.x, c.z), ashore = c.goal?.shore && c.act === 'trot', can = p.swim > 0.4 || c.p.legLen * p.scale * sc > -h0 * 1.15 && h0 > -0.6; c.swim = h0 < -0.22 - p.legLen * p.scale * sc * 0.35;
     // room for each other: two soft circles, one at the shoulders and one at the hips, so nobody stands inside a neighbor
-    { const e = 0.36 * p.scale * sc, fx = Math.sin(c.h) * e, fz = Math.cos(c.h) * e; let mx = 0, mz = 0; this.around(c.x, c.z, 2.4, (o) => { if (o === c || o.dying != null || o.held) return; const os = o.p.scale * lerp(0.34, 1, clamp(o.age / GROWN)), q = 0.4 * (p.scale * sc + os) * (c.act === 'sleep' ? 0.85 : 1), oe = 0.36 * os, ox = Math.sin(o.h) * oe, oz = Math.cos(o.h) * oe; for (const u of [1, -1]) for (const v of [1, -1]) { const dx = c.x + fx * u - o.x - ox * v, dz = c.z + fz * u - o.z - oz * v, d = Math.sqrt(dx * dx + dz * dz) + 0.01; if (d < q) { const m = (q - d) * 0.14; mx += (dx / d) * m; mz += (dz / d) * m; } } }); if (mx || mz) { const nx = clamp(c.x + clamp(mx, -0.09, 0.09), -62, 62), nz = clamp(c.z + clamp(mz, -0.09, 0.09), -62, 62); if (L.height(nx, nz) > Math.min(h0, 0) - 0.2) { c.x = nx; c.z = nz; } } }
+    {
+      const e = 0.36 * p.scale * sc, fx = Math.sin(c.h) * e, fz = Math.cos(c.h) * e;
+      let mx = 0, mz = 0;
+      this.around(c.x, c.z, c.act === 'greet' ? 3 : 2.4, (o) => {
+        if (o === c || o.dying != null || o.held) return;
+        const os = o.p.scale * lerp(0.34, 1, clamp(o.age / GROWN));
+        // Partners facing each other need room for both muzzles as they nod.
+        if (c.act === 'greet' && g.id === o.id) {
+          const gap = (0.94 + 0.16 * p.snout) * p.scale + (0.94 + 0.16 * o.p.snout) * os;
+          const d = Math.sqrt(near2(c, o));
+          if (d > 0 && d < gap) {
+            const m = (gap - d) * 0.24 / d;
+            mx += (c.x - o.x) * m; mz += (c.z - o.z) * m;
+          }
+        }
+        const q = 0.4 * (p.scale * sc + os) * (c.act === 'sleep' ? 0.85 : 1);
+        const oe = 0.36 * os, ox = Math.sin(o.h) * oe, oz = Math.cos(o.h) * oe;
+        for (const u of [1, -1]) for (const v of [1, -1]) {
+          const dx = c.x + fx * u - o.x - ox * v, dz = c.z + fz * u - o.z - oz * v;
+          const d = Math.sqrt(dx * dx + dz * dz) + 0.01;
+          if (d < q) { const m = (q - d) * 0.14; mx += (dx / d) * m; mz += (dz / d) * m; }
+        }
+      });
+      if (mx || mz) {
+        const nx = clamp(c.x + clamp(mx, -0.09, 0.09), -62, 62), nz = clamp(c.z + clamp(mz, -0.09, 0.09), -62, 62);
+        if (L.height(nx, nz) > Math.min(h0, 0) - 0.2) { c.x = nx; c.z = nz; }
+      }
+    }
     if (want > 0 && tx !== null) {
       let a = Math.atan2(tx - c.x, tz - c.z);
       if (!ashore && !this.dry(c, a, 1.3 + want * 0.25, can)) { const s = (c.id + Math.floor(c.at / 5)) % 2 ? 1 : -1; for (const o of [0.5, -0.5, 1, -1, 1.5, -1.5, 2.1, -2.1, 2.7]) if (this.dry(c, a + o * s, 1.3, can)) { a += o * s; break; } }

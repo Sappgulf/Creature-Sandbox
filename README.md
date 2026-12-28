@@ -37,3 +37,9 @@ Tap the paw count to open **Your herd**. Urgent needs come first. Choose **Care*
 ## Watch the herd
 
 On an open island, young animals can answer each other’s play bows. They take breaks and stop when a partner needs care or gets picked up. Follow a youngster to see it spring and land. Moving animals can scatter butterflies, and swimmers leave widening rings on the water.
+
+Well-fed adults on an open island can stop to greet each other. Shy ones prefer family. Tap an animal and open **Now** to see its temperament and who it is greeting. Pet either animal to interrupt the greeting.
+
+## Find the small wildlife
+
+Look for red squirrels among the meadow lupines and painted turtles by the marsh cattails. With **Hand** selected, tap one to add it to **Field guide → Sights**. Nearby animals may prick up their ears and look over. Expeditions leave discoveries off.

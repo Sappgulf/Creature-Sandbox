@@ -59,3 +59,24 @@
 - **Root Causes:** Partner availability was unchecked. Play used abrupt foot targets. Visibility was evaluated after posing. Swimming had splash particles but no surface wakes.
 - **Fixes:** Open Island youngsters can answer invitations, rest after play and disengage when a partner becomes unavailable. A first trial across modes took 2275 seconds on journey seed 4243 and the assisted hide run timed out, so guided modes retain their established decisions. All modes get play bows and staggered leaps, nursing and nuzzling poses, butterflies that scatter, and water rings in the existing particle batch. Skip posing unseen non-casters unless selected or followed. Cache leg lengths and angles.
 - **Verification:** 22 tests passed. All four new tests failed against b207ace. Both builds passed. Chrome checked play and petting at 850×540 and rain at 390×740 with staged local animal and terrain states. Journey and goals output matched b207ace byte for byte. Journeys finished in 1017 and 1020 seconds. The line helper still loses its chosen founder at 23 seconds. Node 22.23.1 median CPU time per 100 poses over 11 batches of 80 frames on a 10×10 grid spaced 7 m apart fell from 0.482 to 0.150 ms at aspect 1.6 and 0.478 to 0.149 ms at aspect 0.46 with 32 bodies in view or casting shadows. The wide view with all 100 active went from 0.469 to 0.430 ms. These timings exclude GPU work and are not device FPS.
+
+### 2026-12-28 — Wildlife and greetings — Planned
+
+- **Date:** 2026-12-28
+- **Scope:** simulation | render | ui
+- **Type:** Planned
+- **Issues:** The meadow and marsh need more wildlife and distinctive plants. Adult personalities are hard to see. The renderer draws scenery beyond the edges of the screen.
+- **Root Causes:** Adults have few social actions outside courtship. Small animals use individual meshes. Scenery draws whole batches even in close views.
+- **Fixes:** Add two wildlife discoveries, new plants and reactions based on inherited traits. Group wildlife draws by species and cull scenery independently of its shadows.
+- **Verification:** Compare seed 4243 on phone and desktop viewports. Check greetings, interruptions, discovery, terrain changes, saves, replay results, camera movement and both builds.
+
+### 2026-12-28 — Wildlife and greetings — Implemented
+
+- **Date:** 2026-12-28
+- **Scope:** simulation | render | ui
+- **Type:** Implemented
+- **Issues:** Little variety on shallow banks and in meadows. Unclear temperament and excess rendering work. The first greeting pass let muzzles overlap.
+- **Root Causes:** Scenery batches lacked per-instance camera checks. The social traits were hard to read and shoulder spacing allowed heads to cross.
+- **Fixes:** Added red squirrels, painted turtles, lupines and cattails. Wildlife uses a shared batch per species and the new models have lighter variants. Tapping a discovery draws nearby animals’ attention. The Now card describes temperament. Open Island adults greet and leave room for a nod, yielding to immediate needs. Scenery bounds allow for wind and camera movement, and offscreen objects can still cast shadows.
+- **Verification:** 29 tests passed, including seven new cases. Both Vite builds passed. Chrome verified both discoveries, the guide, greeting, petting, portrait layout and camera turns. Journey and goals output matched 082e2ae byte for byte. Journeys finished in 1017 and 1020 seconds. The existing line helper still loses its chosen founder at 23 seconds.
+- **Rendering measurements:** Compared 082e2ae with this build in local Chrome on Open Island seed 4243. A fixed 25-animal view at (−9, 2), distance 12, yaw 0.53 and tilt 0.64 dropped from 509,960 to 389,960 triangles at 390×740 on Light and from 854,048 to 678,368 at 960×600 on Full. For a moving view, added 15 animals each of meadow, stilt, frost, reed and dune, used distance 22 at normal speed and rotated by 0.007 radians per frame. Across 121 samples after warmup, median triangles fell from 644,956 to 510,842 and draw calls from 248 to 202 on Light. On Full, triangles fell from 1,105,638 to 922,604 and calls from 312 to 258. Median animation frame intervals held at 16.7 ms across the four moving runs. The phone viewport used touch emulation. Physical phone performance remains unmeasured.

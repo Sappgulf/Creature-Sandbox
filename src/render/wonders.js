@@ -4,17 +4,63 @@ import { U, LIGHT } from './light.js';
 import { Sculpt } from '../art/sdf.js';
 import { TAU, clamp, damp, hex, lerp, smooth, wrap } from '../core/math.js';
 
-const VS = 'attribute vec3 aCol; varying vec3 vP, vN, vC; varying float vD; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; vN = normalize(mat3(modelMatrix) * normal); vC = aCol; vec4 m = viewMatrix * w; vD = -m.z; gl_Position = projectionMatrix * m; }';
+const VS = `attribute vec3 aCol; varying vec3 vP, vN, vC; varying float vD; void main(){ mat4 world = modelMatrix;
+#ifdef USE_INSTANCING
+  world *= instanceMatrix;
+#endif
+  vec4 w = world * vec4(position, 1.0); vP = w.xyz; vN = normalize(mat3(world) * normal); vC = aCol; vec4 m = viewMatrix * w; vD = -m.z; gl_Position = projectionMatrix * m; }`;
 const solid = () => new THREE.ShaderMaterial({ uniforms: U, vertexShader: VS, fragmentShader: `${LIGHT} varying vec3 vP, vN, vC; varying float vD; void main(){ vec3 n = normalize(vN), v = normalize(cameraPosition - vP); float sh = shadeAt(vP, n, 0.05); vec3 L = lit(vC * vC, n, v, vP, 0.95, 0.35, sh); float f = pow(1.0 - max(dot(n, v), 0.0), 3.0); L += f * (uSky * 0.35 + uSunC * 0.12 * sh) * (vC + 0.2); vec3 h = normalize(uSun + v); L += uSunC * sh * pow(max(dot(n, h), 0.0), 40.0) * 0.18; gl_FragColor = vec4(haze(L, vP, vD), 1.0); }` });
 function body(f, paint, cell) { const S = new Sculpt(); S.eyes = []; f(S); const m = eyed(S.mesh(cell), S.eyes), g = new THREE.BufferGeometry(), col = new Float32Array(m.n * 3); for (let i = 0; i < m.n; i++) { const c = paint(m.pos[i * 3], m.pos[i * 3 + 1], m.pos[i * 3 + 2], m.mats, i); col[i * 3] = c[0]; col[i * 3 + 1] = c[1]; col[i * 3 + 2] = c[2]; } g.setAttribute('position', new THREE.BufferAttribute(m.pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(m.nor, 3)); g.setAttribute('aCol', new THREE.BufferAttribute(col, 3)); g.setIndex(new THREE.BufferAttribute(m.index, 1)); return g; }
 function eyed(m, list) { const N = 10, M = 6, k = (N + 1) * (M + 1), n = m.n + list.length * k, g = (a, c, T) => { const o = new T(n * c); o.set(a); return o; }; m.pos = g(m.pos, 3, Float32Array); m.nor = g(m.nor, 3, Float32Array); m.mats = g(m.mats, 4, Uint8Array); const ix = Array.from(m.index); let i = m.n; for (const [x, y, z, r, code] of list) { const st = i; for (let a = 0; a <= M; a++) for (let b = 0; b <= N; b++) { const t = (a / M) * Math.PI, p = (b / N) * TAU, d = [Math.sin(t) * Math.cos(p), Math.cos(t), Math.sin(t) * Math.sin(p)]; for (let q = 0; q < 3; q++) { m.nor[i * 3 + q] = d[q]; m.pos[i * 3 + q] = [x, y, z][q] + d[q] * r; } m.mats[i * 4] = code; i++; } for (let a = 0; a < M; a++) for (let b = 0; b < N; b++) { const o = st + a * (N + 1) + b; ix.push(o, o + 1, o + N + 1, o + 1, o + N + 2, o + N + 1); } } m.n = n; m.index = n < 65536 ? new Uint16Array(ix) : new Uint32Array(ix); return m; }
 const H = (s) => hex(s), eye = (S, x, y, z, r) => { for (const s of [1, -1]) { S.eyes.push([x * s, y, z, r * 1.25, 254], [x * s * 1.12 + 0.2 * r * s, y + r * 0.6, z + r * 0.75, r * 0.42, 253]); } }, dark = (M, i, c) => (M[i * 4] === 254 ? [0.05, 0.04, 0.05] : M[i * 4] === 253 ? [1.6, 1.6, 1.6] : M[i * 4] > 128 ? [0.07, 0.05, 0.06] : c);
+const PER_SPECIES = 4;
 const LITTLE = {
   frog: { zone: 4, name: 'Marsh frog', cell: 0.024, make: () => body((S) => { S.ell(0, [0, 0.12, 0], [0.12, 0.09, 0.15], { k: 0.05 }); S.ell(0, [0, 0.17, 0.11], [0.1, 0.07, 0.08], { k: 0.04 }); for (const s of [1, -1]) { S.ell(0, [s * 0.065, 0.24, 0.12], [0.04, 0.045, 0.04], { k: 0.02 }); S.ell(0, [s * 0.13, 0.08, -0.06], [0.05, 0.06, 0.1], { k: 0.02 }); S.cap(0, [s * 0.1, 0.09, 0.1], [s * 0.14, 0.01, 0.17], 0.026, 0.024, { k: 0.02 }); S.ell(0, [s * 0.15, 0.015, 0.02], [0.05, 0.018, 0.09], { k: 0.02 }); } eye(S, 0.072, 0.25, 0.15, 0.024); }, (x, y, z, M, i) => dark(M, i, y < 0.1 && z > -0.05 ? H('#e8e6a8') : Math.sin(z * 40 + x * 30) > 0.72 ? H('#3f7a34') : H('#7cc24e')), 0.024), jump: 1.1, hop: 0.55, rest: 2.6 },
   hare: { zone: 1, name: 'Snow hare', cell: 0.03, make: () => body((S) => { S.ell(0, [0, 0.2, -0.05], [0.14, 0.16, 0.2], { k: 0.08 }); S.ell(0, [0, 0.36, 0.15], [0.11, 0.11, 0.13], { k: 0.05 }); S.ell(0, [0, 0.25, -0.28], [0.07, 0.07, 0.07], { k: 0.03 }); for (const s of [1, -1]) { S.cap(0, [s * 0.05, 0.44, 0.1], [s * 0.09, 0.72, 0.0], 0.034, 0.026, { k: 0.02 }); S.ell(0, [s * 0.1, 0.08, -0.1], [0.06, 0.09, 0.13], { k: 0.04 }); S.cap(0, [s * 0.06, 0.14, 0.12], [s * 0.06, 0.02, 0.16], 0.036, 0.032, { k: 0.03 }); } eye(S, 0.085, 0.39, 0.21, 0.023); S.ell(0, [0, 0.35, 0.28], [0.02, 0.016, 0.016], { k: 0.003, mat: 1 }); }, (x, y, z, M, i) => dark(M, i, y > 0.66 ? H('#5b5356') : y > 0.45 && Math.abs(x) > 0.03 ? H('#e9dcdc') : H('#f4f2f4')), 0.03), jump: 1.5, hop: 0.6, rest: 1.8 },
   lizard: { zone: 3, name: 'Sand lizard', cell: 0.02, make: () => body((S) => { S.cap(0, [0, 0.075, -0.1], [0, 0.085, 0.1], 0.055, 0.05, { k: 0.03 }); S.ell(0, [0, 0.1, 0.19], [0.055, 0.04, 0.075], { k: 0.03 }); S.chain(0, [[0, 0.07, -0.1], [0.05, 0.045, -0.28], [-0.02, 0.03, -0.45]], [0.045, 0.026, 0.008], { k: 0.02 }); for (const s of [1, -1]) for (const z of [0.08, -0.09]) S.cap(0, [s * 0.03, 0.07, z], [s * 0.13, 0.015, z + 0.04], 0.024, 0.016, { k: 0.02 }); for (let i = 0; i < 6; i++) S.ell(0, [0, 0.13, 0.12 - i * 0.05], [0.012, 0.03, 0.02], { k: 0.01 }); eye(S, 0.046, 0.12, 0.21, 0.016); }, (x, y, z, M, i) => dark(M, i, y > 0.13 ? H('#e2703a') : Math.sin(z * 60) > 0.35 ? H('#c98f45') : H('#efc978')), 0.02), dash: 3.4, rest: 2.2 },
   hedgehog: { zone: 2, name: 'Hedgehog', cell: 0.026, make: () => body((S) => { S.ell(0, [0, 0.15, -0.04], [0.15, 0.14, 0.19], { k: 0.05 }); S.cap(0, [0, 0.11, 0.12], [0, 0.085, 0.25], 0.075, 0.026, { k: 0.04 }); for (let i = 0; i < 46; i++) { const y = 0.1 + (i / 46) * 0.88, a = i * 2.4, q = Math.sqrt(1 - y * y), d = [Math.cos(a) * q, y, Math.sin(a) * q - 0.15]; if (d[2] > 0.62) continue; S.cap(0, [d[0] * 0.14, 0.15 + d[1] * 0.13, -0.04 + d[2] * 0.18], [d[0] * 0.2, 0.15 + d[1] * 0.19, -0.07 + d[2] * 0.25], 0.018, 0.005, { k: 0.008, mat: 2 }); } for (const s of [1, -1]) { S.ell(0, [s * 0.07, 0.2, 0.13], [0.03, 0.03, 0.015], { k: 0.01 }); for (const z of [0.1, -0.12]) S.ell(0, [s * 0.07, 0.025, z], [0.03, 0.03, 0.04], { k: 0.02 }); } eye(S, 0.045, 0.14, 0.18, 0.017); S.ell(0, [0, 0.095, 0.275], [0.022, 0.02, 0.02], { k: 0.003, mat: 1 }); }, (x, y, z, M, i) => dark(M, i, M[i * 4 + 1] > 90 ? H('#6d5142') : z > 0.08 ? H('#e6c9a2') : H('#8b6a53')), 0.026), dash: 0.7, rest: 1.2 },
   duck: { zone: 0, name: 'Lake duck', cell: 0.026, swim: 1, make: () => body((S) => { S.ell(0, [0, 0.1, -0.02], [0.15, 0.12, 0.23], { k: 0.05 }); S.cap(0, [0, 0.17, -0.2], [0, 0.22, -0.29], 0.06, 0.02, { k: 0.04 }); S.cap(0, [0, 0.14, 0.13], [0, 0.33, 0.17], 0.065, 0.055, { k: 0.04 }); S.ell(0, [0, 0.38, 0.19], [0.085, 0.08, 0.09], { k: 0.03 }); S.ell(0, [0, 0.355, 0.3], [0.045, 0.02, 0.055], { k: 0.006, mat: 2 }); for (const s of [1, -1]) S.ell(0, [s * 0.13, 0.13, -0.05], [0.035, 0.08, 0.16], { k: 0.02 }); eye(S, 0.066, 0.4, 0.245, 0.017); }, (x, y, z, M, i) => dark(M, i, M[i * 4 + 1] > 110 ? H('#f0a53c') : y > 0.29 ? H('#2f8a72') : y > 0.255 && z > 0 ? H('#f6f2e6') : Math.abs(x) > 0.12 ? H('#8c96a8') : z > 0.05 ? H('#a5694c') : H('#e9e2d2')), 0.026), glide: 0.4, rest: 3 },
+  squirrel: {
+    zone: 0, name: 'Red squirrel', jump: 1.45, hop: 0.42, rest: 1.15, size: 1.35, lod: true,
+    make: light => body(S => {
+      S.ell(0, [0, 0.21, -0.035], [0.135, 0.18, 0.19], { k: 0.05 });
+      S.ell(0, [0, 0.385, 0.115], [0.139, 0.13, 0.14], { k: 0.065 });
+      S.ell(0, [0, 0.35, 0.224], [0.087, 0.057, 0.061], { k: 0.03 });
+      S.chain(0, [[0, 0.15, -0.15], [0, 0.23, -0.335], [0, 0.46, -0.37], [0, 0.59, -0.26], [0, 0.55, -0.15]],
+        [0.054, 0.097, 0.126, 0.11, 0.04], { k: 0.05 });
+      for (const side of [-1, 1]) {
+        S.cap(0, [side * 0.083, 0.45, 0.08], [side * 0.106, 0.605, 0.04], 0.053, 0.016, { k: 0.024 });
+        S.ell(0, [side * 0.108, 0.108, -0.082], [0.09, 0.108, 0.122], { k: 0.035 });
+        S.ell(0, [side * 0.115, 0.033, 0.006], [0.05, 0.035, 0.118], { k: 0.016 });
+        S.cap(0, [side * 0.105, 0.263, 0.055], [side * 0.04, 0.222, 0.188], 0.046, 0.031, { k: 0.025 });
+      }
+      eye(S, 0.096, 0.409, 0.211, 0.028);
+      S.eyes.push([0, 0.366, 0.283, 0.022, 254]);
+    }, (x, y, z, M, i) => {
+      const cream = (z > 0.1 && y < 0.38 && Math.abs(x) < 0.092) || (z < -0.1 && y > 0.5 && z > -0.23);
+      return dark(M, i, cream ? H('#ffe4ba') : y < 0.07 || y > 0.56 && z > 0 ? H('#843a28') : z < -0.22 ? H('#ca5422') : H('#eb843a'));
+    }, light ? 0.036 : 0.025)
+  },
+  turtle: {
+    zone: 4, name: 'Painted turtle', bank: true, dash: 0.48, rest: 2.8, size: 1.5, lod: true,
+    make: light => body(S => {
+      S.ell(0, [0, 0.137, -0.02], [0.233, 0.16, 0.276], { k: 0.03 });
+      S.ell(0, [0, 0.115, -0.02], [0.254, 0.043, 0.298], { k: 0.02 });
+      S.cap(0, [0, 0.125, 0.18], [0, 0.195, 0.325], 0.068, 0.08, { k: 0.035 });
+      S.ell(0, [0, 0.195, 0.352], [0.096, 0.077, 0.1], { k: 0.035 });
+      for (const side of [-1, 1]) for (const end of [-1, 1]) {
+        S.cap(0, [side * 0.12, 0.1, end * 0.13], [side * 0.21, 0.043, end * 0.19], 0.056, 0.048, { k: 0.018 });
+      }
+      eye(S, 0.072, 0.221, 0.405, 0.02);
+    }, (x, y, z, M, i) => {
+      const shell = (x / 0.254) ** 2 + ((z + 0.02) / 0.298) ** 2;
+      if (z > 0.265) return dark(M, i, y < 0.178 ? H('#ffda86') : z < 0.348 && y > 0.2 ? H('#ff702f') : H('#59905c'));
+      if (shell > 0.79 && y > 0.09) return H('#ffb842');
+      if (y < 0.13) return H('#658451');
+      const seam = Math.abs(Math.sin(Math.atan2(x, z + 0.02) * 4));
+      return shell > 0.26 && (shell < 0.38 || seam < 0.28) ? H('#a3bd54') : H('#336849');
+    }, light ? 0.037 : 0.026)
+  },
 };
 const VB = `attribute vec4 iA, iB; uniform float uTime; varying vec2 vU; varying vec3 vC; varying float vD; varying vec3 vP; void main(){ float sd = iA.w, flap = iB.w, t = uTime * iB.x + sd * 20.0; vec3 p = position; float a = sin(t) * flap; vec2 s = vec2(cos(a), sin(a)); float side = sign(p.x + 0.0001); vec3 q = vec3(p.x * s.x, abs(p.x) * s.y, p.z) * iB.y; float h = iB.z; q = vec3(q.x * cos(h) + q.z * sin(h), q.y, -q.x * sin(h) + q.z * cos(h)); vU = vec2(abs(p.x), p.z); vC = vec3(fract(sd * 7.13), fract(sd * 3.7), side); vP = iA.xyz + q; vec4 m = viewMatrix * vec4(vP, 1.0); vD = -m.z; gl_Position = projectionMatrix * m; }`;
 const wings = (frag) => new THREE.ShaderMaterial({ uniforms: U, side: THREE.DoubleSide, vertexShader: VB, fragmentShader: `${LIGHT} varying vec2 vU; varying vec3 vC, vP; varying float vD; void main(){ ${frag} }` });
@@ -23,7 +69,7 @@ const BIRD = wings('float w = 0.13 * (1.0 - vU.x * 0.8) + 0.02, bod = step(vU.x,
 
 export class Wonders {
   constructor(scene, casters) {
-    this.scene = scene; this.casters = casters; this.mat = solid(); this.dep = new THREE.MeshBasicMaterial({ colorWrite: false }); this.small = []; this.geo = {};
+    this.scene = scene; this.casters = casters; this.mat = solid(); this.dep = new THREE.MeshBasicMaterial({ colorWrite: false }); this.small = []; this.geo = {}; this.groups = {}; this.transform = new THREE.Matrix4();
     const quad = new Float32Array([-1, 0, -0.8, 0, 0, -0.8, 0, 0, 0.8, -1, 0, 0.8, 0, 0, -0.8, 1, 0, -0.8, 1, 0, 0.8, 0, 0, 0.8]), flock = (n, mat) => { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(quad, 3)); g.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]); const a = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4), b = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); a.setUsage(THREE.DynamicDrawUsage); b.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iA', a); g.setAttribute('iB', b); g.instanceCount = 0; const m = new THREE.Mesh(g, mat); m.frustumCulled = false; scene.add(m); return { g, a, b, m, n }; };
     this.flies = flock(26, FLY); this.fly = Array.from({ length: 26 }, (_, i) => ({ sd: (i * 0.618) % 1, x: 0, z: 0, y: 1, h: i, on: false })); this.birds = flock(22, BIRD); this.flockT = 20; this.flock = null;
     // soft puffs for dust, steam, splashes and sparkles
@@ -34,8 +80,43 @@ export class Wonders {
     this.aur = new THREE.Mesh(new THREE.CylinderGeometry(260, 260, 120, 80, 1, true), new THREE.ShaderMaterial({ uniforms: { ...U, uK: { value: 0 } }, transparent: true, depthWrite: false, side: THREE.BackSide, blending: THREE.AdditiveBlending, vertexShader: 'varying vec2 vU; void main(){ vU = uv; vec3 p = position + vec3(cameraPosition.x, 92.0, cameraPosition.z); gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }', fragmentShader: 'uniform float uK, uTime; uniform sampler2D uNoise; varying vec2 vU; void main(){ float x = vU.x * 3.0, w = texture2D(uNoise, vec2(x * 0.5 + uTime * 0.004, uTime * 0.006)).g; float base = 0.12 + w * 0.42, y = (vU.y - base) / (0.28 + 0.4 * texture2D(uNoise, vec2(x * 1.7, uTime * 0.012)).r); float ray = 0.45 + 0.75 * texture2D(uNoise, vec2(x * 5.0 + uTime * 0.02, 0.3)).b; float a = smoothstep(0.0, 0.06, y) * pow(max(0.0, 1.0 - y), 1.7) * ray * smoothstep(0.3, 0.62, texture2D(uNoise, vec2(x * 0.33 + 0.2, uTime * 0.003)).a + 0.12); vec3 c = mix(vec3(0.12, 1.0, 0.55), vec3(0.55, 0.25, 1.0), smoothstep(0.15, 0.8, y)); gl_FragColor = vec4(c * a * uK * 0.8, 1.0); }' })); this.aur.visible = false; this.aur.frustumCulled = false; this.aur.renderOrder = 5; scene.add(this.aur);
     this.star = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({ uniforms: { uK: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, vertexShader: 'varying vec2 vU; void main(){ vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }', fragmentShader: 'uniform float uK; varying vec2 vU; void main(){ float a = pow(vU.x, 3.0) * smoothstep(0.5, 0.0, abs(vU.y - 0.5)) * uK; gl_FragColor = vec4(vec3(1.0, 0.95, 0.8) * a * 3.0, 1.0); }' })); this.star.visible = false; this.star.frustumCulled = false; this.star.renderOrder = 7; scene.add(this.star); this.now = {}; this.seenAt = {};
   }
-  reset(w) { for (const s of this.small) { this.scene.remove(s.m); this.casters.remove(s.c); } this.small = []; this.w = w; this.wakeIn = 0; this.flock = null; this.parts = []; this.whaleT = 50; this.rained = 0; this.bowT = 0; for (const f of this.fly) f.on = false; this.now = {}; const L = w.land; let i = 0; for (const k in LITTLE) { const T = LITTLE[k]; for (let q = 0; q < 4; q++) { const at = this.spot(T, (w.seed % 97) + i * 31 + q * 7); if (!at) continue; this.geo[k] ??= T.make(); const m = new THREE.Mesh(this.geo[k], this.mat), c = new THREE.Mesh(this.geo[k], this.dep); m.matrixAutoUpdate = c.matrixAutoUpdate = false; m.frustumCulled = c.frustumCulled = false; this.scene.add(m); this.casters.add(c); this.small.push({ k, T, m, c, x: at[0], z: at[1], hx: at[0], hz: at[1], h: q * 2.1, y: 0, t: q * 0.7, act: 0, sd: i * 1.7 + q, s: 1.25 }); } i++; } void L; }
-  spot(T, s) { const L = this.w.land, r = (n) => { const x = Math.sin(s * 12.9 + n * 78.2) * 43758.5; return x - Math.floor(x); }; if (T.swim) { const q = L.lake; return [q[0] + (r(1) - 0.5) * q[2] * 0.7, q[1] + (r(2) - 0.5) * q[2] * 0.7]; } for (let i = 0; i < 160; i++) { const x = (r(i * 2) - 0.5) * 100, z = (r(i * 2 + 1) - 0.5) * 100, h = L.height(x, z); if (h > 0.18 && h < 5 && L.zoneOf(x, z) === T.zone) return [x, z]; } return null; }
+  // One draw per species. The shadow pass reads the same transforms.
+  group(k, T, light) {
+    const key = light && T.lod ? k + '-light' : k;
+    const geo = this.geo[key] ??= T.make(light);
+    let group = this.groups[k];
+    if (!group) {
+      const m = new THREE.InstancedMesh(geo, this.mat, PER_SPECIES), c = new THREE.InstancedMesh(geo, this.dep, PER_SPECIES);
+      c.instanceMatrix = m.instanceMatrix;
+      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      m.frustumCulled = c.frustumCulled = false;
+      m.visible = c.visible = false;
+      this.scene.add(m); this.casters.add(c);
+      group = this.groups[k] = { m, c };
+    }
+    group.m.geometry = group.c.geometry = geo;
+    return group;
+  }
+  reset(w, light = false) {
+    this.small = []; this.w = w; this.wakeIn = 0; this.flock = null; this.parts = [];
+    this.whaleT = 50; this.rained = 0; this.bowT = 0; this.now = {};
+    for (const f of this.fly) f.on = false;
+    for (const k in this.groups) this.groups[k].m.visible = this.groups[k].c.visible = false;
+    let i = 0;
+    for (const k in LITTLE) {
+      const T = LITTLE[k];
+      for (let q = 0; q < PER_SPECIES; q++) {
+        const at = this.spot(T, (w.seed % 97) + i * 31 + q * 7);
+        if (!at) continue;
+        const group = this.group(k, T, light);
+        this.small.push({ k, T, group, visible: false, x: at[0], z: at[1], hx: at[0], hz: at[1],
+          h: q * 2.1, y: 0, t: q * 0.7, act: 0, sd: i * 1.7 + q, s: T.size ?? 1.25 });
+      }
+      i++;
+    }
+    this.light = light;
+  }
+  spot(T, s) { const L = this.w.land, r = (n) => { const x = Math.sin(s * 12.9 + n * 78.2) * 43758.5; return x - Math.floor(x); }; if (T.swim) { const q = L.lake; return [q[0] + (r(1) - 0.5) * q[2] * 0.7, q[1] + (r(2) - 0.5) * q[2] * 0.7]; } for (let i = 0; i < (T.bank ? 600 : 160); i++) { const x = (r(i * 2) - 0.5) * 100, z = (r(i * 2 + 1) - 0.5) * 100, h = L.height(x, z); if ((T.bank ? h > -0.06 && h < 0.29 : h > 0.18 && h < 5) && L.zoneOf(x, z) === T.zone) return [x, z]; } return null; }
   add(p) { if (this.parts.length < this.N) this.parts.push({ vx: 0, vy: 0, vz: 0, g: 0, t: 0, life: 1, s0: 0.2, s1: 0.4, a: 1, kind: 0, c: [1, 1, 1], ...p }); }
   burst(n, f) { for (let i = 0; i < n; i++) this.add(f(i, i * 2.399, Math.random())); }
   ripple(x, z, radius, life) {
@@ -62,14 +143,58 @@ export class Wonders {
     }
   }
   splash(x, z, k = 1) { this.burst(Math.round(16 * k), (i, a, r) => ({ x, y: 0.05, z, vx: Math.cos(a) * r * 2.2 * k, vz: Math.sin(a) * r * 2.2 * k, vy: 2 + r * 3 * k, g: -9, life: 0.8, s0: 0.07 * k, s1: 0.02, c: [0.85, 0.95, 1], kind: 2 })); this.burst(6, (i, a) => ({ x, y: 0.05, z, vx: Math.cos(a) * 0.9 * k, vz: Math.sin(a) * 0.9 * k, life: 1.1, s0: 0.3 * k, s1: 0.9 * k, a: 0.5, c: [0.95, 1, 1] })); }
-  tick(dt, rate, cam, focus, dist, t, calm = false) {
+  tick(dt, rate, cam, focus, dist, t, calm = false, light = false) {
     const w = this.w; if (!w) return; const L = w.land, near = dist < 46, spd = Math.min(rate, 2.5), night = w.night, zone = L.zoneOf(focus.x, focus.z); this.now = {};
     if (near && rate > 0 && !calm) this.waterLife(dt, focus, dist, L);
+    if (this.light !== light) {
+      for (const k in this.groups) if (LITTLE[k].lod) this.group(k, LITTLE[k], light);
+      this.light = light;
+    }
+    for (const k in this.groups) this.groups[k].m.count = 0;
     // the little ones
     for (const s of this.small) {
-      const T = s.T, d = Math.hypot(s.x - focus.x, s.z - focus.z), on = near && d < dist * 1.4 + 12; s.m.visible = s.c.visible = on; if (!on) continue; const q = dt * spd; s.t -= q; if (s.act > 0) { s.act -= q; const v = (s.act > 0 ? 1 : 0) * (s.run ?? 1); s.x += Math.sin(s.h) * v * q; s.z += Math.cos(s.h) * v * q; }
-      if (s.t <= 0) { let foe = null; if (T.jump || T.dash) w.around(s.x, s.z, 2.6, (c) => { foe = c; }); const back = Math.hypot(s.x - s.hx, s.z - s.hz) > 6, r = Math.sin(t * 17.3 + s.sd * 5); s.h = foe ? Math.atan2(s.x - foe.x, s.z - foe.z) : back ? Math.atan2(s.hx - s.x, s.hz - s.z) + r * 0.4 : s.h + r * 1.6; const len = T.jump ? T.hop : T.dash ? 0.5 + 0.3 * r : 2.4; const v = T.jump ? T.jump / T.hop : T.dash ?? T.glide, nx = s.x + Math.sin(s.h) * v * len, nz = s.z + Math.cos(s.h) * v * len, hh = L.height(nx, nz); const ok = T.swim ? hh < -0.35 : hh > (T.zone === 4 ? -0.3 : 0.12) && hh < 6; if (ok) { s.act = len; s.len = len; s.run = v; } else s.h += 1.9; s.t = len + (foe ? 0.05 : T.rest * (0.4 + Math.abs(r)) * (night > 0.5 && T.zone !== 4 ? 3 : 1)); }
-      s.sh = s.sh == null ? s.h : s.sh + wrap(s.h - s.sh) * (1 - Math.exp(-9 * dt)); const jump = T.jump && s.act > 0 ? Math.sin((1 - s.act / s.len) * Math.PI) : 0, g = T.swim ? -0.05 + 0.02 * Math.sin(t * 2 + s.sd) : Math.max(-0.1, L.height(s.x, s.z)), y = g + jump * 0.42; const wob = s.act > 0 && T.dash ? Math.sin(t * 34) * 0.14 : 0, sq = 1 + (jump > 0 ? 0.12 : 0.025 * Math.sin(t * 5 + s.sd)), a = s.sh + wob, c = Math.cos(a) * s.s, si = Math.sin(a) * s.s, pi = jump ? (0.5 - s.act / s.len) * -0.9 : 0; s.m.matrix.set(c, si * Math.sin(pi), si * Math.cos(pi), s.x, 0, s.s * sq * Math.cos(pi), -s.s * Math.sin(pi), y, -si, c * Math.sin(pi), c * Math.cos(pi), s.z, 0, 0, 0, 1); s.m.matrixWorld.copy(s.m.matrix); s.c.matrix.copy(s.m.matrix); s.c.matrixWorld.copy(s.m.matrix); s.y = y; if (d < 9 && dist < 20) this.now['little:' + s.k] = s;
+      const T = s.T, d = Math.hypot(s.x - focus.x, s.z - focus.z);
+      s.visible = near && d < dist * 1.4 + 12;
+      if (!s.visible) continue;
+      const q = dt * spd;
+      s.t -= q;
+      if (s.act > 0) {
+        const step = Math.min(q, s.act) * s.run;
+        s.act = Math.max(0, s.act - q);
+        s.x += Math.sin(s.h) * step; s.z += Math.cos(s.h) * step;
+      }
+      if (s.t <= 0 && q > 0) {
+        let foe = null;
+        if (T.jump || T.dash) w.around(s.x, s.z, 2.6, c => { if (!c.held && c.dying == null) foe = c; });
+        const back = Math.hypot(s.x - s.hx, s.z - s.hz) > 6, r = Math.sin(t * 17.3 + s.sd * 5);
+        s.h = foe ? Math.atan2(s.x - foe.x, s.z - foe.z) : back ? Math.atan2(s.hx - s.x, s.hz - s.z) + r * 0.4 : s.h + r * 1.6;
+        const len = T.jump ? T.hop : T.dash ? 0.5 + 0.3 * r : 2.4;
+        const v = T.jump ? T.jump / T.hop : T.dash ?? T.glide;
+        const h = L.height(s.x + Math.sin(s.h) * v * len, s.z + Math.cos(s.h) * v * len);
+        const ok = T.swim ? h < -0.35 : T.bank ? h > -0.1 && h < 0.4 : h > (T.zone === 4 ? -0.3 : 0.12) && h < 6;
+        if (ok) { s.act = s.len = len; s.run = v; } else s.h += 1.9;
+        s.t = len + (foe ? 0.05 : T.rest * (0.4 + Math.abs(r)) * (night > 0.5 && T.zone !== 4 ? 3 : 1));
+      }
+      s.sh = s.sh == null ? s.h : s.sh + wrap(s.h - s.sh) * (1 - Math.exp(-9 * dt));
+      const jump = T.jump && s.act > 0 ? Math.sin((1 - s.act / s.len) * Math.PI) : 0;
+      const ground = T.swim ? -0.05 + 0.02 * Math.sin(t * 2 + s.sd) : Math.max(-0.1, L.height(s.x, s.z));
+      s.y = ground + jump * 0.42;
+      const wob = s.act > 0 && T.dash ? (T.bank ? Math.sin(t * 9 + s.sd) * 0.09 : Math.sin(t * 34) * 0.14) : 0;
+      const sq = 1 + (jump > 0 ? 0.12 : 0.025 * Math.sin(t * 5 + s.sd));
+      const a = s.sh + wob, c = Math.cos(a) * s.s, si = Math.sin(a) * s.s;
+      // Point up at takeoff, then tip forward for landing.
+      const pitch = jump ? (0.5 - s.act / s.len) * 0.9 : 0, sp = Math.sin(pitch), cp = Math.cos(pitch);
+      this.transform.set(c, si * sp, si * cp, s.x,
+        0, s.s * sq * cp, -s.s * sp, s.y,
+        -si, c * sp, c * cp, s.z, 0, 0, 0, 1);
+      s.group.m.setMatrixAt(s.group.m.count++, this.transform);
+      if (d < 9 && dist < 20) this.now['little:' + s.k] = s;
+    }
+    for (const k in this.groups) {
+      const { m, c } = this.groups[k];
+      c.count = m.count;
+      c.visible = m.visible = m.count > 0;
+      if (m.count) m.instanceMatrix.needsUpdate = true;
     }
     // butterflies over flowers, dragonflies over pools
     const day = 1 - night, want = near && w.si !== 3 && w.weather.kind !== 'rain' && zone !== 1 ? (zone === 3 ? 4 : 16) * smooth(0.2, 0.7, day) : 0, F = this.flies; let n = 0;
