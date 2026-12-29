@@ -134,3 +134,10 @@
 - **Root Causes:** Stale brush hits, keyboard repeat and missing distance and save checks.
 - **Fixes:** Stop interrupted gestures, clear missed brush hits, prevent repeating toggles, confirm gate state and preserve play cooldowns and range limits.
 - **Verification:** Both new pet tests failed before the fixes and passed afterward. All 46 tests and both builds passed. Chrome checked held Space, interrupted painting, item placement and portrait menus. Journey and goal logs matched 5acf1ef including the existing line loss.
+
+### 2026-12-28 — Creature motion and coat lighting
+
+- Paws now move continuously from a walk into a gallop; the old switch could move one paw 1.14 world units for a normalized speed change of just 0.0002. Idle ear movement now reaches the ear bones.
+- Pets follow the ball with their gaze during play and lift their muzzle when eating from a bowl. Night pupils open wider, closed eyelids block eye glow, and sunlight catches the coat edge more clearly.
+- Share pose damping weights and simplify the four leg transforms without skipping visible animals or dropping animation frames. On Node 22, three paired runs of `node tools/pose-bench.mjs` (seed 4243, 100 creatures) reduced median CPU time per herd pose from 0.418 to 0.379 ms. This benchmark excludes rendering and is not an FPS reading.
+- Four regression tests failed on the previous release and passed with the new poses, including 32 stride points and 12 family/growth feeding cases. The full 50-test suite and both builds passed. Desktop and emulated touch Chrome entered an island from the title, selected a herd member, and rendered prepared bowl/ball interactions without console errors.

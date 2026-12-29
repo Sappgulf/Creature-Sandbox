@@ -15,7 +15,7 @@ function setTRS(m, x, y, z, ax, ay, az, sx, sy, sz) { // R = Ry * Rx * Rz
 function mul(o, a, b) { for (let r = 0; r < 12; r += 4) { const x = a[r], y = a[r + 1], z = a[r + 2], w = a[r + 3]; o[r] = x * b[0] + y * b[4] + z * b[8]; o[r + 1] = x * b[1] + y * b[5] + z * b[9]; o[r + 2] = x * b[2] + y * b[6] + z * b[10]; o[r + 3] = x * b[3] + y * b[7] + z * b[11] + w; } }
 
 const KEYS = ['bodyY', 'pitch', 'roll', 'twist', 'chest', 'neckP', 'neckY', 'headP', 'headY', 'headR', 'earP', 'earS', 'tailP', 'tailY', 'fold', 'rear', 'crouch', 'blink', 'mood', 'mouth', 'lookX', 'lookY', 'shake', 'side'];
-const FEET = [[B.fl1, 0], [B.fr1, 0.5], [B.bl1, 0.72], [B.br1, 0.22]];
+const FEET = [[B.fl1, 0, 0], [B.fr1, 0.5, 0.12], [B.bl1, 0.72, 0.5], [B.br1, 0.22, 0.62]];
 
 export class Rig {
   constructor(p, mesh, row, seed) {
@@ -47,11 +47,11 @@ export class Rig {
       g.headR = this.glance[0] * (0.11 + 0.15 * (1 - p.nerve));
       g.earP += Math.sin(t * 2.3 + this.seed * TAU) * 0.09;
     }
-    g.tailP = 0.05 + run * 0.35; g.earP = -run * 0.7; g.neckP = run * 0.25; g.mood = s.happy ? 0.8 : 0.25; g.twist = this.turn * 0.35; g.roll = -this.turn * 0.22 * walk;
-    const headLow = () => { // bring the muzzle to the ground, or as near as this body can
-      const R = Math.hypot(f.tip[1] - f.n0[1], f.tip[2] - f.n0[2]), a0 = Math.atan2(f.tip[1] - f.n0[1], f.tip[2] - f.n0[2]), n0 = f.n0[1] - drop, want = clamp((0.05 - n0) / R, -1, 1), short = Math.max(0, n0 - R * 0.96); g.neckP = a0 - Math.asin(want) - 0.35 - Math.min(0.5, short * 1.6); g.headP = 0.35; g.chest = 0; g.pitch = Math.min(0.62, short * 1.5); g.neckY = this.turn * 0.3; g.headY = 0; };
+    g.tailP = 0.05 + run * 0.35; g.earP -= run * 0.7; g.neckP = run * 0.25; g.mood = s.happy ? 0.8 : 0.25; g.twist = this.turn * 0.35; g.roll = -this.turn * 0.22 * walk;
+    const headLow = (height = 0.05) => { // bring the muzzle to the ground, or as near as this body can
+      const R = Math.hypot(f.tip[1] - f.n0[1], f.tip[2] - f.n0[2]), a0 = Math.atan2(f.tip[1] - f.n0[1], f.tip[2] - f.n0[2]), n0 = f.n0[1] - drop, want = clamp((height - n0) / R, -1, 1), short = Math.max(0, n0 - R * 0.96 - (height - 0.05)); g.neckP = a0 - Math.asin(want) - 0.35 - Math.min(0.5, short * 1.6); g.headP = 0.35; g.chest = 0; g.pitch = Math.min(0.62, short * 1.5); g.neckY = this.turn * 0.3; g.headY = 0; };
     switch (act) {
-      case 'graze': case 'eat': headLow(); g.mouth = Math.max(0, Math.sin(t * 9)) * 0.55; g.neckY = Math.sin(t * 1.1 + this.seed) * 0.28; g.tailY += Math.sin(t * 2.2) * 0.3; g.mood = 0.7; break;
+      case 'graze': case 'eat': headLow(s.bowlHeight == null ? 0.05 : clamp(s.bowlHeight / sc, 0.05, f.tip[1] - drop)); g.mouth = Math.max(0, Math.sin(t * 9)) * 0.55; g.neckY = Math.sin(t * 1.1 + this.seed) * (s.bowlHeight == null ? 0.28 : 0.07); g.tailY += Math.sin(t * 2.2) * 0.3; g.mood = 0.7; break;
       case 'dig': headLow(); g.neckP += Math.sin(t * 11) * 0.09; g.headY = Math.sin(t * 11) * 0.2; break;
       case 'reach': { const y = (s.food ? s.food[1] - s.y : p.reach) / sc, top = f.tip[1] - drop, more = y - top; g.neckP = -clamp(more * 0.9 + 0.35, 0.2, 0.95); g.headP = 0.35; g.rear = clamp((more - f.nl * 0.35 - 0.1) * 1.5, 0, 0.85); g.mouth = Math.max(0, Math.sin(t * 9)) * 0.6; g.neckY = Math.sin(t * 1.7) * 0.15; g.headY = 0; break; }
       case 'sleep': g.fold = 1; g.blink = 1; g.neckY = this.seed > 0.5 ? 1.25 : -1.25; g.neckP = 0.95 + f.nl * 0.35; g.headP = 0.2; g.headY = g.neckY * 0.5; g.tailY = -g.neckY * 1.1; g.tailP = -0.25; g.earP = -0.45; g.mood = 0.4; g.roll = g.neckY * 0.06; break;
@@ -128,7 +128,13 @@ export class Rig {
     if (s.look && act !== 'nurse' && act !== 'nuzzle' && act !== 'sleep' && act !== 'die' && act !== 'eat' && act !== 'graze' && act !== 'dig' && act !== 'reach') {
       const dx = s.look[0] - s.x, dz = s.look[2] - s.z, a = wrap(Math.atan2(dx, dz) - s.h), d = Math.hypot(dx, dz), e = Math.atan2(s.look[1] - (s.y + (f.head[1] - drop) * sc), d); if (Math.abs(a) < 2.3) { const c = clamp(a, -1.5, 1.5); g.neckY = c * 0.5; g.headY = c * 0.42; g.headP = -e * (act === 'tend' || act === 'snuggle' ? 0.28 : 0.7); g.lookX = clamp(a - c * 0.92, -0.5, 0.5) * 1.5; g.lookY = clamp(e, -0.6, 0.6); } }
     if (blinking) g.blink = 1;
-    for (const k of KEYS) v[k] = damp(v[k], g[k], k === 'blink' ? 30 : k === 'mouth' ? 22 : k === 'fold' || k === 'rear' ? 4.5 : act === 'play' ? 14 : 7.5, dt);
+    const blend = 1 - Math.exp(-(act === 'play' ? 14 : 7.5) * dt);
+    const settle = 1 - Math.exp(-4.5 * dt);
+    for (const k of KEYS) {
+      const weight = k === 'blink' ? 1 - Math.exp(-30 * dt) : k === 'mouth' ? 1 - Math.exp(-22 * dt)
+        : k === 'fold' || k === 'rear' ? settle : blend;
+      v[k] = lerp(v[k], g[k], weight);
+    }
 
     // walking: each foot plants, then swings; the gait closes up as speed rises
     const stride = (0.34 + f.L * legK * 1.35) * (1 + run * 0.7); this.phase += (this.spd * dt) / stride; const ph = this.phase, still = 1 - clamp(this.spd * 2.2), swimK = s.swim ? 1 : 0;
@@ -144,21 +150,23 @@ export class Rig {
     const wag = (i) => v.tailY * (0.5 + i * 0.12) + Math.sin(t * 2.1 - i * 0.7 + this.seed * 6) * 0.07 + Math.sin(ph * TAU - i) * 0.12 * walk; for (let i = 0; i < 3; i++) set(B.tail1 + i, 0, 0, 0, v.tailP * (i ? 0.32 : 0.5) + (i ? 0 : v.pitch * 0.4), wag(i), 0);
     set(B.jaw, 0, 0, 0, v.mouth * 0.42, 0, 0);
     // world matrices for spine, head, tail
-    const c = Math.cos(s.h), n = Math.sin(s.h), root = Lm; setTRS(root, s.x, s.y + (s.lift ?? 0), s.z, s.slopeP ?? 0, s.h, s.slopeR ?? 0, sc, sc, sc); void c; void n;
+    const root = Lm; setTRS(root, s.x, s.y + (s.lift ?? 0), s.z, s.slopeP ?? 0, s.h, s.slopeR ?? 0, sc, sc, sc);
     for (let b = 0; b < 10; b++) { const l = L[b], pa = PARENT[b]; if (pa < 0) { setTRS(tmp, l[0], l[1], l[2], l[3], l[4], l[5], l[6], l[7], l[8]); mul(W[b], root, tmp); } else { setTRS(tmp, rest[b][0] - rest[pa][0], rest[b][1] - rest[pa][1], rest[b][2] - rest[pa][2], l[3], l[4], l[5], l[6], l[7], l[8]); mul(W[b], W[pa], tmp); } }
     // legs, solved in body space so feet stay where they are planted
     for (let i = 0; i < 4; i++) {
-      const [b, off] = FEET[i], leg = f.legs[i], front = i < 2, par = front ? B.chest : B.hips; // order: fl, fr, bl, br
-      const o = run > 0.5 ? (front ? (i === 0 ? 0 : 0.12) : i === 2 ? 0.5 : 0.62) : off, q = (((ph + o) % 1) + 1) % 1, sw = 0.4 + run * 0.15; let fz, fy;
+      const [b, off, gallop] = FEET[i], leg = f.legs[i], front = i < 2, par = front ? B.chest : B.hips; // order: fl, fr, bl, br
+      const o = lerp(off, gallop, run), q = (((ph + o) % 1) + 1) % 1, sw = 0.4 + run * 0.15; let fz, fy;
       if (q < sw) { const k = q / sw; fz = lerp(-0.5, 0.5, k * k * (3 - 2 * k)); fy = Math.sin(k * Math.PI) * (0.075 + 0.16 * run + f.L * 0.1); if (this.feet[i] === 0) this.feet[i] = 1; } else { fz = lerp(0.5, -0.5, (q - sw) / (1 - sw)); fy = 0; if (this.feet[i] === 1) { this.feet[i] = 0; this.stepped = i; } }
       const mv = 1 - still; fz *= stride * mv * 0.92; fy *= mv; if (swimK) { fz = Math.sin(t * 7 + i * 1.7) * 0.18; fy = 0.12 + Math.cos(t * 7 + i * 1.7) * 0.08; }
-      let tx = leg.foot[0] * (1 - v.fold * 0.0) , ty = leg.foot[1] + fy, tz = leg.foot[2] + fz;
+      let tx = leg.foot[0], ty = leg.foot[1] + fy, tz = leg.foot[2] + fz;
       if (v.fold > 0.01) { const k = v.fold, r = f.r; tx = lerp(tx, leg.sx * (r * 0.92), k); tz = lerp(tz, front ? leg.top[2] + r * 0.85 : leg.top[2] + r * 0.55, k); ty = lerp(ty, leg.foot[1], k); }
       if (act === 'play') ty += v.bodyY * (front ? 1.04 : 0.9);
-      if (act === 'held') { ty -= 0; tz += Math.sin(t * 4 + i * 1.5) * 0.12; ty += 0.05; }
+      if (act === 'held') { tz += Math.sin(t * 4 + i * 1.5) * 0.12; ty += 0.05; }
       if (front && v.rear > 0.05) { const k = clamp(v.rear * 1.6); if (v.side < 0.5) { ty = lerp(ty, ty + f.L * 0.75 + v.rear * 0.5, k); tz = lerp(tz, tz - 0.02 + v.rear * 0.12, k); } else if (act === 'wave' && i === 0) { ty += 0.45 + 0.1 * Math.sin(t * 9); tz += 0.12; } }
       // hip position in world, target in world
-      setTRS(tmp, leg.top[0] - rest[par][0], leg.top[1] - rest[par][1], leg.top[2] - rest[par][2], 0, 0, 0, 1, 1, 1); mul(hipM, W[par], tmp);
+      // Only the hip origin is needed. Transform the point without composing a full matrix.
+      const parent = W[par], hx = leg.top[0] - rest[par][0], hy = leg.top[1] - rest[par][1], hz = leg.top[2] - rest[par][2];
+      for (let j = 0; j < 12; j += 4) hipM[j + 3] = parent[j] * hx + parent[j + 1] * hy + parent[j + 2] * hz + parent[j + 3];
       const wx = root[0] * tx + root[1] * ty + root[2] * tz + root[3], wy = root[4] * tx + root[5] * ty + root[6] * tz + root[7], wz = root[8] * tx + root[9] * ty + root[10] * tz + root[11];
       const isc2 = 1 / (sc * sc), dx = wx - hipM[3], dy = wy - hipM[7], dz = wz - hipM[11]; // into body axes
       const lx = (root[0] * dx + root[4] * dy + root[8] * dz) * isc2, ly = (root[1] * dx + root[5] * dy + root[9] * dz) * isc2, lz = (root[2] * dx + root[6] * dy + root[10] * dz) * isc2;
@@ -167,10 +175,10 @@ export class Rig {
       const stretch = Math.max(1, length / (a1 + a2)), base = Math.atan2(-lz, -ly);
       const cosA = clamp((a1 * a1 + D * D - a2 * a2) / (2 * a1 * D), -1, 1), bend = front ? 1 : -1, A = base + bend * Math.acos(cosA); // thigh angle
       const kx = -Math.sin(A) * a1, ky = -Math.cos(A) * a1, fzz = -Math.sin(base) * D, fyy = -Math.cos(base) * D, S = Math.atan2(-(fzz - kx), -(fyy - ky)), out = Math.atan2(lx, Math.max(0.05, -ly)) * 0.9;
-      const st = Math.min(1.25, stretch);
-      legM(W[b], root, hipM, 0, 0, 0, A - r1, out, legK * st); const m = W[b], ox = leg.mid[0] - leg.top[0], oy = leg.mid[1] - leg.top[1], oz = leg.mid[2] - leg.top[2]; hipM[3] = m[0] * ox + m[1] * oy + m[2] * oz + m[3]; hipM[7] = m[4] * ox + m[5] * oy + m[6] * oz + m[7]; hipM[11] = m[8] * ox + m[9] * oy + m[10] * oz + m[11];
-      legM(W[b + 1], root, hipM, 0, 0, 0, S - r2, out, legK * st); const m2 = W[b + 1], ux = leg.foot[0] - leg.mid[0], uy = leg.foot[1] - leg.mid[1], uz = leg.foot[2] - leg.mid[2]; hipM[3] = m2[0] * ux + m2[1] * uy + m2[2] * uz + m2[3]; hipM[7] = m2[4] * ux + m2[5] * uy + m2[6] * uz + m2[7]; hipM[11] = m2[8] * ux + m2[9] * uy + m2[10] * uz + m2[11];
-      legM(W[b + 2], root, hipM, 0, 0, 0, (q < sw ? Math.sin((q / sw) * Math.PI) * 0.5 : 0) * mv + (swimK ? 0.6 : 0), 0, 1);
+      const st = Math.min(1.25, stretch), co = Math.cos(out), so = Math.sin(out);
+      legM(W[b], root, hipM, A - r1, co, so, legK * st); const m = W[b], ox = leg.mid[0] - leg.top[0], oy = leg.mid[1] - leg.top[1], oz = leg.mid[2] - leg.top[2]; hipM[3] = m[0] * ox + m[1] * oy + m[2] * oz + m[3]; hipM[7] = m[4] * ox + m[5] * oy + m[6] * oz + m[7]; hipM[11] = m[8] * ox + m[9] * oy + m[10] * oz + m[11];
+      legM(W[b + 1], root, hipM, S - r2, co, so, legK * st); const m2 = W[b + 1], ux = leg.foot[0] - leg.mid[0], uy = leg.foot[1] - leg.mid[1], uz = leg.foot[2] - leg.mid[2]; hipM[3] = m2[0] * ux + m2[1] * uy + m2[2] * uz + m2[3]; hipM[7] = m2[4] * ux + m2[5] * uy + m2[6] * uz + m2[7]; hipM[11] = m2[8] * ux + m2[9] * uy + m2[10] * uz + m2[11];
+      legM(W[b + 2], root, hipM, (q < sw ? Math.sin((q / sw) * Math.PI) * 0.5 : 0) * mv + (swimK ? 0.6 : 0), 1, 0, 1);
     }
     // write skin matrices: world * inverse rest
     const o = this.row * ROW * 4; for (let b = 0; b < NB; b++) { const m = W[b], r = rest[b], q = o + b * 12; for (let k = 0; k < 12; k += 4) { poseData[q + k] = m[k]; poseData[q + k + 1] = m[k + 1]; poseData[q + k + 2] = m[k + 2]; poseData[q + k + 3] = m[k + 3] - m[k] * r[0] - m[k + 1] * r[1] - m[k + 2] * r[2]; } }
@@ -184,6 +192,17 @@ export class Rig {
   }
   rim(r, g, b, a) { put(this.row * ROW * 4 + GENE * 4 + 48, r, g, b, a); }
 }
-const tmp = new Float32Array(12), hipM = new Float32Array(12), rot = new Float32Array(12);
+const tmp = new Float32Array(12), hipM = new Float32Array(12);
 function put(o, a, b, c, d) { poseData[o] = a; poseData[o + 1] = b; poseData[o + 2] = c; poseData[o + 3] = d; }
-function legM(o, root, at, _x, _y, _z, ax, az, ly) { setTRS(rot, 0, 0, 0, ax, 0, az, 1, ly, 1); mul(o, root, rot); o[3] = at[3]; o[7] = at[7]; o[11] = at[11]; }
+// Leg rotations have no local yaw or offset. Compose only the three basis
+// columns we use; the two segments also share a roll angle for this frame.
+function legM(o, root, at, pitch, cr, sr, stretch) {
+  const cp = Math.cos(pitch), sp = Math.sin(pitch);
+  for (let j = 0; j < 12; j += 4) {
+    const x = root[j], y = root[j + 1], z = root[j + 2], yz = y * cp + z * sp;
+    o[j] = x * cr + yz * sr;
+    o[j + 1] = (-x * sr + yz * cr) * stretch;
+    o[j + 2] = z * cp - y * sp;
+    o[j + 3] = at[j + 3];
+  }
+}
