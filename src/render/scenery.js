@@ -112,6 +112,28 @@ export class Scenery {
     }
     return false;
   }
+  // Conservative first pass before terrain/snow/veil lookups. The h range
+  // covers even sculpted peaks and the deepest seeded terrain. Shadow
+  // candidates and previously veiled objects always use the exact path.
+  mightShow(k,x,z,scale,own){
+    if(!this.culling||own?.veil)return true;
+    const reach=(TALL.has(k)?this.reach:3)+this.cast;
+    if((x-this.aim.x)**2+(z-this.aim.z)**2<reach*reach)return true;
+    const cache=this.visualExtents??=new Map();
+    let bounds=cache.get(k);
+    if(!bounds){
+      let radius=0,sway=0;
+      for(const n of SHAPES[k]??[k])for(const set of [this.sets,this.far]){
+        const q=set[n];if(q){radius=Math.max(radius,q.radius);sway=Math.max(sway,q.sway);}
+      }
+      bounds={radius,sway};cache.set(k,bounds);
+    }
+    const dx=x-this.eye.x,dz=z-this.eye.z,dy0=-8.2-this.eye.y,dy1=14-this.eye.y;
+    const d=Math.hypot(dx,dz,Math.max(Math.abs(dy0),Math.abs(dy1)));
+    const margin=bounds.radius*scale+bounds.sway+PAN+TURN*d;
+    for(let i=0;i<4;i++){const n=this.view.planes[i].normal;if(dx*n.x+dz*n.z+Math.max(dy0*n.y,dy1*n.y)<-margin)return false;}
+    return true;
+  }
   put(k, x, y, z, a, s, food, r, cold, own) {
     const veil = own && (TALL.has(k) || own.look) ? this.veil(own, x, y + 1.5 * s, z) : 0, list = SHAPES[k];
     if (list) k = list[Math.floor(r * 7.31 * list.length) % list.length];
@@ -145,7 +167,7 @@ export class Scenery {
   floorScatter(w){
     if(this.trimBits===this.bits&&this.trimYard===w.yard&&this.trimVersion===w.land.version)return;
     this.trimBits=this.bits;this.trimYard=w.yard;this.trimVersion=w.land.version;
-    const hide=this.trimScatter=new Set(),size={cottage:[1.84,1.84],rug:[1.45,1.03],bed:[1.1,.98],sunstone:[1.25,1.25],shade:[1.07,1.07],barrel:[.55,.55],bowl:[.57,.57],trough:[.95,.52]};
+    const hide=this.trimScatter=new Set(),size={cottage:[1.84,1.84],rug:[1.45,1.03],bed:[1.1,.98],sunstone:[1.25,1.25],shade:[1.07,1.07],barrel:[.55,.55],bowl:[.57,.57],trough:[.95,.52],waterpan:[.65,.65],trail:[.97,.62],camp:[.54,.48]};
     const covers=w.props.filter(p=>Object.hasOwn(size,p.k)&&w.land.height(p.x,p.z)>0).map(p=>[p.x,p.z,...size[p.k],Math.cos(p.a),Math.sin(p.a)]);
     if(!covers.length)return;
     for(let i=0;i<this.bits.length;i++){
@@ -162,14 +184,23 @@ export class Scenery {
       const h = L.height(p.x, p.z);
       if (p.k === 'lily' ? h >= 0 : h < 0) continue;
       this.put(p.k, p.x, p.k === 'lily' ? 0 : h - 0.025, p.z, p.a, GARDEN.includes(p.k) ? 1.15 : 1, p.k==='trough'?(p.food??3)/3:p.food ?? 1, (p.id * 0.618) % 1, cold(p.x, p.z), p);
+      if(p.k==='waterpan'&&p.water>.012)this.put('panWater',p.x,h+.12+p.water*.13,p.z,p.a,1,p.water,0,0,p);
       if (p.k === 'barrel') { const water=p.water??0; this.put('barrelGauge',p.x,h+0.24+0.48*water,p.z,p.a,1,1,0,0,p); if(water>0.015)this.put('barrelWater',p.x,h+0.25+0.55*water,p.z,p.a,1,1,0,0,p); }
       if ((p.k === 'cottage' || p.k === 'shade') && (dist > 10 || (focus.x - p.x) ** 2 + (focus.z - p.z) ** 2 > 16)) {
         this.put(p.k === 'shade' ? 'shadeRoof' : 'cottageRoof', p.x, h - 0.025, p.z, p.a, 1, 1, 0, cold(p.x, p.z), p);
       }
     }
-    for (const q of w.trees) this.put(q.k, q.x, L.height(q.x, q.z) - 0.05, q.z, q.a, q.s, 1, (q.a * 0.37) % 1, cold(q.x, q.z), q);
+    for (const q of w.trees) {
+      if(L.frontier&&!this.mightShow(q.k,q.x,q.z,q.s,q))continue;
+      this.put(q.k, q.x, L.height(q.x, q.z) - 0.05, q.z, q.a, q.s, 1, (q.a * 0.37) % 1, cold(q.x, q.z), q);
+    }
     for (const m of w.marks) this.put(m.k, m.x, Math.max(m.k === 'spiral' ? -0.35 : -9, L.height(m.x, m.z)) - 0.04, m.z, m.a, 1, 1, 0.5, m.k === 'spring' ? 0 : cold(m.x, m.z), m.k === 'oldoak' || m.k === 'arch' ? m : null);
-    for (const p of w.plants) { const g = p.age < 1 ? p.age * p.age * (3 - 2 * p.age) : 1, pop = p.age < 1 ? 1 + 0.12 * Math.sin(p.age * 9) : 1, s = p.kind === 'tree' ? p.h / 1.98 : p.s; this.put(p.kind === 'tree' ? (p.look ??= FRUIT[L.zoneOf(p.x, p.z)][p.id % FRUIT[L.zoneOf(p.x, p.z)].length]) : p.kind, p.x, p.kind === 'waterleaf' ? 0.035 : L.height(p.x, p.z) - (p.kind === 'reed' ? 0 : 0.03), p.z, p.a, s * (0.08 + 0.92 * g) * pop, Math.min(1, p.food / PLANTS[p.kind].max), (p.a * 0.31) % 1, cold(p.x, p.z), p); }
+    for (const p of w.plants) {
+      const k = p.kind === 'tree' ? (p.look ??= FRUIT[L.zoneOf(p.x,p.z)][p.id % FRUIT[L.zoneOf(p.x,p.z)].length]) : p.kind;
+      const g=p.age<1?p.age*p.age*(3-2*p.age):1,pop=p.age<1?1+.12*Math.sin(p.age*9):1,s=(p.kind==='tree'?p.h/1.98:p.s)*(.08+.92*g)*pop;
+      if(L.frontier&&!this.mightShow(k,p.x,p.z,s,p))continue;
+      this.put(k,p.x,(p.kind==='waterleaf'||p.kind==='lotus')?.035:L.height(p.x,p.z)-(p.kind==='reed'?0:.03),p.z,p.a,s,Math.min(1,p.food/PLANTS[p.kind].max),(p.a*.31)%1,cold(p.x,p.z),p);
+    }
     const R = dist * 1.35 + 14; this.floorScatter(w);
     if (dist < 70) for (const i of this.bitCandidates(focus.x,focus.z,R)) {
       if(this.trimScatter.has(i))continue;const b=this.bits[i];

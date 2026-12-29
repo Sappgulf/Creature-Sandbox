@@ -12,7 +12,7 @@ export const D = {
   tailShape: ['nub', 'brush', 'whip', 'fan', 'curl', 'club'],
   horn: ['none', 'nubs', 'sweep', 'spiral', 'antler', 'crest', 'uni'],
   coatMark: ['plain', 'patch', 'spot', 'stripe', 'saddle', 'ring', 'mask', 'speckle'],
-  magic: ['none', 'glow', 'pearl', 'ember', 'moss', 'star'],
+  magic: ['none', 'glow', 'pearl', 'ember', 'moss', 'star','moon'],
 };
 export const DK = Object.keys(D), DI = Object.fromEntries(DK.map((k, i) => [k, i]));
 
@@ -25,7 +25,7 @@ export const NAMES = {
   tailShape: { nub: 'Nub tail', brush: 'Brush tail', whip: 'Whip tail', fan: 'Fan tail', curl: 'Curled tail', club: 'Club tail' },
   horn: { none: 'No horns', nubs: 'Horn nubs', sweep: 'Swept horns', spiral: 'Spiral horns', antler: 'Antlers', crest: 'Head crest', uni: 'Single horn' },
   coatMark: { plain: 'Plain coat', patch: 'Patched coat', spot: 'Spotted coat', stripe: 'Striped coat', saddle: 'Saddled coat', ring: 'Ringed coat', mask: 'Masked face', speckle: 'Speckled coat' },
-  magic: { none: 'None', glow: 'Glowing', pearl: 'Pearl', ember: 'Ember', moss: 'Mossback', star: 'Starry' },
+  magic: { none: 'None', glow: 'Glowing', pearl: 'Pearl', ember: 'Ember', moss: 'Mossback', star: 'Starry', moon:'Moonveil' },
 };
 
 /** Build a genome from plain values; hidden: shape genes carried but not shown. */
@@ -37,7 +37,7 @@ export function founder(rng, base, hidden = {}, spread = 0.05) {
 }
 const r3 = (v) => Math.round(v * 1000) / 1000;
 
-export function child(rng, a, b, spark = 0) {
+export function child(rng, a, b, spark = 0, frontier=false) {
   const q = [], d = [], news = [], wild = 1 + spark * 9;
   for (let i = 0; i < Q.length; i++) for (const p of [a, b]) {
     let v = p.q[i * 2 + (rng.chance(0.5) ? 0 : 1)];
@@ -46,7 +46,7 @@ export function child(rng, a, b, spark = 0) {
     q.push(r3(clamp(v)));
   }
   for (let i = 0; i < DK.length; i++) for (const p of [a, b]) {
-    let v = p.d[i * 2 + (rng.chance(0.5) ? 0 : 1)]; const n = D[DK[i]].length;
+    let v = p.d[i * 2 + (rng.chance(0.5) ? 0 : 1)]; const n = DK[i]==='magic'&&!frontier?6:D[DK[i]].length;
     if (rng.chance((DK[i] === 'magic' ? 0.003 : 0.01) * wild)) { const w = DK[i] === 'magic' ? 1 + rng.int(n - 1) : rng.int(n); if (w !== v) { v = w; news.push(DK[i]); } }
     d.push(v);
   }
@@ -72,7 +72,7 @@ export function express(g) {
   for (let i = 0; i < DK.length; i++) { const a = g.d[i * 2], b = g.d[i * 2 + 1], k = DK[i]; p[k] = D[k][Math.min(a, b)]; if (a !== b) p.carries[k] = D[k][Math.max(a, b)]; }
   if (p.horn === 'none') p.horns = 0;
   p.color = furColor(p.hue, p.shade);
-  if (p.magic === 'pearl') p.color = [0.93, 0.91, 0.95]; if (p.magic === 'ember') p.color = [0.16, 0.13, 0.14];
+  if (p.magic === 'pearl') p.color = [0.93, 0.91, 0.95]; if (p.magic === 'ember') p.color = [0.16, 0.13, 0.14];if(p.magic==='moon')p.color=[.47,.63,.81];
   // measures, in world units for a grown animal
   p.scale = lerp(0.62, 1.55, p.size);
   p.legLen = 0.17 + 0.62 * p.legs ** 1.15; p.neckLen = 0.05 + 0.78 * p.neck ** 1.25; p.radius = 0.23 + 0.15 * p.girth;

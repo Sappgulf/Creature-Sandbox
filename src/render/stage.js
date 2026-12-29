@@ -83,7 +83,7 @@ export class Stage {
     if (!look && (c.id === this.sel || this.lookAll) && c.act !== 'graze') look = [cp.x, cp.y, cp.z];
     const v = hyp(c.x - c.px, c.z - c.pz) / 0.1; b.v = damp(b.v ?? v, v, 12, dt); const act = c.act;
     b.rig.update(dt, { x, y, z, h, speed: c.held ? 0 : b.v, act, elapsed: c.at, grow, pop: b.pop, lift, slopeP: b.sp, slopeR: b.sr, swim: b.swim > 0.4, swimBlend:b.swim, cold: c.cold ?? 0, hot: c.hot ?? 0, look, curious,
-      bowlHeight: G?.bowl ? L.height(G.bowl.x, G.bowl.z) + (G.bowl.k==='trough'?0.43:0.38) - y : undefined,
+      bowlHeight: G?.bowl ? L.height(G.bowl.x, G.bowl.z) + (G.bowl.k==='trough'?0.43:0.38) - y : G?.pan ? L.height(G.pan.x,G.pan.z)+.19+G.pan.water*.12-y : G?.shoreDrink ? 0-y : undefined,
       food: act === 'reach' && G?.plant ? [G.plant.x, L.height(G.plant.x, G.plant.z) + G.plant.h, G.plant.z] : null, happy: c.act === 'play' || c.act === 'court', wet: c.wetK, snow: w.weather.kind === 'snow' && !c.weatherCover ? w.weather.k * 0.6 : 0 });
     if (c.id === this.sel || c.id === this.hover) b.rig.rim(1.6, 1.3, 0.7, c.id === this.sel ? 0.75 : 0.55); else b.rig.rim(0, 0, 0, 0);
   }

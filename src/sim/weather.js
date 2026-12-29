@@ -1,8 +1,8 @@
 // Physically meaningful Open Island weather. No random draws or DOM state.
 import { clamp, smooth } from '../core/math.js';
 
-export const WATER_FOOD = new Set(['reed', 'waterleaf']);
-export const NOVEL_FOOD = new Set(['pear', 'snowberry', 'waterleaf', 'morel']);
+export const WATER_FOOD = new Set(['reed', 'waterleaf','lotus']);
+export const NOVEL_FOOD = new Set(['pear', 'snowberry', 'waterleaf', 'morel','lotus','sunpetal']);
 const dry = (L, k) => L.cellHeight(k) > 0.16;
 const LOCAL_RAIN = Object.freeze({kind:'rain',k:0.75});
 export function creatureWeather(w,c) {
@@ -26,8 +26,9 @@ export function plantWeather(kind, wet, temp, snow, W) {
   const heat = W.kind === 'heat' ? W.k : 0, rain = W.kind === 'rain' ? W.k : 0;
   if (kind === 'pear') return { growth: (0.72 + 0.8 * smooth(-0.08, 0.45, temp)) * (1 + heat * 0.26) * (1 - snow * 0.65), wilt: snow > 0.55 ? 0.015 * snow : 0 };
   if (kind === 'snowberry') return { growth: (0.81 + 0.45 * smooth(0.25, -0.45, temp)) * (0.65 + wet * 0.55) * (1 - heat * 0.45), wilt: heat * smooth(0.35, 0.02, wet) * 0.026 };
-  if (kind === 'waterleaf' || kind === 'reed') return { growth: (0.85 + rain * 0.38) * (1 - snow * 0.65), wilt: 0 };
+  if (kind === 'waterleaf' || kind === 'lotus' || kind === 'reed') return { growth: (0.85 + rain * 0.38) * (1 - snow * 0.65), wilt: 0 };
   const drought = smooth(0.29, 0.06, wet);
+  if(kind==='sunpetal')return {growth:(.55+wet)*smooth(-.3,.32,temp)*(1-.8*snow)*(1-.55*heat),wilt:heat*drought*.035};
   if (kind === 'morel') return { growth:(0.42+1.25*wet)*(1-0.55*heat)*(1-0.7*snow), wilt:heat*drought*0.035 };
   return { growth: (0.52 + 0.88 * wet + rain * 0.16) * (1 - snow * (kind === 'root' ? 0.25 : 0.65)) * (1 - heat * drought * 0.45),
     wilt: heat * drought * (kind === 'root' ? 0.009 : 0.042) };
@@ -61,6 +62,8 @@ export function safeForagePath(L, c, x, z) {
   return true;
 }
 export function novelPreference(p, kind) {
+  if (kind === 'lotus') return p.swim>=.62?1.55+p.swim:0;
+  if (kind === 'sunpetal') return 1.30;
   if (kind === 'waterleaf') return p.swim >= 0.62 ? 1.35 + p.swim : 0;
   if (kind === 'pear') return 1.1 + clamp(0.7 - p.warmth) * 0.95 + p.dig * 0.18;
   if (kind === 'morel') return p.dig >= 0.36 ? 1.05+p.dig*1.35 : 0.65;

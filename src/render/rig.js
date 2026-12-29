@@ -52,6 +52,7 @@ export class Rig {
     const headLow = (height = 0.05) => { // bring the muzzle to the ground, or as near as this body can
       const R = Math.hypot(f.tip[1] - f.n0[1], f.tip[2] - f.n0[2]), a0 = Math.atan2(f.tip[1] - f.n0[1], f.tip[2] - f.n0[2]), n0 = f.n0[1] - drop, want = clamp((height - n0) / R, -1, 1), short = Math.max(0, n0 - R * 0.96 - (height - 0.05)); g.neckP = a0 - Math.asin(want) - 0.35 - Math.min(0.5, short * 1.6); g.headP = 0.35; g.chest = 0; g.pitch = Math.min(0.62, short * 1.5); g.neckY = this.turn * 0.3; g.headY = 0; };
     switch (act) {
+      case 'drink': headLow(s.bowlHeight==null?.06:clamp(s.bowlHeight/sc,.03,f.tip[1]-drop));g.mouth=Math.max(0,Math.sin(t*7))*.19;g.neckY=Math.sin(t*2.1)*.038;g.tailY+=Math.sin(t*1.4)*.14;g.mood=.55;break;
       case 'graze': case 'eat': headLow(s.bowlHeight == null ? 0.05 : clamp(s.bowlHeight / sc, 0.05, f.tip[1] - drop)); g.mouth = Math.max(0, Math.sin(t * 9)) * 0.55; g.neckY = Math.sin(t * 1.1 + this.seed) * (s.bowlHeight == null ? 0.28 : 0.07); g.tailY += Math.sin(t * 2.2) * 0.3; g.mood = 0.7; break;
       case 'dig': headLow(); g.neckP += Math.sin(t * 11) * 0.09; g.headY = Math.sin(t * 11) * 0.2; break;
       case 'reach': { const y = (s.food ? s.food[1] - s.y : p.reach) / sc, top = f.tip[1] - drop, more = y - top; g.neckP = -clamp(more * 0.9 + 0.35, 0.2, 0.95); g.headP = 0.35; g.rear = clamp((more - f.nl * 0.35 - 0.1) * 1.5, 0, 0.85); g.mouth = Math.max(0, Math.sin(t * 9)) * 0.6; g.neckY = Math.sin(t * 1.7) * 0.15; g.headY = 0; break; }

@@ -62,6 +62,29 @@ const LITTLE = {
       return shell > 0.26 && (shell < 0.38 || seam < 0.28) ? H('#a3bd54') : H('#336849');
     }, light ? 0.037 : 0.026)
   },
+  pika:{zone:1,region:'glacier',frontier:true,name:'Alpine pika',jump:.85,hop:.52,rest:1.55,size:1.45,lod:true,
+    make:light=>body(S=>{
+      S.ell(0,[0,.18,-.035],[.16,.15,.21],{k:.055});S.ell(0,[0,.32,.13],[.13,.125,.12],{k:.045});
+      S.ell(0,[0,.23,-.24],[.055,.054,.051],{k:.025});
+      for(const side of [-1,1]){
+        S.ell(0,[side*.098,.43,.05],[.062,.083,.04],{k:.022});
+        S.ell(0,[side*.09,.092,-.04],[.075,.076,.138],{k:.028});
+        S.cap(0,[side*.07,.15,.13],[side*.07,.035,.18],.04,.03,{k:.026});
+      }
+      eye(S,.105,.343,.195,.022);S.eyes.push([0,.283,.25,.023,254]);
+    },(x,y,z,M,i)=>dark(M,i,y<.13?H('#e7ddc5'):y>.42?H('#9b8071'):z>.1?H('#b69a80'):H('#7f776b')),light?.039:.027)},
+  otter:{zone:4,region:'delta',frontier:true,name:'River otter',swim:1,glide:.78,rest:1.3,size:1.55,lod:true,
+    make:light=>body(S=>{
+      S.ell(0,[0,.10,-.03],[.13,.10,.29],{k:.047});
+      S.ell(0,[0,.18,.23],[.108,.095,.12],{k:.044});
+      S.ell(0,[0,.138,.32],[.085,.061,.088],{k:.030});
+      S.chain(0,[[0,.08,-.23],[.04,.08,-.38],[.09,.07,-.54],[.13,.055,-.63]],[.078,.05,.025,.008],{k:.035});
+      for(const side of [-1,1]){
+        S.ell(0,[side*.08,.23,.202],[.039,.034,.026],{k:.018});
+        for(const z of [-.2,.1])S.ell(0,[side*.12,.045,z],[.067,.035,.09],{k:.02});
+      }
+      eye(S,.077,.21,.285,.021);S.eyes.push([0,.18,.395,.021,254]);
+    },(x,y,z,M,i)=>dark(M,i,y<.12&&z>.18?H('#f2d5a6'):y<.07?H('#c39d72'):H('#77553c')),light?.038:.026)}
 };
 const VB = `attribute vec4 iA, iB; uniform float uTime; varying vec2 vU; varying vec3 vC; varying float vD; varying vec3 vP; void main(){ float sd = iA.w, flap = iB.w, t = uTime * iB.x + sd * 20.0; vec3 p = position; float a = sin(t) * flap; vec2 s = vec2(cos(a), sin(a)); float side = sign(p.x + 0.0001); vec3 q = vec3(p.x * s.x, abs(p.x) * s.y, p.z) * iB.y; float h = iB.z; q = vec3(q.x * cos(h) + q.z * sin(h), q.y, -q.x * sin(h) + q.z * cos(h)); vU = vec2(abs(p.x), p.z); vC = vec3(fract(sd * 7.13), fract(sd * 3.7), side); vP = iA.xyz + q; vec4 m = viewMatrix * vec4(vP, 1.0); vD = -m.z; gl_Position = projectionMatrix * m; }`;
 const wings = (frag) => new THREE.ShaderMaterial({ uniforms: U, side: THREE.DoubleSide, vertexShader: VB, fragmentShader: `${LIGHT} varying vec2 vU; varying vec3 vC, vP; varying float vD; void main(){ ${frag} }` });
@@ -105,8 +128,8 @@ export class Wonders {
     for (const k in this.groups) this.groups[k].m.visible = this.groups[k].c.visible = false;
     let i = 0;
     for (const k in LITTLE) {
-      const T = LITTLE[k];
-      for (let q = 0; q < (w.land.frontier?FRONTIER_SPECIES:PER_SPECIES); q++) {
+      const T = LITTLE[k];if(T.frontier&&!w.land.frontier)continue;
+      for (let q = 0; q < (T.frontier?6:w.land.frontier?FRONTIER_SPECIES:PER_SPECIES); q++) {
         const at = this.spot(T, (w.seed % 97) + i * 31 + q * 7);
         if (!at) continue;
         const group = this.group(k, T, light);
@@ -117,7 +140,7 @@ export class Wonders {
     }
     this.light = light;
   }
-  spot(T, s) { const L = this.w.land, r = (n) => { const x = Math.sin(s * 12.9 + n * 78.2) * 43758.5; return x - Math.floor(x); }; if(T.swim){if(L.frontier&&s%3!==0){const delta=L.regions.find(q=>q.zone===4);for(let i=0;i<90;i++){const x=delta.x+(r(i*2)-.5)*delta.r,z=delta.z+(r(i*2+1)-.5)*delta.r;if(L.height(x,z)<-.45&&L.height(x,z)>-2)return [x,z];}}const q=L.lake;return [q[0]+(r(1)-.5)*q[2]*.7,q[1]+(r(2)-.5)*q[2]*.7];} for (let i = 0; i < (T.bank ? 600 : 160); i++) { const x = (r(i*2)-.5)*(L.frontier?224:100), z=(r(i*2+1)-.5)*(L.frontier?224:100), h = L.height(x, z); if ((T.bank ? h > -0.06 && h < 0.29 : h > 0.18 && h < 5) && L.zoneOf(x, z) === T.zone) return [x, z]; } return null; }
+  spot(T, s) { const L = this.w.land, r = (n) => { const x = Math.sin(s * 12.9 + n * 78.2) * 43758.5; return x - Math.floor(x); }; if(T.region&&L.frontier){const q=L.regions.find(r=>r.k===T.region);if(!q)return null;for(let i=0;i<360;i++){const x=q.x+(r(i*2)-.5)*q.r*1.45,z=q.z+(r(i*2+1)-.5)*q.r*1.45,h=L.height(x,z);if(Math.hypot(x-q.x,z-q.z)<q.r*.75&&(T.swim?h<-.35&&h>-1.8:h>.18&&h<6.5))return [x,z];}return null;}if(T.swim){if(L.frontier&&s%3!==0){const delta=L.regions.find(q=>q.zone===4);for(let i=0;i<90;i++){const x=delta.x+(r(i*2)-.5)*delta.r,z=delta.z+(r(i*2+1)-.5)*delta.r;if(L.height(x,z)<-.45&&L.height(x,z)>-2)return [x,z];}}const q=L.lake;return [q[0]+(r(1)-.5)*q[2]*.7,q[1]+(r(2)-.5)*q[2]*.7];} for (let i = 0; i < (T.bank ? 600 : 160); i++) { const x = (r(i*2)-.5)*(L.frontier?224:100), z=(r(i*2+1)-.5)*(L.frontier?224:100), h = L.height(x, z); if ((T.bank ? h > -0.06 && h < 0.29 : h > 0.18 && h < 5) && L.zoneOf(x, z) === T.zone) return [x, z]; } return null; }
   add(p) { if (this.parts.length < this.N) this.parts.push({ vx: 0, vy: 0, vz: 0, g: 0, t: 0, life: 1, s0: 0.2, s1: 0.4, a: 1, kind: 0, c: [1, 1, 1], ...p }); }
   burst(n, f) { for (let i = 0; i < n; i++) this.add(f(i, i * 2.399, Math.random())); }
   ripple(x, z, radius, life) {

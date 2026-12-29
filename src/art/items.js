@@ -121,6 +121,32 @@ export function furnishings(make, lod) {
       k.ball([x,y,z],.13,j%2?gold:red,10,7,[(j+.4)/12,0]);
     }
   });
+  make('waterpan',17,k=>{
+    const blue=hex('#398ba8'),rim=hex('#d6dfc2'),dark=hex('#226275');
+    k.tube([[0,.025,0],[0,.09,0],[0,.24,0],[0,.29,0],[0,.29,0],[0,.09,0]],[.36,.48,.61,.64,.53,.35],dark,blue,18,14);
+    k.tube([[0,.26,0],[0,.31,0],[0,.31,0]],[.62,.64,.54],rim,rim,18,14);
+    k.ball([0,.10,0],[.39,.045,.39],dark,12);
+    if(!lod)for(let j=0;j<8;j++){const a=j*Math.PI/4;k.ball([Math.cos(a)*.54,.16,Math.sin(a)*.54],[.04,.054,.04],rim,6);}
+  });
+  make('panWater',18,k=>k.ball([0,0,0],[.49,.015,.49],hex('#68d2de'),20,13,[.75,0],hex('#287f9d')));
+  make('camp',19,k=>{
+    // A trailhead post with an enamel waypoint crest and a small resting stone.
+    k.ball([0,.07,0],[.58,.12,.48],hex('#a6a18a'),14,6);
+    board(k,0,.82,0,.19,1.58,.19,wood);
+    board(k,0,1.49,.025,.98,.55,.13,honey);
+    board(k,0,1.49,.105,.84,.42,.045,jade);
+    k.ball([0,1.49,.15],[.135,.135,.026],gold,12,11);
+    for(const x of [-.38,.38])k.ball([x,1.49,.145],.045,cream,7);
+    for(const z of [-.14,.14])board(k,0,1.8,z,.84,.10,.16,cream);
+    board(k,.34,.87,.04,.13,.55,.12,wood,.5);
+    k.ball([.46,.65,.13],[.075,.12,.075],gold,8,11);
+  });
+  make('trail',20,k=>{
+    const a=hex('#b5a68b'),b=hex('#897b69');
+    for(let i=0;i<3;i++)k.ball([(i-1)*.48,.065,0],[.37,.095,.55],i%2?a:b,12,6);
+    if(!lod)for(let i=0;i<4;i++)k.ball([(i-1.5)*.28,.035,.51],[.14,.065,.10],a,8,6);
+    for(const x of [-.82,.82])k.ball([x,.07,0],[.12,.08,.23],hex('#d4bf9c'),8,6);
+  });
   make('sunstone', 8, k => {
     const slate = hex('#6d6258'), amber = hex('#e9a553'), pale = hex('#ffe0a7');
     k.ball([0, 0.02, 0], [1.24, 0.135, 1.24], slate, 24);

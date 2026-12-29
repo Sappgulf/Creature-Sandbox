@@ -238,3 +238,49 @@ button.chip:hover, button.chip:focus-visible { background: var(--paper); }
 
 /* Transient discovery notes must never sit on a mobile placement target. */
 .tooling .feed { visibility:hidden; pointer-events:none; }
+
+/* Frontier fieldcraft: paper-and-enamel panels, only opened on demand. */
+.cross-select { display:block; width:100%; margin-top:6px; min-height:44px; border:1px solid var(--line); border-radius:12px; background:var(--paper); color:var(--ink); padding:8px 12px; font:inherit; }
+.cross-results,.journal-list,.camp-list { display:grid; gap:9px; }
+.cross-pair { display:grid; grid-template-columns:1fr 24px 1fr; align-items:center; text-align:center; gap:8px; padding:10px; background:#edf3e2; border-radius:16px; color:#405a43; }
+.cross-pair > div { display:grid; justify-items:center; gap:3px; min-width:0; }
+.cross-pair b { overflow-wrap:anywhere; }
+.cross-row { display:grid; grid-template-columns:minmax(74px,.65fr) minmax(0,1.35fr); align-items:center; gap:10px; background:var(--paper); padding:9px 10px; border-radius:12px; }
+.cross-row > b { font-size:13px; }
+.cross-odds { display:grid; gap:5px; }
+.cross-odds span { display:flex; align-items:center; justify-content:space-between; gap:8px; background:#e4eee0; color:#355b42; padding:5px 8px; border-radius:8px; font-size:12px; }
+.cross-odds strong { white-space:nowrap; font-variant-numeric:tabular-nums; }
+.cross-range { display:grid; gap:5px; }
+.cross-track { height:8px; border-radius:6px; background:#e2daca; position:relative; }
+.cross-track i { position:absolute; height:100%; border-radius:6px; background:#579371; }
+.cross-track em { position:absolute; width:3px; top:-2px; bottom:-2px; border-radius:3px; background:#295741; }
+.milestones { display:flex; flex-wrap:wrap; gap:5px; margin-bottom:12px; }
+.camp-card { display:grid; gap:10px; background:var(--paper); padding:12px; border-radius:17px; }
+.camp-title { display:grid; grid-template-columns:36px minmax(0,1fr) auto; align-items:center; gap:9px; }
+.camp-title > div { display:grid; gap:3px; min-width:0; }
+.camp-title b,.journal-copy b { overflow-wrap:anywhere; }
+.camp-title small { color:#685843; }
+.camp-supply { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:10px; }
+.camp-meter { display:grid; gap:4px; min-width:0; }
+.camp-meter span { display:flex; align-items:center; justify-content:space-between; gap:5px; font-size:12px; }
+.camp-meter .meter i { background:#579371; }
+.camp-meter:nth-child(2) .meter i { background:#4e9da8; }
+.camp-rename { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; align-items:center; }
+.camp-name { min-width:0; width:100%; min-height:44px; }
+.camp-empty { text-align:center; padding:14px; background:var(--paper); color:#6d5b48; border-radius:16px; }
+.journal-row { display:grid; grid-template-columns:32px minmax(0,1fr) auto; gap:9px; align-items:center; padding:10px; background:var(--paper); border-radius:14px; }
+.journal-copy { display:grid; gap:4px; min-width:0; }
+.journal-copy p { margin:0; }
+.route-row { grid-template-columns:28px minmax(0,1fr) auto auto; gap:5px; }
+.route-row button { min-width:44px; padding-inline:8px; }
+.route-row button[aria-pressed="true"] { color:#285341; border-color:#79a888; background:#e7f1df; }
+@media(max-width:380px) {
+ .route-row { grid-template-columns:28px minmax(0,1fr) auto; }
+ .route-row button:last-child { grid-column:3; }
+ .camp-supply { grid-template-columns:1fr; gap:6px; }
+ .cross-row { grid-template-columns:minmax(60px,.55fr) minmax(0,1.45fr); padding:8px; gap:6px; }
+ .journal-row { grid-template-columns:28px minmax(0,1fr); }
+ .journal-row button { grid-column:2; justify-self:end; }
+}
+.route-row { display:grid; grid-template-columns:28px minmax(0,1fr) auto auto; }
+@media(max-width:380px){.route-row{grid-template-columns:28px minmax(0,1fr) auto;}}

@@ -26,6 +26,7 @@ export const MOOD = (c) => (c.dying != null ? 'At rest' : c.why ? c.why[0].toUpp
 export function care(c) {
   const needs = [];
   if (c.energy < 0.4) needs.push(c.energy < 0.15 ? 'Starving' : 'Hungry');
+  if ((c.thirst??0)>.58)needs.push('Thirsty');
   if (c.hp < 0.4) needs.push('Weak');
   if (c.cold > 0.1) needs.push(c.cold > 0.45 ? 'Freezing' : 'Chilly');
   if (c.hot > 0.1) needs.push(c.hot > 0.45 ? 'Too hot' : 'Warm');

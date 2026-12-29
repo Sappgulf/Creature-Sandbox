@@ -84,7 +84,15 @@ vec3 coat(out float glow, out float gloss) {
   if (mg > 0.5 && mg < 1.5) { float sp = spots(s * 5.2, 0.3) * back; float line = smoothstep(0.03, 0.0, abs(p.y - (yb + r * 0.35 + 0.03 * sin(p.z * 14.0)))) * (1.0 - headK); glow = (sp + line) * (0.65 + 0.35 * sin(uTime * 1.7 + p.z * 5.0 + seed)); }
   if (mg > 1.5 && mg < 2.5) { gloss = 0.6; c = mix(c, 0.5 + 0.5 * cos(6.2832 * (vec3(0.0, 0.33, 0.62) + dot(vN, vec3(0.35, 0.6, 0.2)) + n * 0.2)), 0.16); }
   if (mg > 2.5 && mg < 3.5) { float cr = vn(p * 6.0 + seed); float v = smoothstep(0.06, 0.0, abs(cr - 0.5)) * (0.4 + 0.6 * back); glow = v * (0.75 + 0.25 * sin(uTime * 2.6 + cr * 20.0)); c = mix(c, g1.rgb, v); }
-  if (mg > 4.5) { float st = smoothstep(0.86, 0.96, vn(p * 24.0 + seed)) * back; glow = st * (0.6 + 0.4 * sin(uTime * 3.0 + p.x * 60.0 + p.z * 40.0)); c = mix(c, g1.rgb, back * 0.75); }
+  if (mg > 4.5 && mg < 5.5) { float st = smoothstep(0.86, 0.96, vn(p * 24.0 + seed)) * back; glow = st * (0.6 + 0.4 * sin(uTime * 3.0 + p.x * 60.0 + p.z * 40.0)); c = mix(c, g1.rgb, back * 0.75); }
+  if (mg > 5.5) {
+    // Pale crescents along the coat, visibly unlike scattered Starry dots.
+    vec2 uv=vec2(fract(p.z*3.8+seed)-.5,(p.y-yb)*2.8-.35);
+    float outer=1.-smoothstep(.20,.25,length(uv)),inner=1.-smoothstep(.16,.21,length(uv-vec2(.095,.035)));
+    float cres=max(0.,outer-inner)*back*(1.-headK);
+    c=mix(c,vec3(.78,.91,1.),cres*.94);glow=cres*(.28+.10*sin(uTime*1.1+p.z*2.));
+    gloss=.25;
+  }
   return c;
 }
 void main() {

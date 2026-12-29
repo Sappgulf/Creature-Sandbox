@@ -7,6 +7,9 @@ const items = {
   rug: ['Rug', 'rug', 'A woven mat for a porch or picnic.'],
   bowl: ['Fruit bowl', 'bowl', 'Feeds grazers. Tap the bowl again to refill.'],
   trough: ['Trail trough', 'bowl', 'Holds three bowls of fruit for remote herds. Tap to refill.'],
+  waterpan:['Water pan','wave','Drinking water for thirsty animals. Refill by tapping it again; a nearby rain barrel also supplies it.'],
+  camp:['Camp post','flag','Create a named camp in Island care; tracks nearby stations, shelters and animals.'],
+  trail:['Trail stone','raise','A stone path that helps animals walk faster; needs dry ground.'],
   ball: ['Ball', 'ball', 'Well-fed pets chase and nudge the ball.'],
   sunstone: ['Warming stone', 'warm', 'Gives nearby animals gentle warmth. Place on cold land.'],
   barrel: ['Rain barrel', 'rain', 'Collects real rain and slowly waters dry soil nearby.'],
@@ -31,6 +34,8 @@ export const TOOLS = [
     { id: 'pear', name: 'Prickly pear', icon: 'bush', tip: 'Heat-tolerant fruit favored by warm-climate grazers.' },
     { id: 'snowberry', name: 'Snowberry', icon: 'bush', tip: 'Berries that recover in colder, moist soil.' },
     { id: 'morel', name: 'Morels', icon: 'bush', tip: 'Forest mushrooms that thrive in damp soil. Long-snouted grazers seek them.' },
+    {id:'lotus',name:'Lotus pods',icon:'wave',tip:'Rich aquatic seeds. Strong swimmers seek them in the delta.'},
+    {id:'sunpetal',name:'Sunpetals',icon:'flower',tip:'Sweet meadow flower seeds. Young grazers favor them in warm, moist spring soil.'},
     { id: 'waterleaf', name: 'Waterleaf', icon: 'wave', tip: 'Floating leaves and fruit for strong swimmers. Plant in water.' }] },
   { id: 'items', name: 'Items', icon: 'house', subs: [...HOME, ...GARDEN, 'move', 'remove'].map(action => ({
     id: 'item', action, name: items[action][0], icon: items[action][1],
@@ -44,7 +49,7 @@ export const TOOLS = [
     { id: 'cool', name: 'Cool it', icon: 'cool', cost: 2, r: 10, drag: 0.22, tip: 'Cold places favor thick coats.' }] },
   { id: 'land', name: 'Land', icon: 'raise', subs: [
     { id: 'raise', name: 'Raise land', icon: 'raise', cost: 2, r: 4.2, drag: 0.16, tip: 'Make a bridge or a hill.' },
-    { id: 'dig', name: 'Dig water', icon: 'dig', cost: 2, r: 4.2, drag: 0.16, tip: 'A channel keeps two groups apart.' }] },
+    { id: 'dig', name: 'Dig water', icon: 'dig', cost: 2, r: 4.2, drag: 0.16, tip: 'A channel keeps two groups apart.' },{id:'causeway',name:'Causeway',icon:'raise',r:2.7,tip:'Raise a real dry crossing in shallow water. Tap neighboring water to join two banks.'}] },
   { id: 'den', name: 'Shelter', icon: 'den', cost: 6, tip: 'Hunters cannot see inside, and sleepers stay warm.' },
   { id: 'spark', name: 'Spark', icon: 'spark', cost: 5, tip: 'Tap an animal. Its next young will change more than usual.' },
   { id: 'call', name: 'Call', icon: 'call', cost: 0, r: 26, tip: 'Everyone nearby comes to this spot.' },

@@ -124,6 +124,18 @@ export class Land {
   /** Climate without the season: -1 bitter cold, +1 scorching. */
   baseT(k) { return this.zoneTemp[k] - Math.max(0, this.cellHeight(k) - 2.2) * 0.05 + this.warp[k]; }
   regionAt(x,z){let best=null,score=1;for(const r of this.regions){const d=hyp(x-r.x,z-r.z)/r.r;if(d<score){best=r;score=d;}}return best;}
+  // Real ground, not a visual bridge: the crest is dry at metre resolution,
+  // with tapered sides that preserve the surrounding water channel.
+  causeway(x,z){
+    if(!this.frontier||this.height(x,z)<-1.35||this.height(x,z)>.28)return false;
+    const H=this.half,N=this.hn,R=2.7;
+    for(let j=Math.max(1,Math.floor(z+H-R));j<=Math.min(N-2,Math.ceil(z+H+R));j++)for(let i=Math.max(1,Math.floor(x+H-R));i<=Math.min(N-2,Math.ceil(x+H+R));i++){
+      const d=hyp(i-H-x,j-H-z),k=j*N+i,old=this.h[k];
+      if(d<=R&&old>=-1.55&&old<.43)this.h[k]=Math.max(old,lerp(old,.43,smooth(R,1.45,d)));
+    }
+    const k=this.cell(x,z);this.bare[k]=Math.max(this.bare[k],.6);this.trod[k]=Math.max(this.trod[k],.75);
+    this.version++;return true;
+  }
   /** Raise or lower the ground in a soft circle. */
   shape(x, z, r, d) { const HALF=this.half,HN=this.hn; for (let j = Math.max(1, Math.floor(z + HALF - r)); j <= Math.min(HN - 2, Math.ceil(z + HALF + r)); j++) for (let i = Math.max(1, Math.floor(x + HALF - r)); i <= Math.min(HN - 2, Math.ceil(x + HALF + r)); i++) { const q = hyp(i - HALF - x, j - HALF - z) / r; if (q < 1) { const o = j * HN + i, f = (1 - q * q) ** 2; this.h[o] = clamp(this.h[o] + d * f, -4, 9); } } this.version++; }
 }

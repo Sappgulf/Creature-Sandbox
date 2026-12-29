@@ -1,12 +1,12 @@
 // Keep the v3 props array as the single source of truth. Only active items
 // participate in AI queries, so a garden of 96 flowers costs no extra scans.
 export const GARDEN = ['blossom', 'lantern', 'lupine', 'shroom', 'willow', 'rock', 'lily', 'pine'];
-export const HOME = ['cottage', 'bed', 'rug', 'bowl', 'trough', 'ball', 'sunstone', 'shade', 'barrel', 'fence', 'fenceZ', 'gate'];
+export const HOME = ['cottage', 'bed', 'rug', 'bowl', 'trough', 'waterpan','camp','trail','ball', 'sunstone', 'shade', 'barrel', 'fence', 'fenceZ', 'gate'];
 export function indexItems(items, land) {
-  const yard = { fence: [], gate: [], cottage: [], bed: [], ball: [], bowl: [], sunstone: [], shade: [], barrel: [] };
+  const yard = { ...(land.frontier?{waterpan:[],camp:[],trail:[],trailGrid:new Map()}:{}), fence: [], gate: [], cottage: [], bed: [], ball: [], bowl: [], sunstone: [], shade: [], barrel: [] };
   for (const p of items) {
     const k=p.k==='trough'?'bowl':p.k;
-    if (Object.hasOwn(yard, k) && land.height(p.x, p.z) >= 0) yard[k].push(p);
+    if (Object.hasOwn(yard, k) && land.height(p.x, p.z) >= 0) {yard[k].push(p);if(k==='trail'){const cell=Math.floor(p.x/4)*128+Math.floor(p.z/4),a=yard.trailGrid.get(cell);if(a)a.push(p);else yard.trailGrid.set(cell,[p]);}}
   }
   return yard;
 }
@@ -32,6 +32,7 @@ export function editItem(w, x, z, { action, move }) {
     return action === 'gate' ? { ok: true, gate: closest.k } : { ok: true };
   }
   const k = target?.k ?? (action === 'fenceZ' ? 'fence' : action);
+  if (['waterpan','camp','trail'].includes(k)&&!w.frontier)return no('These items are for the Frontier.');
   if (!GARDEN.includes(k) && !HOME.includes(k)) return no('Choose an item.');
   const id = (items.at(-1)?.id ?? 0) + 1;
   const a = target?.a ?? (action === 'fenceZ' ? Math.PI / 2 : GARDEN.includes(k) ? id * 2.4 : 0);
@@ -51,6 +52,7 @@ export function editItem(w, x, z, { action, move }) {
   for (const p of items) {
     if (p === target) continue;
     const d = square(p, x, z);
+    if (!target && k==='waterpan'&&p.k===k&&d<.64){p.water=1;return {ok:true,filled:true};}
     if (!target && ['bowl','trough'].includes(k) && p.k === k && d < 0.64) { p.food = k==='trough'?3:1; return { ok: true, filled: true }; }
     if (p.k === k && k === 'cottage' && d < 20) return no('Leave room for the roof.');
     if (d < 0.64 && (k === p.k || ![k, p.k].some(kind => kind === 'rug' || kind === 'cottage'))) return no('Leave a little more room.');
@@ -61,6 +63,8 @@ export function editItem(w, x, z, { action, move }) {
     const item = { id, k, x, z, a };
     if (k === 'bowl' || k === 'trough') item.food = k==='trough'?3:1;
     if (k === 'barrel') item.water = 0;
+    if(k==='waterpan')item.water=1;
+    if(k==='camp')item.name='Camp '+id;
     items.push(item);
   }
   w.yard = indexItems(items, w.land);
@@ -78,11 +82,11 @@ export function blocked(yard, from, to) {
   return false;
 }
 
-export function nearest(w, kind, c, radius) {
+export function nearest(w, kind, c, radius, clearance) {
   let best, limit = radius ** 2;
   for (const p of w.yard[kind]) {
     const d = square(p, c.x, c.z);
-    if (d >= limit || p.food === 0 || w.land.height(p.x, p.z) <= 0 || blocked(w.yard, c, p)) continue;
+    if (d >= limit || p.food === 0 || kind==='waterpan'&&p.water<=.016 || w.land.height(p.x, p.z) <= 0 || (clearance?!clearance(c,p):blocked(w.yard, c, p))) continue;
     best = p;
     limit = d;
   }
@@ -92,11 +96,11 @@ export function nearest(w, kind, c, radius) {
 // Search a small visibility graph of both sides of the nearby open gates.
 // Each edge approaches a gate before crossing its centre; the first safe
 // waypoint can be re-evaluated on the next decision as pens change.
-export function viaGate(w, c, kind, radius) {
+export function viaGate(w, c, kind, radius, clearance) {
   if (!w.yard[kind].length) return;
   const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   const dry = p => w.land.height(p.x, p.z) > 0;
-  const clear = (a, b) => !blocked(w.yard, a, b);
+  const clear = clearance??((a,b)=>!blocked(w.yard,a,b));
   const portals = [];
   for (const gate of w.yard.gate) {
     if (dist(c, gate) >= radius || !dry(gate)) continue;
@@ -123,7 +127,7 @@ export function viaGate(w, c, kind, radius) {
     for (const p of portals) if (!p.done && p.cost < (next?.cost ?? limit)) next = p;
     if (!next) break;
     next.done = true;
-    const item = nearest(w, kind, next.exit, limit - next.cost);
+    const item = nearest(w, kind, next.exit, limit - next.cost, clearance);
     if (item) {
       limit = next.cost + dist(next.exit, item);
       best = next.first;

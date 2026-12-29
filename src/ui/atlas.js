@@ -53,10 +53,11 @@ export function showAtlas(ui) {
     width: N, height: N, tabIndex: 0, role: 'img',
     'aria-label': 'Island map. Select a location, or use arrow keys to move the destination and Enter to visit.'
   });
-  const ctx = map.getContext('2d'), chosen = h('p.atlas-choice', { 'aria-live': 'polite' }), rows = h('div.atlas-list'), views = h('div.atlas-list'), button = (name, fn, props = {}) => h('button.soft', { type: 'button', ...props, on: { click: fn } }, name);
+  const ctx = map.getContext('2d'), chosen = h('p.atlas-choice', { 'aria-live': 'polite' }), rows = h('div.atlas-list'), views = h('div.atlas-list'), routes=h('div.atlas-list'), button = (name, fn, props = {}) => h('button.soft', { type: 'button', ...props, on: { click: fn } }, name);
   const HALF=w.land.half,SCALE=N/w.land.size,toMap=n=>(n+HALF)*SCALE;const limit=w.land.frontier?w.land.bound:w.o.land?.archipelago?70:54;
   const selectFit=(x,z)=>w.land.frontier?{x:clamp(x,-limit,limit),z:clamp(z,-limit,limit)}:fit(x,z,limit);
-  let selection = selectFit(S.focus.x,S.focus.z), chosenMark = null, page = 'marks';
+  let selection = selectFit(S.focus.x,S.focus.z), chosenMark = null, page = 'marks', selectedRoute=null;
+  const routeList=()=>Object.values(w.frontier?.routes??{}).filter(r=>r.trail.length||r.phase==='travel').sort((a,b)=>(b.phase==='travel')-(a.phase==='travel')||a.line-b.line);
   const visit = (p, view = false) => {
     ui.close(); g.pick('hand'); g.select(0); g.visit(p.x, p.z, view ? p.dist : 12);
     if (view) { S.want.yaw = p.yaw; S.want.tilt = p.tilt; }
@@ -71,8 +72,16 @@ export function showAtlas(ui) {
     }
     ctx.font = '700 13px ui-rounded, system-ui'; ctx.textAlign = 'center'; ctx.fillStyle = '#244b45';
     ctx.fillText('N ↑', N - 24, 20);
+    if(page==='routes'&&selectedRoute){
+      const r=w.frontier?.routes[selectedRoute],line=(points,color,dashed)=>{
+        if(!points?.length)return;ctx.strokeStyle=color;ctx.lineWidth=2.4;ctx.setLineDash(dashed?[4,5]:[]);ctx.beginPath();
+        points.forEach((p,i)=>i?ctx.lineTo(toMap(p.x),toMap(p.z)):ctx.moveTo(toMap(p.x),toMap(p.z)));ctx.stroke();ctx.setLineDash([]);
+      };
+      if(r){line(r.trail,'#11695e',false);line([w.byId.get(r.leader)??r.home,...r.path],'#dc7038',true);if(r.target)dot(ctx,toMap,r.target.x,r.target.z,5,'#dc7038','#fff8e3');}
+    }
     for (const c of w.creatures) if (c.dying == null) dot(ctx,toMap,c.x, c.z, c.p.hunter ? 2.5 : 1.7, c.p.hunter ? '#b44f3f' : '#fff6dc');
-    for (const p of w.props) if (['bowl','trough', 'bed', 'sunstone', 'shade', 'cottage','barrel'].includes(p.k)) dot(ctx,toMap,p.x, p.z, 3, '#347a83', '#f8efca');
+    for (const p of w.props) if (['bowl','trough', 'bed', 'sunstone', 'shade', 'cottage','barrel','waterpan','camp'].includes(p.k)) dot(ctx,toMap,p.x, p.z, 3, '#347a83', '#f8efca');
+    for(const p of w.props)if(p.k==='camp'){dot(ctx,toMap,p.x,p.z,5,'#426b56','#fff2c3');ctx.fillStyle='#fff2c3';ctx.fillText('•',toMap(p.x),toMap(p.z)+3);}
     for (const p of w.views ?? []) dot(ctx,toMap,p.x, p.z, 5, '#8c61a4', '#fdf7e4');
     for (const m of marks) {
       dot(ctx,toMap,m.x, m.z, w.land.frontier?7:8, m.found ? '#277950' : '#e9bb69', '#fff5dc');
@@ -85,7 +94,7 @@ export function showAtlas(ui) {
   };
   const clickMap = e => {
     const rect = map.getBoundingClientRect(), x = ((e.clientX - rect.left) / rect.width * 2 - 1) * HALF, z = ((e.clientY - rect.top) / rect.height * 2 - 1) * HALF;
-    const near = marks.find(p => Math.hypot(p.x-x,p.z-z)<(w.land.frontier?7.0:4.2));
+    const candidates=[...marks,...(w.frontier?w.props.filter(p=>p.k==='camp').map(p=>({...p,name:p.name??'Camp '+p.id})):[])];const near = candidates.filter(p => Math.hypot(p.x-x,p.z-z)<(p.k==='camp'?2.4:w.land.frontier?7.0:4.2)).sort((a,b)=>Math.hypot(a.x-x,a.z-z)-Math.hypot(b.x-x,b.z-z))[0];
     choose(near?.x ?? x, near?.z ?? z, near ?? null);
   };
   map.addEventListener('click', clickMap);
@@ -104,17 +113,30 @@ export function showAtlas(ui) {
         if (saveView(w, { x: S.focus.x, z: S.focus.z, dist: S.dist, yaw: S.yaw, tilt: S.tilt })) { g.save(); redrawViews(); draw(); }
       }), !(w.views ?? []).length && h('p.small', null, 'Save up to four of your own places to return later.'));
   };
+  const redrawRoutes=()=>{
+    const all=routeList();if(!all.some(r=>r.line===selectedRoute))selectedRoute=all[0]?.line??null;
+    fill(routes,all.length?h('p.small',null,'Solid teal: actual trail. Dashed orange: planned route.'):h('p.small',null,'Family trails appear as animals explore and remember safe ground.'));
+    for(const r of all){
+      const c=w.byId.get(r.leader),record=w.tree.get(r.leader),name=record?.name??'Family '+r.line,here=c??r.home;
+      routes.append(h('div.atlas-row.route-row',null,h('span.atlas-marker',{class:r.line===selectedRoute?'found':''},icon('paw',16)),
+        h('span.atlas-label',null,h('b',null,name+'’s family'),h('small',null,r.phase==='travel'?'Traveling to '+r.label:r.phase==='arrived'?'Settled at '+r.label:'Remembered grazing grounds')),
+        button('Trail',()=>{selectedRoute=r.line;redrawRoutes();draw();},{'aria-label':'Show trail for '+name,'aria-pressed':String(r.line===selectedRoute)}),
+        button('Visit',()=>visit(here),{'aria-label':'Visit '+name+' family'})));
+    }
+  };
   const tabs = h('div.tabs', { role: 'group', 'aria-label': 'Atlas pages' });
   const switchPage = key => {
-    page = key; rows.hidden = key !== 'marks'; views.hidden = key !== 'views';
-    Array.from(tabs.children).forEach((b, i) => { const on = i === +(page === 'views'); b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+    page = key; rows.hidden = key !== 'marks'; views.hidden = key !== 'views'; routes.hidden=key!=='routes';if(key==='routes')redrawRoutes();
+    Array.from(tabs.children).forEach((b, i) => { const on = i === ['marks','views','routes'].indexOf(page); b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+    draw();
   };
   tabs.append(h('button', { on: { click: () => switchPage('marks') }, type: 'button' }, 'Landmarks'), h('button', { on: { click: () => switchPage('views') }, type: 'button' }, 'Saved views'));
+  if(w.frontier)tabs.append(h('button',{type:'button',on:{click:()=>switchPage('routes')}},'Routes'));
   markList(); redrawViews(); switchPage('marks'); draw();
   ui.open_('Island Atlas', marks.filter(p=>p.found).length+' / '+marks.length+' landmarks discovered on this island'+(w.land.frontier?' · '+w.land.size+' × '+w.land.size+' m':''), [
     h('div.atlas-layout', null, h('div.atlas-left', null, map, chosen,
       h('div.atlas-legend', null, h('span', null, h('i', { style: { background: '#fff6dc' } }), 'Herd'), h('span', null, h('i', { style: { background: '#b44f3f' } }), 'Hunters'), h('span', null, h('i', { style: { background: '#347a83' } }), 'Care'), h('span', null, '? Landmark')),
       h('button.big', { type: 'button', on: { click: () => visit(selection) } }, icon('flag', 20), h('span', null, 'Visit selected place'))),
-      h('div.atlas-right', null, tabs, rows, views))
+      h('div.atlas-right', null, tabs, rows, views, routes))
   ], 'wide atlas-sheet');
 }
