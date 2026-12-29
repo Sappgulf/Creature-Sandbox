@@ -236,7 +236,7 @@ export class World {
       }
     }
     if (this.weatherLife && needsDryShelter(c, creatureWeather(this,c))) {
-      if (shelterAt(this,c)) return this.go(c,'rest',null,'keeping dry under shelter');
+      if (shelterAt(this,c)) return c.wetK>.46 ? this.go(c,'groom',null,'shaking off the rain under shelter') : this.go(c,'rest',null,'keeping dry under shelter');
       let shelter = null, best=100;
       for(const list of [this.yard.cottage,this.yard.shade,this.dens]) for(const q of list) {
         const d=near2(q,c); if(d<best && L.height(q.x,q.z)>0 && !blocked(this.yard,c,q) && safeForagePath(L,c,q.x,q.z)){shelter=q;best=d;}
@@ -317,6 +317,8 @@ export class World {
         ? this.go(c, 'trot', { id: pal.id, near: 1.2, play: this.socialPlay }, 'off to play with ' + pal.name)
         : this.go(c, 'play', { id: pal.id }, 'playing with ' + pal.name);
     }
+    if(this.weatherLife && c.wetK>.48 && !c.swim && c.energy>.65 && c.fear<.2 && creatureWeather(this,c).kind!=='rain' && c.cold<.18 && c.hot<.18)
+      return this.go(c,'groom',null,'grooming to dry the coat');
     if ((c.act === 'rest' || c.act === 'groom' || c.act === 'sit' || c.act === 'play') && c.at < 6) return;
     if ((c.act === 'walk' || c.act === 'trot') && c.goal && c.at < 9 && !c.goal.mate) return;
     if (c.energy > 0.68 && !c.swim && this.t >= (c.playAgain ?? 0)) {
@@ -532,7 +534,15 @@ export class World {
       case 'bush': case 'tree': case 'root': {
         if (WATER_FOOD.has(tool) ? h > -0.1 || h < (tool === 'waterleaf' ? -1.1 : -0.7) : !dry) return no(WATER_FOOD.has(tool) ? 'Choose shallow water.' : 'That needs dry ground.');
         if (tool === 'fall' && this.plants.filter(p => p.kind === 'fall').length >= 40) return no('Let them finish the fruit first.'); if (this.plants.some((p) => p.kind !== 'fall' && (p.x - x) ** 2 + (p.z - z) ** 2 < 2.2)) return no('Something already grows there.'); const p = this.plant(tool, x, z); p.age = tool === 'fall' ? 1 : 0; p.food = PLANTS[tool].max; this.tg = null; return { ok: true, id: p.id }; }
-      case 'rain': this.clouds.push({ x, z, r: 9, left: 9 }); return { ok: true };
+      case 'rain': {
+        if(this.weatherLife){
+          if(!Number.isFinite(x+z)||Math.max(Math.abs(x),Math.abs(z))>62)return no('Keep the shower near the island.');
+          const old=this.clouds.find(c=>(c.x-x)**2+(c.z-z)**2<1.7**2);
+          if(old){old.left=9;return {ok:true};}
+          if(this.clouds.length>=24)return no('Let the rain pass before starting another shower.');
+        }
+        this.clouds.push({ x, z, r: 9, left: 9 }); return { ok: true };
+      }
       case 'warm': case 'cool': for (let j = 0; j < GN; j++) for (let i = 0; i < GN; i++) { const q = hyp(i * GS - HALF + 1 - x, j * GS - HALF + 1 - z) / 10; if (q < 1) { const k = j * GN + i; L.warp[k] = clamp(L.warp[k] + (tool === 'warm' ? 0.11 : -0.11) * (1 - q * q), -0.75, 0.75); } } L.version++; return { ok: true };
       case 'raise': case 'dig': L.shape(x, z, 4.2, tool === 'raise' ? 0.55 : -0.62); if (this.props.length) this.yard = indexItems(this.props, L); for (const p of [...this.plants]) if (hyp(p.x - x, p.z - z) < 5 && (!WATER_FOOD.has(p.kind) && L.height(p.x,p.z)<-0.1 || p.kind==='waterleaf' && L.height(p.x,p.z)>=0.05)) this.plants.splice(this.plants.indexOf(p),1); this.trees = this.trees.filter((t) => hyp(t.x - x, t.z - z) > 5 || L.height(t.x, t.z) > 0); this.tg = null; return { ok: true };
       case 'den': if (!dry) return no('That needs dry ground.'); if (this.dens.some((d) => hyp(d.x - x, d.z - z) < 4)) return no('There is a shelter here already.'); this.dens.push({ id: this.nextId++, x, z, r: 2.1, a: this.rng.next() * TAU }); return { ok: true };

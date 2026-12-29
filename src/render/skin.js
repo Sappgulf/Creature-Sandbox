@@ -51,9 +51,9 @@ void main() {
   vec3 pos = position; vR = position; vRN = normal; vI = aInfo; vM = aMat; vE = aEye; vS = 0.0;
   mat4 m = skinM(); vec3 n = normalize(mat3(m) * normal);
   #ifdef FUR
-    vS = (float(gl_InstanceID) + 1.0) / uShells; float len = g11.x * aInfo.y;
-    vec3 comb = normalize(vec3(0.0, -0.55, -0.85)); comb -= normal * dot(comb, normal); pos += (normal * vS + comb * vS * vS * 0.9) * len;
-    vec4 w = m * vec4(pos, 1.0); w.xyz += vec3(sin(uTime * 2.3 + w.x * 2.0 + w.z), 0.0, cos(uTime * 1.9 + w.z * 2.0)) * vS * vS * len * 0.16 * uWind;
+    vS = (float(gl_InstanceID) + 1.0) / uShells; float len = g11.x * aInfo.y * (1.-g10.x*.32);
+    vec3 comb = normalize(vec3(0.0, -0.55, -0.85)); comb -= normal * dot(comb, normal); pos += (normal * vS + comb * vS * vS * (0.9+g10.x*.60)) * len;
+    vec4 w = m * vec4(pos, 1.0); w.xyz += vec3(sin(uTime * 2.3 + w.x * 2.0 + w.z), 0.0, cos(uTime * 1.9 + w.z * 2.0)) * vS * vS * len * 0.16 * uWind * (1.-g10.x*.62);
   #else
     vec4 w = m * vec4(pos, 1.0);
   #endif

@@ -40,7 +40,7 @@ export function nextWetness(c, W, covered, dt) {
   if (c.swim) return clamp(c.wetK + dt * 0.4);
   const wet = !covered && W.kind === 'rain' ? 0.24 * W.k * (1 - 0.45 * c.p.swim) :
     !covered && W.kind === 'snow' ? 0.035 * W.k : 0;
-  return clamp(c.wetK + dt * (wet > 0 ? wet : covered ? -0.21 : -0.075));
+  return clamp(c.wetK + dt * (wet > 0 ? wet : (covered ? -0.21 : -0.075)-(c.act==='groom'?.115:0)));
 }
 export function weatherChill(c, W) {
   const p = c.p, wet = (c.wetK ?? 0) * (0.12 + p.coat * 0.13) * (1 - 0.72 * p.swim),

@@ -1,6 +1,7 @@
 // Small lives and passing moments: butterflies, birds, frogs, a whale, a rainbow, lights in the winter sky.
 import * as THREE from 'three';
 import { U, LIGHT } from './light.js';
+import { LocalRain } from './local-rain.js';
 import { Sculpt } from '../art/sdf.js';
 import { TAU, clamp, damp, hex, lerp, smooth, wrap } from '../core/math.js';
 
@@ -69,7 +70,7 @@ const BIRD = wings('float w = 0.13 * (1.0 - vU.x * 0.8) + 0.02, bod = step(vU.x,
 
 export class Wonders {
   constructor(scene, casters) {
-    this.scene = scene; this.casters = casters; this.mat = solid(); this.dep = new THREE.MeshBasicMaterial({ colorWrite: false }); this.small = []; this.geo = {}; this.groups = {}; this.transform = new THREE.Matrix4();
+    this.scene = scene; this.casters = casters; this.localRain = new LocalRain(scene); this.mat = solid(); this.dep = new THREE.MeshBasicMaterial({ colorWrite: false }); this.small = []; this.geo = {}; this.groups = {}; this.transform = new THREE.Matrix4();
     const quad = new Float32Array([-1, 0, -0.8, 0, 0, -0.8, 0, 0, 0.8, -1, 0, 0.8, 0, 0, -0.8, 1, 0, -0.8, 1, 0, 0.8, 0, 0, 0.8]), flock = (n, mat) => { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(quad, 3)); g.setIndex([0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7]); const a = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4), b = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); a.setUsage(THREE.DynamicDrawUsage); b.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iA', a); g.setAttribute('iB', b); g.instanceCount = 0; const m = new THREE.Mesh(g, mat); m.frustumCulled = false; scene.add(m); return { g, a, b, m, n }; };
     this.flies = flock(26, FLY); this.fly = Array.from({ length: 26 }, (_, i) => ({ sd: (i * 0.618) % 1, x: 0, z: 0, y: 1, h: i, on: false })); this.birds = flock(22, BIRD); this.flockT = 20; this.flock = null;
     // soft puffs for dust, steam, splashes and sparkles
@@ -98,7 +99,7 @@ export class Wonders {
     return group;
   }
   reset(w, light = false) {
-    this.small = []; this.w = w; this.wakeIn = 0; this.flock = null; this.parts = [];
+    this.localRain.reset(); this.small = []; this.w = w; this.wakeIn = 0; this.flock = null; this.parts = [];
     this.whaleT = 50; this.rained = 0; this.bowT = 0; this.now = {};
     for (const f of this.fly) f.on = false;
     for (const k in this.groups) this.groups[k].m.visible = this.groups[k].c.visible = false;
@@ -134,12 +135,10 @@ export class Wonders {
         left--;
       }
     });
-    if (w.weather.kind === 'rain') {
-      for (let i = 0; i < 14 * w.weather.k; i++) {
-        const x = focus.x + (Math.random() - 0.5) * radius * 1.6;
-        const z = focus.z + (Math.random() - 0.5) * radius * 1.6;
-        if (land.height(x, z) < -0.04) this.ripple(x, z, 0.23 + Math.random() * 0.22, 0.65);
-      }
+    // Duck wakes are centered behind moving bodies. Global rain rings now
+    // run in the water shader, so weather cannot flood this CPU particle pool.
+    for(const s of (this.small??[]))if(left&&s.visible&&s.T.swim&&s.act>0&&land.height(s.x,s.z)<-.04){
+      this.ripple(s.x-Math.sin(s.h)*.27,s.z-Math.cos(s.h)*.27,.42,1.05);left--;
     }
   }
   splash(x, z, k = 1) { this.burst(Math.round(16 * k), (i, a, r) => ({ x, y: 0.05, z, vx: Math.cos(a) * r * 2.2 * k, vz: Math.sin(a) * r * 2.2 * k, vy: 2 + r * 3 * k, g: -9, life: 0.8, s0: 0.07 * k, s1: 0.02, c: [0.85, 0.95, 1], kind: 2 })); this.burst(6, (i, a) => ({ x, y: 0.05, z, vx: Math.cos(a) * 0.9 * k, vz: Math.sin(a) * 0.9 * k, life: 1.1, s0: 0.3 * k, s1: 0.9 * k, a: 0.5, c: [0.95, 1, 1] })); }
@@ -232,8 +231,8 @@ export class Wonders {
     // steam on the spring, dust devils in the heat, rain where you asked for it
     const sp = w.marks.find((q) => q.k === 'spring'); if (sp && near && Math.hypot(sp.x - focus.x, sp.z - focus.z) < 30) { const y = L.height(sp.x, sp.z) + 0.2; if (Math.random() < dt * 9) { const a = Math.random() * TAU, R = Math.random() * 1.2; this.add({ x: sp.x + Math.cos(a) * R, y, z: sp.z + Math.sin(a) * R, vy: 0.55, vx: 0.12, life: 3, s0: 0.35, s1: 1.1, a: 0.24, c: [1, 1, 1] }); } }
     if (near && zone === 3 && (w.weather.kind === 'heat' || w.weather.kind === 'wind') && !this.dev && Math.random() < dt * 0.12) { const a = Math.random() * TAU; this.dev = { x: focus.x + Math.cos(a) * 11, z: focus.z + Math.sin(a) * 11, a: a + 2.6, t: 0 }; } const D = this.dev; if (D) { D.t += dt; D.a += Math.sin(D.t) * dt * 0.7; D.x += Math.cos(D.a) * dt * 1.6; D.z += Math.sin(D.a) * dt * 1.6; const g = Math.max(0, L.height(D.x, D.z)); for (let i = 0; i < 3; i++) { const y = Math.random() ** 0.7 * 4.2, a = D.t * 9 + y * 2 + i * 2.1, R = 0.18 + y * 0.24; this.add({ x: D.x + Math.cos(a) * R, y: g + y, z: D.z + Math.sin(a) * R, vx: -Math.sin(a) * 2.4, vz: Math.cos(a) * 2.4, vy: 0.9, life: 0.55, s0: 0.16, s1: 0.5, a: 0.34, c: [0.95, 0.76, 0.5] }); } this.now.devil = 1; if (D.t > 15 || L.zoneOf(D.x, D.z) !== 3) this.dev = null; }
-    for (const c of w.clouds) { const g = Math.max(0, L.height(c.x, c.z)), k = Math.min(1, c.left / 1.5) * Math.min(1, (9 - c.left) / 0.6 + 0.1); if (Math.random() < dt * 14) { const a = Math.random() * TAU, R = Math.sqrt(Math.random()) * 5.2; this.add({ x: c.x + Math.cos(a) * R, y: g + 4.1 + Math.random() * 0.6, z: c.z + Math.sin(a) * R, vx: 0.15, life: 2.2, s0: 1.3, s1: 2.1, a: 0.62 * k, c: [0.82, 0.88, 0.98] }); } for (let i = 0; i < 3; i++) if (Math.random() < k) { const a = Math.random() * TAU, R = Math.sqrt(Math.random()) * 6.5; this.add({ x: c.x + Math.cos(a) * R, y: g + 4, z: c.z + Math.sin(a) * R, vy: -13, life: 0.31, s0: 0.42, s1: 0.42, a: 0.8, kind: 4 }); } }
-    let j = 0; for (let i = 0; i < this.parts.length; i++) { const p = this.parts[i]; p.t += dt; if (p.t >= p.life) continue; p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; const k = p.t / p.life; this.pa.setXYZW(j, p.x, p.y, p.z, lerp(p.s0, p.s1, k)); this.pb.setXYZW(j, p.c[0], p.c[1], p.c[2], p.kind + clamp(p.a * Math.min(1, k * 6) * (1 - k), 0, 0.99)); this.parts[j++] = p; } this.parts.length = j; this.pg.instanceCount = j; this.pm.visible = j > 0; this.pa.needsUpdate = this.pb.needsUpdate = true;
+    this.localRain.update(w,focus,dist,calm,light);
+    let j = 0; for (let i = 0; i < this.parts.length; i++) { const p = this.parts[i]; p.t += dt; if (p.t >= p.life) continue; p.vy += p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; const k = p.t / p.life; this.pa.setXYZW(j, p.x, p.y, p.z, lerp(p.s0, p.s1, k)); this.pb.setXYZW(j, p.c[0], p.c[1], p.c[2], p.kind + clamp(p.a * Math.min(1, k * 6) * (1 - k), 0, 0.99)); this.parts[j++] = p; } this.parts.length = j; this.pg.instanceCount = j; this.pm.visible = j > 0; if(j>0)for(const a of [this.pa,this.pb]){a.clearUpdateRanges();a.addUpdateRange(0,j*4);a.needsUpdate=true;}
   }
 }
 export { LITTLE };

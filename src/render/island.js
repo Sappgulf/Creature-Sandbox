@@ -6,8 +6,9 @@ import { HN, GN, SIZE, GS, HALF } from '../sim/land.js';
 
 import { refugeInfluence } from '../sim/items.js';
 
-U.uSnowpack = { value: null }; U.uWeatherLife = { value: 0 }; U.uZone = { value: null }; U.uRefuge = { value: null }; U.uST = { value: 0 }; U.uBrush = { value: new THREE.Vector4(0, 0, 0, 0) }; U.uBrushC = { value: new THREE.Color(1, 1, 1) }; U.uView = { value: 0 }; U.uEye = { value: new THREE.Vector3() };
+U.uLake={value:new THREE.Vector3()}; U.uSnowpack = { value: null }; U.uWeatherLife = { value: 0 }; U.uZone = { value: null }; U.uRefuge = { value: null }; U.uST = { value: 0 }; U.uBrush = { value: new THREE.Vector4(0, 0, 0, 0) }; U.uBrushC = { value: new THREE.Color(1, 1, 1) }; U.uView = { value: 0 }; U.uEye = { value: new THREE.Vector3() };
 
+const clampRain=x=>Math.max(0,Math.min(9,x));
 const FN = (HN - 1) * 2 + 1; // the drawn land is twice as fine as the one the animals walk on
 export const MAPS = /* glsl */ `
 uniform sampler2D uLand, uField, uZone, uTint, uRefuge, uSnowpack; uniform float uWeatherLife, uST, uSpring, uAutumn, uSize;
@@ -59,33 +60,82 @@ void main() {
 
 const VS = /* glsl */ `varying vec3 vP; varying float vD; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xyz; vec4 m = viewMatrix * w; vD = -m.z; gl_Position = projectionMatrix * m; }`;
 const FS = /* glsl */ `${LIGHT}${MAPS}
-varying vec3 vP; varying float vD;
+uniform vec3 uLake; varying vec3 vP; varying float vD;
+float rainRing(vec2 p,float phaseOffset) {
+  vec2 cell=floor(p), q=fract(p)-.5;
+  float seed=fract(dot(cell,vec2(.1031,.2379))+fract(cell.x*cell.y*.0131));
+  q-=vec2(fract(seed*7.13)-.5,fract(seed*3.71)-.5)*.28;
+  float age=fract(uTime*1.42+seed+phaseOffset), radius=.04+age*.39;
+  return (1.-smoothstep(.018,.052,abs(length(q)-radius)))*(1.-age)*smoothstep(.0,.12,age);
+}
 void main() {
-  vec2 p = vP.xz; float inside = step(max(abs(p.x), abs(p.y)), 63.9), far1 = smoothstep(61.0, 63.9, max(abs(p.x), abs(p.y))), h = mix(inside > 0.5 ? hAt(p) : -5.0, -5.0, far1), d = -h; if (d < -0.12) discard;
-  // Offshore terrain bottoms out at -3. Fade the biome tint and ice before
-  // that plateau so the edge of the height texture never outlines the map.
-  float coast = 1.0 - smoothstep(0.55, 2.92, d);
-  d = mix(5.0, d, coast);
-  vec4 a = texture2D(uNoise, p / 9.0 + vec2(uTime * 0.012, uTime * 0.008)), b = texture2D(uNoise, p / 6.1 - vec2(uTime * 0.01, uTime * 0.015)), c = texture2D(uNoise, p / 2.3 + vec2(-uTime * 0.03, uTime * 0.022)); vec4 f = fieldAt(p); float marsh = zoneAt(p).w * coast;
-  float dist = clamp(vD / 90.0, 0.0, 1.0); vec3 n = normalize(vec3((a.g + b.b - 1.0) * 0.34 + (c.g - 0.5) * 0.2, 1.0 + dist * 2.0, (a.b + b.g - 1.0) * 0.34 + (c.b - 0.5) * 0.2)); vec3 v = normalize(cameraPosition - vP);
-  vec3 sh1 = mix(vec3(0.29, 0.86, 0.79), vec3(0.23, 0.42, 0.33), marsh), dp = mix(vec3(0.045, 0.36, 0.58), vec3(0.08, 0.21, 0.23), marsh); float k = 1.0 - exp(-max(d, 0.0) * mix(0.62, 3.0, marsh)); vec3 col = mix(sh1 * sh1, dp * dp, k);
-  float s = shadeAt(vP, vec3(0.0, 1.0, 0.0), 0.0) * cloudAt(p); vec3 L = col * (uSunC * (0.35 + 0.65 * s) * 0.6 + uSky * 0.85); float fr = 0.03 + 0.97 * pow(1.0 - max(dot(n, v), 0.0), 5.0); fr = max(fr, marsh * (0.42 + 0.35 * pow(1.0 - max(v.y, 0.0), 2.0))); vec3 rf = reflect(-v, n); rf.y = abs(rf.y); vec2 rq = rf.xz / (0.16 + rf.y); float cl = smoothstep(0.46, 0.72, texture2D(uNoise, rq * 0.11 + uTime * 0.0011).a * 0.62 + texture2D(uNoise, rq * 0.32 + uTime * 0.0016).r * 0.38) * smoothstep(0.02, 0.25, rf.y); L = mix(L, mix(mix(uFog * 0.62, uSky * 1.05, smoothstep(0.0, 0.5, rf.y)), uSunC * 0.3 + uSky * 0.6, cl * 0.75) * mix(vec3(1.0), vec3(0.78, 1.08, 1.12), marsh), fr * 0.72);
-  vec3 hv = normalize(uSun + v); float sp = pow(max(dot(n, hv), 0.0), 260.0); L += uSunC * s * sp * 3.0;
-  // Wind pushes broken crests into the shallows. Sheltered marshes stay quiet.
-  float foam = 0.0;
-  if (d < 1.5) {
-    float surf = clamp((uWind - 0.8) * 0.45, 0.0, 1.0) * (1.0 - marsh);
-    float w = d + (a.r - 0.5) * 0.22 + 0.06 * sin(uTime * 0.9 + a.g * 6.0);
-    float phase = w * 10.0 + uTime * 1.55 + b.r * 2.8;
-    float crest = smoothstep(0.68 - surf * 0.18, 1.0, cos(phase));
-    float lace = smoothstep(0.31, 0.67, c.r * 0.7 + b.g * 0.3);
-    foam = 1.0 - smoothstep(0.035, 0.18 + 0.07 * surf, w);
-    foam += crest * lace * (0.68 + surf * 0.3) * (1.0 - smoothstep(0.18, 0.83 + surf * 0.5, d));
-    foam *= 1.0 - marsh * 0.9;
+  vec2 p=vP.xz;
+  float inside=step(max(abs(p.x),abs(p.y)),63.9), edge=smoothstep(61.,63.9,max(abs(p.x),abs(p.y)));
+  float h=mix(inside>.5?hAt(p):-5.,-5.,edge), depth=-h;if(depth<-.12)discard;
+  float coast=1.-smoothstep(.55,2.92,depth), d=mix(5.,depth,coast), marsh=0.,lake=0.;
+  // Offshore water has no biome texture, ice or local terrain shadow.
+  // Skip those samples entirely instead of doing work at the horizon.
+  if(coast>.002){marsh=zoneAt(p).w*coast;lake=1.-smoothstep(uLake.z*.9,uLake.z+2.1,length(p-uLake.xy));}
+  vec4 a=texture2D(uNoise,p/9.+vec2(uTime*.012,uTime*.008));
+  vec4 b=texture2D(uNoise,p/6.1-vec2(uTime*.01,uTime*.015));
+  vec4 c=texture2D(uNoise,p/2.3+vec2(-uTime*.03,uTime*.022));
+  float far=clamp(vD/90.,0.,1.), wind=clamp((uWind-.75)*.55,0.,1.), shelter=max(marsh,lake*.60);
+  float swell=(.09+.13*wind)*(1.-shelter*.65);
+  // Two crossing wave trains and the existing advected noise form coherent crests.
+  float waveLOD=1.-smoothstep(42.,72.,vD),w1=0.,w2=0.;
+  if(waveLOD>.005){w1=sin(dot(p,vec2(.80,.53))*2.1+uTime*1.38+a.r*1.8);w2=sin(dot(p,vec2(-.43,.90))*3.3-uTime*1.72+b.g*1.6);}
+  vec2 slope=vec2((a.g+b.b-1.)*.23+(c.g-.5)*.20,(a.b+b.g-1.)*.23+(c.b-.5)*.20);
+  slope+=swell*(vec2(.80,.53)*w1+vec2(-.43,.90)*w2*.58)*(1.-far*.60)*waveLOD;
+  vec3 n=normalize(vec3(slope.x,1.+far*2.,slope.y)),v=normalize(cameraPosition-vP);
+  vec3 shall=mix(vec3(.29,.81,.75),vec3(.29,.46,.35),marsh),deep=mix(vec3(.055,.32,.52),vec3(.09,.22,.25),marsh);
+  shall=mix(shall,vec3(.31,.70,.68),lake*.35);deep=mix(deep,vec3(.07,.38,.48),lake*.48);
+  float absorb=1.-exp(-max(d,0.)*mix(.74,3.,marsh));vec3 col=mix(shall*shall,deep*deep,absorb);
+  float s=cloudAt(p);
+  if(coast>.002)s*=shadeAt(vP,vec3(0.,1.,0.),.0);
+  vec3 L=col*(uSunC*(.35+.65*s)*.67+uSky*.83);
+  // Thin moving caustic lace reveals depth and seabed in the shallows.
+  if(depth>0. && depth<1.35 && vD<42.){
+    vec2 cp=p*mix(3.8,2.4,marsh)+vec2(a.g,b.r)*1.8;
+    float line=1.-smoothstep(.035,.19,abs(sin(cp.x+sin(cp.y*.91+uTime*.72))*sin(cp.y+sin(cp.x*.71-uTime*.83))));
+    float caustic=line*(1.-smoothstep(.2,1.32,depth))*smoothstep(.02,.16,depth)*(1.-marsh*.8)*smoothstep(.23,.72,a.g*.60+c.r*.40);
+    L+=uSunC*s*caustic*.075*(1.-smoothstep(30.,42.,vD));
   }
-  float al = mix(mix(0.42, 0.16, marsh), 1.0, smoothstep(0.0, mix(1.9, 0.34, marsh), d)); L += marsh * uSunC * 0.1 * smoothstep(0.05, 0.0, abs(d - 0.035 + (c.r - 0.5) * 0.05));
-  float snow = seasonalSnowAt(f,p); float ice = snow * coast * smoothstep(3.4, 1.0, d + (a.r - 0.5) * 2.0) * step(0.3, snow); vec3 ic = mix(vec3(0.72, 0.86, 0.94), vec3(0.95, 0.97, 1.0), smoothstep(0.4, 0.7, a.r)); ic = mix(ic, vec3(0.6, 0.78, 0.9), smoothstep(0.03, 0.0, abs(b.r - 0.5)) * 0.6); L = mix(L, lit(ic * ic, vec3(0.0, 1.0, 0.0), v, vP, 1.0, 0.0, s), ice * 0.93); al = max(al, ice * 0.96); foam *= 1.0 - ice;
-  L = mix(L, (uSunC * (0.3 + 0.7 * s) * 0.5 + uSky) * 0.86, clamp(foam, 0.0, 1.0) * 0.85); al = max(al, clamp(foam, 0.0, 1.0) * 0.9); gl_FragColor = vec4(haze(L, vP, vD), al * smoothstep(-0.12, 0.02, d));
+  float nd=max(dot(n,v),0.),fr=.055+.945*pow(1.-nd,5.);
+  fr=max(fr,marsh*(.35+.32*pow(1.-max(v.y,0.),2.)));
+  vec3 rf=reflect(-v,n);rf.y=abs(rf.y);vec2 rq=rf.xz/(.16+rf.y);
+  float cl=smoothstep(.46,.72,texture2D(uNoise,rq*.11+uTime*.0011).a*.62+texture2D(uNoise,rq*.32+uTime*.0016).r*.38)*smoothstep(.02,.25,rf.y);
+  vec3 reflection=mix(mix(uFog*.69,uSky*1.15,smoothstep(.0,.5,rf.y)),uSunC*.28+uSky*.73,cl*.80);
+  L=mix(L,reflection*mix(vec3(1.),vec3(.79,1.07,1.09),marsh),fr*.76);
+  vec3 hv=normalize(uSun+v);float shine=max(dot(n,hv),0.);
+  float glint=pow(shine,90.); L+=uSunC*s*(glint*.19+glint*glint*glint*2.8)*(1.-marsh*.43);
+  L+=uSky*s*smoothstep(.78,1.,w1*.69+w2*.31)*smoothstep(.46,.75,b.g)*(.018+.027*wind)*waveLOD;
+  // Waves dissolve into a broken, delicate edge. Inland lakes have lapping
+  // water rather than a uniform strip of ocean surf.
+  float foam=0.;
+  if(depth<1.4 && coast>.002){
+    float surf=wind*(1.-shelter);
+    float w=depth+(a.r-.5)*.09+.035*sin(uTime*1.1+a.g*8.);
+    float crest=smoothstep(.72-surf*.18,1.,cos(w*14.+uTime*1.82+b.r*3.8));
+    float lace=smoothstep(.34,.69,c.r*.68+b.g*.32);
+    foam=(1.-smoothstep(.015,.075+.05*surf,w))*(.22+.62*lace);
+    foam+=crest*lace*(.34+surf*.53)*(1.-smoothstep(.12,.74+surf*.4,depth));
+    foam*=1.-marsh*.92;foam*=1.-lake*.86;
+  }
+  // Rain rings cover every visible water surface, not just a random camera patch.
+  if(uRain>.01 && vD<65.){
+    float rip=(rainRing(p*3.2,.0)+rainRing(p*2.1+8.3,.37)*.48)*uRain*(1.-smoothstep(29.,65.,vD));
+    L+=uSky*rip*.24;L*=1.-rip*.04;
+  }
+  float al=mix(mix(.29,.17,marsh),1.,smoothstep(.0,mix(1.7,.39,marsh),d));
+  float ice=0.;
+  if(coast>.002){
+    float snow=seasonalSnowAt(fieldAt(p),p);ice=snow*coast*smoothstep(3.4,1.,d+(a.r-.5)*2.)*step(.3,snow);
+    if(ice>.002){vec3 ic=mix(vec3(.72,.86,.94),vec3(.95,.97,1.),smoothstep(.4,.7,a.r));ic=mix(ic,vec3(.6,.78,.9),smoothstep(.03,.0,abs(b.r-.5))*.6);
+      L=mix(L,lit(ic*ic,vec3(0.,1.,0.),v,vP,1.,0.,s),ice*.93);al=max(al,ice*.96);}
+  }
+  foam*=1.-ice;L=mix(L,(uSunC*(.3+.7*s)*.5+uSky)*.86,clamp(foam,0.,1.)*.78);
+  al=max(al,clamp(foam,0.,1.)*.84);
+  gl_FragColor=vec4(haze(L,vP,vD),al*smoothstep(-.12,.025,depth));
 }`;
 
 /** One tuft repeated many times around the point you look at. */
@@ -122,7 +172,7 @@ export class Island {
     this.bounds = Array.from({ length: 256 }, () => new THREE.Box3());
     this.dry = new Uint32Array((FN + 1) ** 2);
     this.sp = new THREE.Sphere(); this.scene = scene; const half = new Uint16Array(FN * FN); this.half = half; this.fine = new Float32Array(FN * FN); this.tmp = new Float32Array(FN * FN); const tex = (d, n, f, t) => { const x = new THREE.DataTexture(d, n, n, f, t); x.minFilter = x.magFilter = THREE.LinearFilter; x.needsUpdate = true; return x; };
-    U.uLand.value = tex(half, FN, THREE.RedFormat, THREE.HalfFloatType); this.snowpack = new Uint8Array(GN*GN); U.uSnowpack.value = tex(this.snowpack, GN, THREE.RedFormat, THREE.UnsignedByteType); this.field = new Uint8Array(GN * GN * 4); U.uField.value = tex(this.field, GN, THREE.RGBAFormat, THREE.UnsignedByteType); this.refuge = new Uint8Array(GN * GN).fill(128); U.uRefuge.value = tex(this.refuge, GN, THREE.RedFormat, THREE.UnsignedByteType); this.zone = new Uint8Array(GN * GN * 4); U.uZone.value = tex(this.zone, GN, THREE.RGBAFormat, THREE.UnsignedByteType);
+    U.uLand.value = tex(half, FN, THREE.RedFormat, THREE.HalfFloatType); this.rainPatch=new Uint8Array(GN*GN); U.uRainPatch.value=tex(this.rainPatch,GN,THREE.RedFormat,THREE.UnsignedByteType); this.snowpack = new Uint8Array(GN*GN); U.uSnowpack.value = tex(this.snowpack, GN, THREE.RedFormat, THREE.UnsignedByteType); this.field = new Uint8Array(GN * GN * 4); U.uField.value = tex(this.field, GN, THREE.RGBAFormat, THREE.UnsignedByteType); this.refuge = new Uint8Array(GN * GN).fill(128); U.uRefuge.value = tex(this.refuge, GN, THREE.RedFormat, THREE.UnsignedByteType); this.zone = new Uint8Array(GN * GN * 4); U.uZone.value = tex(this.zone, GN, THREE.RGBAFormat, THREE.UnsignedByteType);
     const g = new THREE.InstancedBufferGeometry(), pl = new THREE.PlaneGeometry(TILE, TILE, 16, 16).rotateX(-Math.PI / 2); g.setAttribute('position', pl.attributes.position); g.setIndex(pl.index); this.tiles = new THREE.InstancedBufferAttribute(new Float32Array(512), 2); this.tiles.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iT', this.tiles); this.ground = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: U, vertexShader: VT, fragmentShader: FT })); this.ground.frustumCulled = false; scene.add(this.ground);
     this.sea = new THREE.Mesh(new THREE.CircleGeometry(700, 64).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms: U, vertexShader: VS, fragmentShader: FS, transparent: true, depthWrite: false })); this.sea.renderOrder = 5; scene.add(this.sea); this.version = -1; this.setGrass(100);
   }
@@ -171,7 +221,8 @@ export class Island {
     if (far) { this.farPatch.addUpdateRange(0, far * 3); this.farPatch.needsUpdate = true; }
     this.farGrass.geometry.instanceCount = far;
   }
-  sync(land, st, snap = false, items = []) {
+  sync(land, st, snap = false, items = [], clouds=[]) {
+    U.uLake.value.set(...land.lake); this.syncRain(clouds);
     if (land.version !== this.version || snap) { this.version = land.version; this.smooth(land.h); this.indexTerrain(); U.uLand.value.needsUpdate = true; for (let k = 0; k < GN * GN; k++) for (let q = 0; q < 4; q++) this.zone[k * 4 + q] = land.zone[k * 5 + q + 1] * 255; U.uZone.value.needsUpdate = true; }
     const F = this.field, m = snap ? 1 : 0.25;
     // The climate lens samples the same actual refuge influence as the
@@ -220,6 +271,26 @@ export class Island {
     U.uField.value.needsUpdate = true; U.uST.value = st;
   }
   // Rebuild alongside the height texture, including after sculpting or loading.
+  syncRain(clouds){
+    // Rasterize only the affected disk cells. No per-fragment cloud list.
+    if(!clouds.length && !this.rainActive){U.uLocalRain.value=0;return;}
+    // During the steady part of a shower and while paused, neither geometry
+    // nor the raster changes. Avoid clearing and uploading identical bytes.
+    const key=clouds.map(c=>[c.x,c.z,c.r,Math.round(Math.min(1,.7+clampRain(9-c.left)*1.1)*Math.min(1,c.left/.7)*255)].join(',')).join('|');
+    if(key===this.rainKey)return;
+    this.rainKey=key;
+    const F=this.rainPatch;F.fill(0);
+    for(const c of clouds){
+      const age=clampRain(9-c.left),a=Math.min(1,.7+age*1.1)*Math.min(1,c.left/.7),R=c.r;
+      for(let z=Math.max(0,Math.floor((c.z+HALF-R)/GS));z<=Math.min(GN-1,Math.floor((c.z+HALF+R)/GS));z++)
+        for(let x=Math.max(0,Math.floor((c.x+HALF-R)/GS));x<=Math.min(GN-1,Math.floor((c.x+HALF+R)/GS));x++){
+          const d=Math.hypot(x*GS-HALF+1-c.x,z*GS-HALF+1-c.z)/R;
+          if(d>=1)continue;const power=a*Math.min(1,(1-d)*2.8),k=z*GN+x;
+          F[k]=Math.max(F[k],Math.round(power*255));
+        }
+    }
+    this.rainActive=clouds.length>0;U.uLocalRain.value=+this.rainActive;U.uRainPatch.value.needsUpdate=true;
+  }
   indexTerrain() {
     this.viewLand = null;
     const H = this.fine, D = this.dry, stride = FN + 1;

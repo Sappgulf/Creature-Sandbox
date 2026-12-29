@@ -123,6 +123,19 @@ export class Scenery {
   }
   /** Tall things between you and what you look at fade out, all at once, and come back the same way. */
   veil(q, x, y, z) { const e = this.eye, f = this.aim, ax = f.x - e.x, ay = f.y - e.y, az = f.z - e.z, dl = Math.hypot(ax, ay, az) || 1, qx = x - e.x, qy = y - e.y, qz = z - e.z, al = (qx * ax + qy * ay + qz * az) / dl, d2 = qx * qx + qy * qy + qz * qz, r = Math.sqrt(Math.max(0, d2 - al * al)), R = (1.7 + dl * 0.06) * (q.veil > 0 ? 1.25 : 1), on = r < R && al > 0 && al < dl - 0.8 || d2 < (q.veil > 0 ? 30 : 20); if (this.snap) q.veil = on ? 0.001 : 0; else if (on !== q.veil > 0) q.veil = on ? this.t : q.veil ? -this.t : 0; return q.veil ?? 0; }
+  // Furnished floors remove only noninteractive scatter. Keep the original
+  // seeds/decoration list so moving the item restores the garden below it.
+  floorScatter(w){
+    if(this.trimBits===this.bits&&this.trimYard===w.yard&&this.trimVersion===w.land.version)return;
+    this.trimBits=this.bits;this.trimYard=w.yard;this.trimVersion=w.land.version;
+    const hide=this.trimScatter=new Set(),size={cottage:[1.84,1.84],rug:[1.45,1.03],bed:[1.1,.98],sunstone:[1.25,1.25],shade:[1.07,1.07],barrel:[.55,.55],bowl:[.57,.57]};
+    const covers=w.props.filter(p=>Object.hasOwn(size,p.k)&&w.land.height(p.x,p.z)>0).map(p=>[p.x,p.z,...size[p.k],Math.cos(p.a),Math.sin(p.a)]);
+    if(!covers.length)return;
+    for(let i=0;i<this.bits.length;i++){
+      const b=this.bits[i];if(b[0]==='lily'||b[0]==='rush')continue;
+      for(const [x,z,r0,r1,ca,sa] of covers){const dx=b[1]-x,dz=b[2]-z;if(Math.abs(ca*dx+sa*dz)<=r0&&Math.abs(-sa*dx+ca*dz)<=r1){hide.add(i);break;}}
+    }
+  }
   sync(w, t, focus, dist, eye, clock = 0, snap = false, frustum = null) {
     this.snap = snap;
     this.culling = !!frustum;
@@ -140,8 +153,9 @@ export class Scenery {
     for (const q of w.trees) this.put(q.k, q.x, L.height(q.x, q.z) - 0.05, q.z, q.a, q.s, 1, (q.a * 0.37) % 1, cold(q.x, q.z), q);
     for (const m of w.marks) this.put(m.k, m.x, Math.max(m.k === 'spiral' ? -0.35 : -9, L.height(m.x, m.z)) - 0.04, m.z, m.a, 1, 1, 0.5, m.k === 'spring' ? 0 : cold(m.x, m.z), m.k === 'oldoak' || m.k === 'arch' ? m : null);
     for (const p of w.plants) { const g = p.age < 1 ? p.age * p.age * (3 - 2 * p.age) : 1, pop = p.age < 1 ? 1 + 0.12 * Math.sin(p.age * 9) : 1, s = p.kind === 'tree' ? p.h / 1.98 : p.s; this.put(p.kind === 'tree' ? (p.look ??= FRUIT[L.zoneOf(p.x, p.z)][p.id % FRUIT[L.zoneOf(p.x, p.z)].length]) : p.kind, p.x, p.kind === 'waterleaf' ? 0.035 : L.height(p.x, p.z) - (p.kind === 'reed' ? 0 : 0.03), p.z, p.a, s * (0.08 + 0.92 * g) * pop, Math.min(1, p.food / PLANTS[p.kind].max), (p.a * 0.31) % 1, cold(p.x, p.z), p); }
-    const R = dist * 1.35 + 14;
-    if (dist < 70) for (const b of this.bits) {
+    const R = dist * 1.35 + 14; this.floorScatter(w);
+    if (dist < 70) for (let i=0;i<this.bits.length;i++) {
+      if(this.trimScatter.has(i))continue;const b=this.bits[i];
       const x = b[1], z = b[2];
       if (Math.abs(x - focus.x) > R || Math.abs(z - focus.z) > R) continue;
       const h = L.height(x, z);

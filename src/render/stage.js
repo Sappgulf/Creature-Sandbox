@@ -17,14 +17,14 @@ export class Stage {
     this.t = 10; this.focus = new THREE.Vector3(0, 1, 0); this.dist = 26; this.yaw = 0.5; this.tilt = 0.62; this.want = { x: 0, z: 0, dist: 26, yaw: 0.5, tilt: 0.62 }; this.hoist = 0; this.shake = 0; this.syncAt = 0; this.queue = []; this.sel = 0; this.v3 = new THREE.Vector3(); this.over = []; this.fresh = true; this.q = { px: 1, fur: 2 }; this.shift = [0, 0]; this.off = [0, 0]; this.odd = 0;
   }
   size(w, h, dpr) { this.w = w; this.h = h; this.dpr = dpr; this.gl.setPixelRatio(1); this.gl.setSize(Math.round(w * dpr), Math.round(h * dpr), false); this.post.size(Math.round(w * dpr), Math.round(h * dpr)); this.pxh = Math.round(h * dpr); this.cam.aspect = w / h; this.cam.fov = w < h ? 44 : 32; if (this.off[0] || this.off[1]) this.cam.setViewOffset(w, h, this.off[0], this.off[1], w, h); else this.cam.updateProjectionMatrix(); }
-  reset(world) { this.wildlife = null; this.world = world; this.herd.clear(); this.queue = []; this.flora.blooms = []; this.flora.scatter(world, this.q.bits ?? 1); this.fresh = true; this.island.version = -1; }
+  reset(world) { this.wildlife = null; this.world = world; this.air.reset(world); this.herd.clear(); this.queue = []; this.flora.blooms = []; this.flora.scatter(world, this.q.bits ?? 1); this.fresh = true; this.island.version = -1; }
   /** a: 0..1 between the last two steps; dt: real seconds; rate: how fast time runs. */
   frame(dt, a, rate = 1) {
     const w = this.world; this.t += dt; U.uTime.value = this.t; const still = clamp((rate - 3) / 5), adt = dt * Math.min(rate, 3);
     if (this.fresh) { this.snapCam = true; this.camera(dt); }
     this.syncAt -= dt;
     const sync = this.syncAt <= 0 || this.fresh;
-    if (sync) { this.syncAt = 0.2; this.island.sync(w.land, w.sT, this.fresh, w.props); }
+    if (sync) { this.syncAt = 0.2; this.island.sync(w.land, w.sT, this.fresh, w.props, w.clouds); }
     this.air.dist = this.dist; { const L = w.land, q = this.fresh ? this.want : this.focus, z = L.zoneAt(q.x, q.z, zs), k = clamp((46 - this.dist) / 24); this.air.zone ??= [0, 0, 0, 0, 0]; for (let i = 0; i < 5; i++) this.air.zone[i] = damp(this.air.zone[i], z[i] * k, this.fresh ? 1e3 : 1.5, dt); } this.air.set(w, this.fresh ? 10 : dt, still); this.camera(dt);
     // bodies: a few new ones each frame so nothing hitches
     this.herd.mesher.take(this.fresh ? 4 : 1); for (const c of w.creatures) { if (!this.herd.all.has(c.id)) this.herd.add(c.id, c.p, (c.id * 0.6180339) % 1); } for (const id of this.herd.all.keys()) if (!w.byId.has(id)) this.herd.remove(id);
@@ -82,7 +82,7 @@ export class Stage {
     }
     if (!look && (c.id === this.sel || this.lookAll) && c.act !== 'graze') look = [cp.x, cp.y, cp.z];
     const v = hyp(c.x - c.px, c.z - c.pz) / 0.1; b.v = damp(b.v ?? v, v, 12, dt); const act = c.act;
-    b.rig.update(dt, { x, y, z, h, speed: c.held ? 0 : b.v, act, elapsed: c.at, grow, pop: b.pop, lift, slopeP: b.sp, slopeR: b.sr, swim: b.swim > 0.4, cold: c.cold ?? 0, hot: c.hot ?? 0, look, curious,
+    b.rig.update(dt, { x, y, z, h, speed: c.held ? 0 : b.v, act, elapsed: c.at, grow, pop: b.pop, lift, slopeP: b.sp, slopeR: b.sr, swim: b.swim > 0.4, swimBlend:b.swim, cold: c.cold ?? 0, hot: c.hot ?? 0, look, curious,
       bowlHeight: G?.bowl ? L.height(G.bowl.x, G.bowl.z) + 0.38 - y : undefined,
       food: act === 'reach' && G?.plant ? [G.plant.x, L.height(G.plant.x, G.plant.z) + G.plant.h, G.plant.z] : null, happy: c.act === 'play' || c.act === 'court', wet: c.wetK, snow: w.weather.kind === 'snow' && !c.weatherCover ? w.weather.k * 0.6 : 0 });
     if (c.id === this.sel || c.id === this.hover) b.rig.rim(1.6, 1.3, 0.7, c.id === this.sel ? 0.75 : 0.55); else b.rig.rim(0, 0, 0, 0);
