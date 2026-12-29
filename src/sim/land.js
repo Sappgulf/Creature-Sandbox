@@ -35,16 +35,25 @@ export class Land {
       this.h[j * HN + i] = h;
     }
     for (let j = 0; j < GN; j++) for (let i = 0; i < GN; i++) { const k = j * GN + i, x = i * GS - HALF + 1, z = j * GS - HALF + 1; zoneAt(x, z, w); for (let q = 0; q < 5; q++) this.zone[k * 5 + q] = w[q]; let we = 0; for (let q = 0; q < 5; q++) we += w[q] * ZWET[q]; this.wet[k] = we; this.warp[k] = 0; }
+    // Biome shares are generated once, never edited. Retain their exact
+    // summed values, while elevation/soil/warp remain live.
+    this.zoneGrass = new Float64Array(GN * GN); this.zoneTemp = new Float64Array(GN * GN);
+    for (let k = 0; k < GN * GN; k++) for (let q = 0; q < 5; q++) {
+      this.zoneGrass[k] += this.zone[k * 5 + q] * ZGRASS[q];
+      this.zoneTemp[k] += this.zone[k * 5 + q] * ZT[q];
+    }
     for (let k = 0; k < GN * GN; k++) this.grass[k] = this.cap(k) * r.range(0.55, 0.95);
     this.version = 0;
   }
   height(x, z) { x = clamp(x + HALF, 0, SIZE - 0.001); z = clamp(z + HALF, 0, SIZE - 0.001); const i = x | 0, j = z | 0, u = x - i, v = z - j, o = j * HN + i, h = this.h; return (h[o] * (1 - u) + h[o + 1] * u) * (1 - v) + (h[o + HN] * (1 - u) + h[o + HN + 1] * u) * v; }
   cell(x, z) { return clamp(Math.floor((z + HALF) / GS), 0, GN - 1) * GN + clamp(Math.floor((x + HALF) / GS), 0, GN - 1); }
   zoneOf(x, z) { const k = this.cell(x, z) * 5; let b = 0; for (let q = 1; q < 5; q++) if (this.zone[k + q] > this.zone[k + b]) b = q; return b; }
+  // Cell centres lie on exact terrain posts. No bilinear interpolation needed.
+  cellHeight(k) { return this.h[(((k / GN) | 0) * GS + 1) * HN + (k % GN) * GS + 1]; }
   /** How much grass a cell can carry. */
-  cap(k) { const x = (k % GN) * GS - HALF + 1, z = Math.floor(k / GN) * GS - HALF + 1, h = this.height(x, z); if (h < 0.16 || h > 7.5) return 0; let s = 0; for (let q = 0; q < 5; q++) s += this.zone[k * 5 + q] * ZGRASS[q]; return clamp(s * (0.45 + 0.75 * this.wet[k]) * smooth(0.1, 0.34, h) * (1 - 0.5 * smooth(4.5, 7.5, h)), 0, 1) * (1 - this.bare[k]); }
+  cap(k) { const h = this.cellHeight(k); if (h < 0.16 || h > 7.5) return 0; return clamp(this.zoneGrass[k] * (0.45 + 0.75 * this.wet[k]) * smooth(0.1, 0.34, h) * (1 - 0.5 * smooth(4.5, 7.5, h)), 0, 1) * (1 - this.bare[k]); }
   /** Climate without the season: -1 bitter cold, +1 scorching. */
-  baseT(k) { let s = 0; for (let q = 0; q < 5; q++) s += this.zone[k * 5 + q] * ZT[q]; const x = (k % GN) * GS - HALF + 1, z = Math.floor(k / GN) * GS - HALF + 1; return s - Math.max(0, this.height(x, z) - 2.2) * 0.05 + this.warp[k]; }
+  baseT(k) { return this.zoneTemp[k] - Math.max(0, this.cellHeight(k) - 2.2) * 0.05 + this.warp[k]; }
   /** Raise or lower the ground in a soft circle. */
   shape(x, z, r, d) { for (let j = Math.max(1, Math.floor(z + HALF - r)); j <= Math.min(HN - 2, Math.ceil(z + HALF + r)); j++) for (let i = Math.max(1, Math.floor(x + HALF - r)); i <= Math.min(HN - 2, Math.ceil(x + HALF + r)); i++) { const q = hyp(i - HALF - x, j - HALF - z) / r; if (q < 1) { const o = j * HN + i, f = (1 - q * q) ** 2; this.h[o] = clamp(this.h[o] + d * f, -4, 9); } } this.version++; }
 }

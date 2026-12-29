@@ -2,13 +2,15 @@
 // simulation keeps, so what you see is what the creatures live on.
 import * as THREE from 'three';
 import { U, LIGHT } from './light.js';
-import { HN, GN, SIZE } from '../sim/land.js';
+import { HN, GN, SIZE, GS, HALF } from '../sim/land.js';
 
-U.uZone = { value: null }; U.uST = { value: 0 }; U.uBrush = { value: new THREE.Vector4(0, 0, 0, 0) }; U.uBrushC = { value: new THREE.Color(1, 1, 1) }; U.uView = { value: 0 }; U.uEye = { value: new THREE.Vector3() };
+import { refugeInfluence } from '../sim/items.js';
+
+U.uZone = { value: null }; U.uRefuge = { value: null }; U.uST = { value: 0 }; U.uBrush = { value: new THREE.Vector4(0, 0, 0, 0) }; U.uBrushC = { value: new THREE.Color(1, 1, 1) }; U.uView = { value: 0 }; U.uEye = { value: new THREE.Vector3() };
 
 const FN = (HN - 1) * 2 + 1; // the drawn land is twice as fine as the one the animals walk on
 export const MAPS = /* glsl */ `
-uniform sampler2D uLand, uField, uZone, uTint; uniform float uST, uSpring, uAutumn, uSize;
+uniform sampler2D uLand, uField, uZone, uTint, uRefuge; uniform float uST, uSpring, uAutumn, uSize;
 float hAt(vec2 p) { return texture2D(uLand, ((p + 64.0) * 2.0 + 0.5) / ${FN}.0).r; }
 vec3 nAt(vec2 p) { float e = 0.8; return normalize(vec3(hAt(p - vec2(e, 0.0)) - hAt(p + vec2(e, 0.0)), 2.0 * e, hAt(p - vec2(0.0, e)) - hAt(p + vec2(0.0, e)))); }
 vec4 fieldAt(vec2 p) { return texture2D(uField, (p + 64.0) / 128.0); }
@@ -48,7 +50,7 @@ void main() {
     L = mix(L, uSky * 0.58 + uSunC * sh * glint, pool * uWet * 0.56);
   }
   if (h < 0.0) { float cs = texture2D(uNoise, p / 5.0 + uTime * 0.02).g * texture2D(uNoise, p / 4.1 - uTime * 0.017).b; L *= 1.0 + smoothstep(0.16, 0.42, cs) * 0.9 * smoothstep(-3.0, -0.2, h) * smoothstep(0.0, -0.25, h); }
-  if (uView > 0.5) { float t = tempAt(f), gr = f.r; vec3 o = uView < 1.5 ? (t < 0.0 ? mix(vec3(0.95, 0.95, 0.9), vec3(0.18, 0.42, 0.92), clamp(-t * 1.5, 0.0, 1.0)) : mix(vec3(0.95, 0.95, 0.9), vec3(0.95, 0.3, 0.12), clamp(t * 1.5, 0.0, 1.0))) : mix(vec3(0.75, 0.4, 0.2), vec3(0.2, 0.8, 0.3), smoothstep(0.02, 0.6, gr)); L = mix(L, o * o * (0.35 + dot(L, vec3(0.5))), 0.72); }
+  if (uView > 0.5) { float t = tempAt(f) + (texture2D(uRefuge, (p + 64.0) / 128.0).r * 255.0 - 128.0) * (0.48 / 127.0), gr = f.r; vec3 o = uView < 1.5 ? (t < 0.0 ? mix(vec3(0.95, 0.95, 0.9), vec3(0.18, 0.42, 0.92), clamp(-t * 1.5, 0.0, 1.0)) : mix(vec3(0.95, 0.95, 0.9), vec3(0.95, 0.3, 0.12), clamp(t * 1.5, 0.0, 1.0))) : mix(vec3(0.75, 0.4, 0.2), vec3(0.2, 0.8, 0.3), smoothstep(0.02, 0.6, gr)); L = mix(L, o * o * (0.35 + dot(L, vec3(0.5))), 0.72); }
   if (uBrush.w > 0.0) { float d = length(p - uBrush.xy), R = uBrush.z; float ring = smoothstep(0.13, 0.03, abs(d - R)) + smoothstep(R, 0.0, d) * 0.16; float dash = step(0.35, fract(atan(p.y - uBrush.y, p.x - uBrush.x) * 5.1 + uTime * 0.35)); L += uBrushC * (smoothstep(0.13, 0.03, abs(d - R)) * dash + smoothstep(R, 0.0, d) * 0.16) * uBrush.w; ring; }
   gl_FragColor = vec4(haze(L, vP, vD), 1.0);
 }`.replace('void main() {', 'float h_(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }\nvoid main() {');
@@ -118,7 +120,7 @@ export class Island {
     this.bounds = Array.from({ length: 256 }, () => new THREE.Box3());
     this.dry = new Uint32Array((FN + 1) ** 2);
     this.sp = new THREE.Sphere(); this.scene = scene; const half = new Uint16Array(FN * FN); this.half = half; this.fine = new Float32Array(FN * FN); this.tmp = new Float32Array(FN * FN); const tex = (d, n, f, t) => { const x = new THREE.DataTexture(d, n, n, f, t); x.minFilter = x.magFilter = THREE.LinearFilter; x.needsUpdate = true; return x; };
-    U.uLand.value = tex(half, FN, THREE.RedFormat, THREE.HalfFloatType); this.field = new Uint8Array(GN * GN * 4); U.uField.value = tex(this.field, GN, THREE.RGBAFormat, THREE.UnsignedByteType); this.zone = new Uint8Array(GN * GN * 4); U.uZone.value = tex(this.zone, GN, THREE.RGBAFormat, THREE.UnsignedByteType);
+    U.uLand.value = tex(half, FN, THREE.RedFormat, THREE.HalfFloatType); this.field = new Uint8Array(GN * GN * 4); U.uField.value = tex(this.field, GN, THREE.RGBAFormat, THREE.UnsignedByteType); this.refuge = new Uint8Array(GN * GN).fill(128); U.uRefuge.value = tex(this.refuge, GN, THREE.RedFormat, THREE.UnsignedByteType); this.zone = new Uint8Array(GN * GN * 4); U.uZone.value = tex(this.zone, GN, THREE.RGBAFormat, THREE.UnsignedByteType);
     const g = new THREE.InstancedBufferGeometry(), pl = new THREE.PlaneGeometry(TILE, TILE, 16, 16).rotateX(-Math.PI / 2); g.setAttribute('position', pl.attributes.position); g.setIndex(pl.index); this.tiles = new THREE.InstancedBufferAttribute(new Float32Array(512), 2); this.tiles.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iT', this.tiles); this.ground = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: U, vertexShader: VT, fragmentShader: FT })); this.ground.frustumCulled = false; scene.add(this.ground);
     this.sea = new THREE.Mesh(new THREE.CircleGeometry(700, 64).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms: U, vertexShader: VS, fragmentShader: FS, transparent: true, depthWrite: false })); this.sea.renderOrder = 5; scene.add(this.sea); this.version = -1; this.setGrass(100);
   }
@@ -170,6 +172,31 @@ export class Island {
   sync(land, st, snap = false, items = []) {
     if (land.version !== this.version || snap) { this.version = land.version; this.smooth(land.h); this.indexTerrain(); U.uLand.value.needsUpdate = true; for (let k = 0; k < GN * GN; k++) for (let q = 0; q < 4; q++) this.zone[k * 4 + q] = land.zone[k * 5 + q + 1] * 255; U.uZone.value.needsUpdate = true; }
     const F = this.field, m = snap ? 1 : 0.25;
+    // The climate lens samples the same actual refuge influence as the
+    // animals. Touch only nearby cells, not every station for every cell.
+    let warmth, shade;
+    if (items.some(p => p.k === 'sunstone' || p.k === 'shade')) {
+      warmth = (this.refugeWarm ??= new Float64Array(GN * GN)); shade = (this.refugeShade ??= new Float64Array(GN * GN));
+      warmth.fill(0); shade.fill(0);
+      for (const p of items) {
+        if ((p.k !== 'sunstone' && p.k !== 'shade') || land.height(p.x, p.z) <= 0) continue;
+        const a = p.k === 'sunstone' ? warmth : shade;
+        for (let j = Math.max(0, Math.floor((p.z + HALF - 3) / GS)); j <= Math.min(GN - 1, Math.floor((p.z + HALF + 3) / GS)); j++)
+          for (let i = Math.max(0, Math.floor((p.x + HALF - 3) / GS)); i <= Math.min(GN - 1, Math.floor((p.x + HALF + 3) / GS)); i++) {
+            const k = j * GN + i;
+            if (land.cellHeight(k) > 0) a[k] = Math.max(a[k], refugeInfluence(p, i * GS - HALF + 1, j * GS - HALF + 1));
+          }
+      }
+    }
+    if (warmth || this.refugeActive) {
+      let changed = false;
+      for (let k = 0; k < GN * GN; k++) {
+        const v = warmth ? Math.round(128 + (warmth[k] - shade[k]) * 127 / 0.48) : 128;
+        if (this.refuge[k] !== v) { this.refuge[k] = v; changed = true; }
+      }
+      if (changed) U.uRefuge.value.needsUpdate = true;
+      this.refugeActive = !!warmth;
+    }
     for (let k = 0; k < GN * GN; k++) {
       const o = k * 4;
       blendByte(F, o, land.grass[k], m);
@@ -179,7 +206,7 @@ export class Island {
     }
     // Trim the displayed grass only. The simulation still owns forage levels.
     for (const p of items) {
-      if (p.k !== 'cottage' && p.k !== 'bed' && p.k !== 'rug') continue;
+      if (p.k !== 'cottage' && p.k !== 'bed' && p.k !== 'rug' && p.k !== 'shade' && p.k !== 'sunstone') continue;
       const r = p.k === 'cottage' ? 3 : 2;
       for (let x = -r; x <= r; x += 2) for (let z = -r; z <= r; z += 2) {
         F[land.cell(p.x + x, p.z + z) * 4] = 0;

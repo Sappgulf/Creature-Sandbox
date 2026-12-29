@@ -5,6 +5,7 @@ import { World } from '../src/sim/world.js';
 import { pack, unpack } from '../src/sim/save.js';
 import { Island } from '../src/render/island.js';
 import { careProjects, stationRows } from '../src/sim/care.js';
+import { indexItems } from '../src/sim/items.js';
 
 function garden() {
   const w = new World({ seed: 4243, bare: true, families: [['meadow', 1, [0, 0]]] });
@@ -224,4 +225,40 @@ test('a shared table completes on five distinct animals, never repeated meals fr
     assert.equal(careProjects(w)[0].count, Math.min(5, i + 1));
   }
   assert.deepEqual(careProjects(unpack(pack(w))), careProjects(w));
+});
+
+test('functional climate refuges help actual animals and cannot stack or remain active underwater', () => {
+  const { w, c, place } = garden();
+  const ambient = w.temp(0, 0);
+  assert.ok(place('sunstone', 0, 0).ok);
+  const warm = w.temp(0, 0); assert.ok(warm - ambient > 0.25);
+  assert.ok(place('sunstone', 0.9, 0).ok); assert.equal(w.temp(0, 0), warm);
+  assert.ok(place('shade', 6, 0).ok); assert.ok(w.temp(6, 0) < w.ambient(6, 0) - 0.25);
+  const copy = unpack(pack(w)); assert.equal(copy.temp(0, 0), warm);
+  w.land.shape(0, 0, 3, -3); w.yard = indexItems(w.props, w.land);
+  assert.equal(w.temp(0, 0), w.ambient(0, 0));
+});
+
+test('temperature-stressed grazers seek and reach a placed refuge and record actual relief', () => {
+  const { w, c, place } = garden();
+  w.land.warp.fill(0.75); w.weather = { kind: 'heat', k: 1, left: 200 };
+  Object.assign(c, { x: -4, z: 0, px: -4, pz: 0, energy: 0.9, sleepy: 0, cool: 100, hot: 0.9, h: Math.PI / 2 });
+  assert.ok(place('shade', 0, 0).ok);
+  w.decide(c, true);
+  assert.equal(c.why, 'seeking the shade canopy');
+  const before = w.comfort(c, w.temp(c.x, c.z))[1];
+  for (let i = 0; i < 100 && !careProjects(w)[3].count; i++) w.step();
+  assert.ok(careProjects(w)[3].count > 0, c.why);
+  assert.ok(w.comfort(c, w.temp(c.x, c.z))[1] < before);
+});
+
+test('an animal seeking warmth finds the stone but abandons the plan if moved', () => {
+  const { w, c, place } = garden();
+  w.land.warp.fill(-0.75); w.weather = { kind: 'snow', k: 1, left: 200 };
+  Object.assign(c, { x: -4, z: 0, px: -4, pz: 0, energy: 0.9, sleepy: 0, cold: 0.8, hot: 0, h: Math.PI / 2 });
+  assert.ok(place('sunstone', 0, 0).ok);
+  w.decide(c, true); assert.equal(c.why, 'seeking the warming stone');
+  const id = place('move', 0, 0).move;
+  assert.ok(place('move', 20, 0, id).ok);
+  w.act(c, true, 1); assert.equal(c.goal, null); assert.equal(c.act, 'idle');
 });

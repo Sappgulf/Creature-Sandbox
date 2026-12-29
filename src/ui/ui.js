@@ -8,6 +8,7 @@ import { SIGHTS } from '../game/sights.js';
 import { store } from '../game/store.js';
 import { GOALS, WISHES } from '../sim/goals.js';
 import { careProjects, stationRows } from '../sim/care.js';
+import { showAtlas } from './atlas.js';
 import { Q, D, DK, LABEL, NAMES, HUES, hueName, express, founder } from '../sim/genes.js';
 import { GROWN, lineage, KITS, SEASON, YEAR, SEASONS } from '../sim/world.js';
 import { Rng } from '../core/rng.js';
@@ -78,7 +79,7 @@ export class UI {
     E.replaceChildren(); E.classList.remove('won', 'new'); this.mission = null;
     if (!s) { E.hidden = true; return; }
     const title = s.title ?? s.name, ask = typeof s.ask === 'function' ? s.ask(g.j.s) : s.ask;
-    this.mission = { title, ask, icon: s.icon, gift: s.gift, hints: s.hints, text: s.tip ?? '', k: 0 };
+    this.mission = { title, ask, icon: s.icon, gift: s.gift, hints: s.hints, map: s.map, text: s.tip ?? '', k: 0 };
     this.hintN = 0; this.bar = h('i'); this.sub = h('span.mission-pct', null, '0%');
     const label = this.missionLabel = h('span.mission-name', null, title);
     const button = this.missionButton = h('button.mission-chip', { type: 'button', 'aria-haspopup': 'dialog',
@@ -118,6 +119,7 @@ export class UI {
         h('div.meter', { role: 'progressbar', 'aria-label': 'Mission progress', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': percent }, h('i', { style: { width: percent + '%' } })),
         m.gift != null && h('p.small', null, 'Reward: ', m.gift + ' hearts')),
       m.hints?.length && h('div', null, btn('soft', 'info', 'Hint', () => { hint.hidden = false; hint.textContent = m.hints[this.hintN++ % m.hints.length]; }), hint),
+      m.map && btn('soft', 'flag', 'Island Atlas', () => showAtlas(this)),
       h('div.row.mid.mission-actions', null, visible, btn('big', 'play', 'Back to island', () => this.close(), { solid: 1 }))
     ], 'mission-sheet');
   }
@@ -233,7 +235,7 @@ export class UI {
     show(0);
     this.open_('Your herd', choosing ? 'Choose an animal to start your family line.' : 'Visit an animal. Urgent needs come first.', [tabs, list, pages], 'herd');
   }
-  menu() { const g = this.g, it = (ic, t, s, f) => h('button.item', { type: 'button', on: { click: f } }, h('i.ico', null, icon(ic, 22)), h('span', null, h('b', null, t), h('small', null, s))); this.open_(g.mode === 'goal' ? g.goal.name : 'Menu', null, [h('div.items', null, this.mission && it('flag', 'Current mission', this.mission.title + ' · ' + Math.round(this.mission.k * 100) + '%', () => this.missionDetails()), it('book', 'Field guide', 'Traits, sights, wishes and your album', () => this.guide()), g.mode === 'open' && it('house', 'Island care', 'Projects, food portions, beds and gates', () => this.islandCare()), it('chart', 'How the herd is changing', 'Numbers over time, and why', () => this.trends()), it('flag', 'Expeditions', 'Nine small puzzles about how life works', () => this.goals()), g.mode === 'goal' ? it('back', 'Start this one again', 'Same place, same animals', () => { this.close(); g.expedition(g.goal.id); }) : it('temp', g.lens === 1 ? 'Hide warm and cold' : 'Show warm and cold', 'See which places suit which coats', () => { g.lens = g.lens === 1 ? 0 : 1; g.stage.overlay(g.lens); this.close(); }), it('gear', 'Settings', 'Sound, picture and names', () => this.settings()), it('home', 'Back to the title', 'Your island is saved', () => { this.close(); g.title(); }))]); }
+  menu() { const g = this.g, it = (ic, t, s, f) => h('button.item', { type: 'button', on: { click: f } }, h('i.ico', null, icon(ic, 22)), h('span', null, h('b', null, t), h('small', null, s))); this.open_(g.mode === 'goal' ? g.goal.name : 'Menu', null, [h('div.items', null, this.mission && it('flag', 'Current mission', this.mission.title + ' · ' + Math.round(this.mission.k * 100) + '%', () => this.missionDetails()), it('book', 'Field guide', 'Traits, sights, wishes and your album', () => this.guide()), g.mode !== 'goal' && it('flag', 'Island Atlas', 'Visit landmarks, navigate and save views', () => showAtlas(this)), g.mode === 'open' && it('house', 'Island care', 'Projects, food portions, beds and gates', () => this.islandCare()), it('chart', 'How the herd is changing', 'Numbers over time, and why', () => this.trends()), it('flag', 'Expeditions', 'Nine small puzzles about how life works', () => this.goals()), g.mode === 'goal' ? it('back', 'Start this one again', 'Same place, same animals', () => { this.close(); g.expedition(g.goal.id); }) : it('temp', g.lens === 1 ? 'Hide warm and cold' : 'Show warm and cold', 'See which places suit which coats', () => { g.lens = g.lens === 1 ? 0 : 1; g.stage.overlay(g.lens); this.close(); }), it('gear', 'Settings', 'Sound, picture and names', () => this.settings()), it('home', 'Back to the title', 'Your island is saved', () => { this.close(); g.title(); }))]); }
   islandCare() {
     const g = this.g, projects = careProjects(g.w), group = h('div.care-list'), pages = h('div.row.mid');
     let filter = 'all', page = 0;
@@ -242,11 +244,11 @@ export class UI {
     const visit = p => { this.close(); g.pick('hand'); g.visit(p.x, p.z, 9); };
     const draw = () => {
       const rows = stationRows(g.w).filter(p => filter === 'all' || filter === p.key ||
-        filter === 'home' && ['bed', 'cottage', 'ball'].includes(p.key) || filter === 'gate' && p.key === 'fence');
+        filter === 'home' && ['bed', 'cottage', 'ball', 'sunstone', 'shade'].includes(p.key) || filter === 'gate' && p.key === 'fence');
       page = Math.max(0, Math.min(page, Math.ceil(rows.length / 5) - 1));
       Array.from(tabs.children).forEach((b, i) => { b.classList.toggle('on', choices[i][0] === filter); b.setAttribute('aria-pressed', String(choices[i][0] === filter)); });
       fill(group, rows.length ? rows.slice(page * 5, page * 5 + 5).map(p => h('div.care-row', null,
-        h('span.care-station-icon', null, icon(p.key === 'cottage' ? 'house' : p.key, 22)),
+        h('span.care-station-icon', null, icon(({ cottage: 'house', sunstone: 'warm', shade: 'cool' })[p.key] ?? p.key, 22)),
         h('span.care-station-label', null, h('b', null, p.title), h('small', null, p.status)),
         p.key === 'bowl' && p.status !== 'Flooded' && p.status !== 'Full' && btn('soft', null, 'Refill', () => {
           const r = g.w.use('item', p.x, p.z, { action: 'bowl' }); if (!r.ok) { this.toast(r.why); return; }
@@ -261,7 +263,7 @@ export class UI {
     tabs.append(...choices.map(([key, label]) => h('button', { type: 'button', on: { click: () => { filter = key; page = 0; draw(); } } }, label)));
     draw();
     const projectPanel = h('div.care-projects', null, projects.map(p => h('div.care-project', null,
-        h('div.care-project-top', null, icon(p.key, 22), h('b', null, p.title), h('strong', null, p.count === p.goal ? 'Done' : p.count + '/' + p.goal)),
+        h('div.care-project-top', null, icon(p.key === 'climate' ? 'warm' : p.key, 22), h('b', null, p.title), h('strong', null, p.count === p.goal ? 'Done' : p.count + '/' + p.goal)),
         h('p.small', null, p.text),
         h('div.meter', { role: 'progressbar', 'aria-label': p.title, 'aria-valuemin': 0, 'aria-valuemax': p.goal, 'aria-valuenow': p.count }, h('i', { style: { width: p.count / p.goal * 100 + '%' } })))));
     const stationPanel = h('div.care-stations', { hidden: true }, tabs, group, pages);

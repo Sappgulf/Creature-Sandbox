@@ -1,9 +1,9 @@
 // Keep the v3 props array as the single source of truth. Only active items
 // participate in AI queries, so a garden of 96 flowers costs no extra scans.
 export const GARDEN = ['blossom', 'lantern', 'lupine', 'shroom', 'willow', 'rock', 'lily', 'pine'];
-export const HOME = ['cottage', 'bed', 'rug', 'bowl', 'ball', 'fence', 'fenceZ', 'gate'];
+export const HOME = ['cottage', 'bed', 'rug', 'bowl', 'ball', 'sunstone', 'shade', 'fence', 'fenceZ', 'gate'];
 export function indexItems(items, land) {
-  const yard = { fence: [], gate: [], cottage: [], bed: [], ball: [], bowl: [] };
+  const yard = { fence: [], gate: [], cottage: [], bed: [], ball: [], bowl: [], sunstone: [], shade: [] };
   for (const p of items) {
     if (Object.hasOwn(yard, p.k) && land.height(p.x, p.z) >= 0) yard[p.k].push(p);
   }
@@ -142,4 +142,17 @@ export function slide(yard, c, x, z) {
     if (Math.abs(c[t] - p[t]) > 1.67 || Math.abs(end) >= 0.2 && start * end >= 0) continue;
     c[n] = p[n] + Math.sign(start || end || 1) * 0.2;
   }
+}
+
+// Cooling/warming effects are graded by distance, never infinitely stacked.
+// The terrain index is rebuilt when a station is moved, removed or flooded.
+export function refugeInfluence(p, x, z) {
+  const d = (p.x - x) ** 2 + (p.z - z) ** 2;
+  return d < 9 ? 0.48 * (1 - d / 9) : 0;
+}
+export function refugeClimate(yard, x, z) {
+  let warm = 0, cool = 0;
+  for (const p of yard.sunstone) warm = Math.max(warm, refugeInfluence(p, x, z));
+  for (const p of yard.shade) cool = Math.max(cool, refugeInfluence(p, x, z));
+  return warm - cool;
 }

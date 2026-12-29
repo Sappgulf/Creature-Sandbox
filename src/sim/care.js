@@ -3,10 +3,11 @@
 const PROJECTS = [
   ['bowl', 'A shared table', 'Feed five different grazers from fruit bowls.', 5],
   ['bed', 'A cozy home', 'Let three different animals fall asleep in pet beds.', 3],
-  ['ball', 'Play day', 'Watch three different animals actually nudge a ball.', 3]
+  ['ball', 'Play day', 'Watch three different animals actually nudge a ball.', 3],
+  ['climate', 'Any weather', 'Give four different animals real relief from cold or heat at a refuge.', 4]
 ];
 const limits = Object.fromEntries(PROJECTS.map(([key, , , goal]) => [key, goal]));
-const LABELS = { bowl: 'Fruit bowl', bed: 'Pet bed', ball: 'Ball', cottage: 'Cottage', gate: 'Open gate', fence: 'Closed fence' };
+const LABELS = { bowl: 'Fruit bowl', bed: 'Pet bed', ball: 'Ball', cottage: 'Cottage', sunstone: 'Warming stone', shade: 'Shade canopy', gate: 'Open gate', fence: 'Closed fence' };
 
 export function recordCare(w, key, id) {
   if (!w.socialPlay || !limits[key]) return;

@@ -132,8 +132,8 @@ export class Scenery {
       const h = L.height(p.x, p.z);
       if (p.k === 'lily' ? h >= 0 : h < 0) continue;
       this.put(p.k, p.x, p.k === 'lily' ? 0 : h - 0.025, p.z, p.a, GARDEN.includes(p.k) ? 1.15 : 1, p.food ?? 1, (p.id * 0.618) % 1, cold(p.x, p.z), p);
-      if (p.k === 'cottage' && (dist > 10 || (focus.x - p.x) ** 2 + (focus.z - p.z) ** 2 > 16)) {
-        this.put('cottageRoof', p.x, h - 0.025, p.z, p.a, 1, 1, 0, cold(p.x, p.z), p);
+      if ((p.k === 'cottage' || p.k === 'shade') && (dist > 10 || (focus.x - p.x) ** 2 + (focus.z - p.z) ** 2 > 16)) {
+        this.put(p.k === 'shade' ? 'shadeRoof' : 'cottageRoof', p.x, h - 0.025, p.z, p.a, 1, 1, 0, cold(p.x, p.z), p);
       }
     }
     for (const q of w.trees) this.put(q.k, q.x, L.height(q.x, q.z) - 0.05, q.z, q.a, q.s, 1, (q.a * 0.37) % 1, cold(q.x, q.z), q);

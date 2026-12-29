@@ -7,6 +7,8 @@ const items = {
   rug: ['Rug', 'rug', 'A woven mat for a porch or picnic.'],
   bowl: ['Fruit bowl', 'bowl', 'Feeds grazers. Tap the bowl again to refill.'],
   ball: ['Ball', 'ball', 'Well-fed pets chase and nudge the ball.'],
+  sunstone: ['Warming stone', 'warm', 'Gives nearby animals gentle warmth. Place on cold land.'],
+  shade: ['Shade canopy', 'cool', 'A cool refuge from heat. Animals seek it when too hot.'],
   fence: ['Fence ↔', 'fence', 'Tap to snap a rail across the island grid.'],
   fenceZ: ['Fence ↕', 'fenceZ', 'Tap to snap a rail along the other axis.'],
   gate: ['Gate', 'gate', 'Tap a fence to open it. Tap again to close.'],

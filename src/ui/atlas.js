@@ -1,0 +1,118 @@
+// The chart is drawn from the current world, not a stock image. The player's
+// camera can visit any marked region, bookmark or selected point.
+import { h, icon, fill } from './dom.js';
+import { atlasMarks, saveView, removeView } from '../sim/explore.js';
+import { HALF, GN, GS } from '../sim/land.js';
+import { clamp } from '../core/math.js';
+
+const terrainCache = new WeakMap();
+const N = 384, SCALE = N / (HALF * 2), COLORS = [
+  [132, 169, 88], [213, 220, 215], [75, 126, 86], [209, 167, 98], [100, 155, 130]
+];
+const REGION = ['Meadow', 'Highland', 'Forest', 'Dunes', 'Marsh'];
+const toMap = n => (n + HALF) * SCALE;
+const fit = (x, z) => {
+  const l = Math.hypot(x, z), f = l > 54 ? 54 / l : 1;
+  return { x: x * f, z: z * f };
+};
+function terrain(w) {
+  const cached = terrainCache.get(w.land); if (cached?.version === w.land.version) return cached.canvas;
+  const c = document.createElement('canvas'); c.width = c.height = N;
+  const ctx = c.getContext('2d'), pixels = ctx.createImageData(N, N), L = w.land;
+  for (let j = 0, i = 0; j < N; j++) for (let k = 0; k < N; k++, i += 4) {
+    const x = k / SCALE - HALF, z = j / SCALE - HALF, y = L.height(x, z);
+    let color;
+    if (y < 0) {
+      const t = clamp((y + 4) / 4); color = [44 + t * 52, 107 + t * 65, 143 + t * 41];
+      if (y > -0.25) color = [144, 201, 190];
+    } else {
+      const a = clamp((x + HALF - 1) / GS, 0, GN - 1), b = clamp((z + HALF - 1) / GS, 0, GN - 1),
+        i = Math.min(GN - 2, Math.floor(a)), j = Math.min(GN - 2, Math.floor(b)),
+        u = a - i, v = b - j, pos = (j * GN + i) * 5, shares = L.zone, base = [0, 0, 0];
+      for (let q = 0; q < 5; q++) {
+        const m = (shares[pos + q] * (1 - u) + shares[pos + q + 5] * u) * (1 - v) +
+          (shares[pos + q + GN * 5] * (1 - u) + shares[pos + q + (GN + 1) * 5] * u) * v;
+        for (let axis = 0; axis < 3; axis++) base[axis] += COLORS[q][axis] * m;
+      }
+      const t = clamp(y / 8), slope = clamp((L.height(x + 0.6, z + 0.6) - y) * 7, -12, 12),
+        contour = Math.abs(y - Math.round(y)) < 0.025 && y > 1 ? -8 : 0;
+      color = base.map(v => v + t * 22 - slope + contour);
+      if (y < 0.24) color = [216, 200, 147];
+    }
+    pixels.data.set([color[0], color[1], color[2], 255], i);
+  }
+  ctx.putImageData(pixels, 0, 0); terrainCache.set(w.land, { version: w.land.version, canvas: c }); return c;
+}
+const dot = (ctx, x, z, r, color, border = null) => {
+  ctx.beginPath(); ctx.arc(toMap(x), toMap(z), r, 0, Math.PI * 2); ctx.fillStyle = color; ctx.fill();
+  if (border) { ctx.strokeStyle = border; ctx.lineWidth = 1.8; ctx.stroke(); }
+};
+
+export function showAtlas(ui) {
+  const g = ui.g, w = g.w, S = g.stage, base = terrain(w), marks = atlasMarks(w), map = h('canvas.atlas-map', {
+    width: N, height: N, tabIndex: 0, role: 'img',
+    'aria-label': 'Island map. Select a location, or use arrow keys to move the destination and Enter to visit.'
+  });
+  const ctx = map.getContext('2d'), chosen = h('p.atlas-choice', { 'aria-live': 'polite' }), rows = h('div.atlas-list'), views = h('div.atlas-list'), button = (name, fn, props = {}) => h('button.soft', { type: 'button', ...props, on: { click: fn } }, name);
+  let selection = fit(S.focus.x, S.focus.z), chosenMark = null, page = 'marks';
+  const visit = (p, view = false) => {
+    ui.close(); g.pick('hand'); g.select(0); g.visit(p.x, p.z, view ? p.dist : 12);
+    if (view) { S.want.yaw = p.yaw; S.want.tilt = p.tilt; }
+  };
+  const choose = (x, z, mark = null) => { selection = fit(x, z); chosenMark = mark; draw(); };
+  const draw = () => {
+    ctx.drawImage(base, 0, 0);
+    // Gentle coordinate grid; actual landmarks, animals and stations sit on top.
+    ctx.strokeStyle = '#fff4db40'; ctx.lineWidth = 1;
+    for (let q = -48; q <= 48; q += 16) {
+      const k = toMap(q); ctx.beginPath(); ctx.moveTo(k, 0); ctx.lineTo(k, N); ctx.moveTo(0, k); ctx.lineTo(N, k); ctx.stroke();
+    }
+    ctx.font = '700 13px ui-rounded, system-ui'; ctx.textAlign = 'center'; ctx.fillStyle = '#244b45';
+    ctx.fillText('N ↑', N - 24, 20);
+    for (const c of w.creatures) if (c.dying == null) dot(ctx, c.x, c.z, c.p.hunter ? 2.5 : 1.7, c.p.hunter ? '#b44f3f' : '#fff6dc');
+    for (const p of w.props) if (['bowl', 'bed', 'sunstone', 'shade', 'cottage'].includes(p.k)) dot(ctx, p.x, p.z, 3, '#347a83', '#f8efca');
+    for (const p of w.views ?? []) dot(ctx, p.x, p.z, 5, '#8c61a4', '#fdf7e4');
+    for (const m of marks) {
+      dot(ctx, m.x, m.z, 8, m.found ? '#277950' : '#e9bb69', '#fff5dc');
+      ctx.fillStyle = m.found ? '#fff8df' : '#65482c'; ctx.font = '800 12px system-ui'; ctx.fillText(m.found ? '✓' : '?', toMap(m.x), toMap(m.z) + 4);
+    }
+    dot(ctx, S.focus.x, S.focus.z, 5, '#fff', '#315662');
+    ctx.strokeStyle = '#173f51'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(toMap(selection.x), toMap(selection.z), 12, 0, Math.PI * 2); ctx.stroke();
+    const region = w.land.height(selection.x, selection.z) < 0 ? 'Water' : REGION[w.land.zoneOf(selection.x, selection.z)];
+    chosen.textContent = (chosenMark ? (chosenMark.name ?? 'Unexplored · ' + chosenMark.where) : region) + ' · ' + Math.round(selection.x) + ', ' + Math.round(selection.z);
+  };
+  const clickMap = e => {
+    const rect = map.getBoundingClientRect(), x = ((e.clientX - rect.left) / rect.width * 2 - 1) * HALF, z = ((e.clientY - rect.top) / rect.height * 2 - 1) * HALF;
+    const near = marks.find(p => Math.hypot(p.x - x, p.z - z) < 4.2);
+    choose(near?.x ?? x, near?.z ?? z, near ?? null);
+  };
+  map.addEventListener('click', clickMap);
+  map.addEventListener('keydown', e => {
+    const dx = e.key === 'ArrowRight' ? 4 : e.key === 'ArrowLeft' ? -4 : 0, dz = e.key === 'ArrowDown' ? 4 : e.key === 'ArrowUp' ? -4 : 0;
+    if (dx || dz) { e.preventDefault(); e.stopPropagation(); choose(selection.x + dx, selection.z + dz); }
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); visit(selection); }
+  });
+  const markList = () => fill(rows, marks.map(m => h('div.atlas-row', null,
+    h('span.atlas-marker', { class: m.found ? 'found' : '' }, m.found ? '✓' : '?'),
+    h('span.atlas-label', null, h('b', null, m.name ?? 'Unexplored · ' + m.where), h('small', null, m.found ? m.where : 'Visit to discover')),
+    button('Visit', () => visit(m), { 'aria-label': 'Visit ' + (m.name ?? 'unexplored ' + m.where) }))));
+  const redrawViews = () => {
+    fill(views, (w.views ?? []).map(p => h('div.atlas-row', null, h('span.atlas-marker.bookmark', null, icon('flag', 18)), h('span.atlas-label', null, h('b', null, 'Saved view ' + p.id), h('small', null, Math.round(p.x) + ', ' + Math.round(p.z))), button('Visit', () => visit(p, true), { 'aria-label': 'Visit saved view ' + p.id }), button('Remove', () => { removeView(w, p.id); g.save(); redrawViews(); draw(); }, { 'aria-label': 'Remove saved view ' + p.id }))),
+      (w.views ?? []).length < 4 && button('Save current view', () => {
+        if (saveView(w, { x: S.focus.x, z: S.focus.z, dist: S.dist, yaw: S.yaw, tilt: S.tilt })) { g.save(); redrawViews(); draw(); }
+      }), !(w.views ?? []).length && h('p.small', null, 'Save up to four of your own places to return later.'));
+  };
+  const tabs = h('div.tabs', { role: 'group', 'aria-label': 'Atlas pages' });
+  const switchPage = key => {
+    page = key; rows.hidden = key !== 'marks'; views.hidden = key !== 'views';
+    Array.from(tabs.children).forEach((b, i) => { const on = i === +(page === 'views'); b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)); });
+  };
+  tabs.append(h('button', { on: { click: () => switchPage('marks') }, type: 'button' }, 'Landmarks'), h('button', { on: { click: () => switchPage('views') }, type: 'button' }, 'Saved views'));
+  markList(); redrawViews(); switchPage('marks'); draw();
+  ui.open_('Island Atlas', marks.filter(p => p.found).length + ' / ' + marks.length + ' landmarks discovered on this island.', [
+    h('div.atlas-layout', null, h('div.atlas-left', null, map, chosen,
+      h('div.atlas-legend', null, h('span', null, h('i', { style: { background: '#fff6dc' } }), 'Herd'), h('span', null, h('i', { style: { background: '#b44f3f' } }), 'Hunters'), h('span', null, h('i', { style: { background: '#347a83' } }), 'Care'), h('span', null, '? Landmark')),
+      h('button.big', { type: 'button', on: { click: () => visit(selection) } }, icon('flag', 20), h('span', null, 'Visit selected place'))),
+      h('div.atlas-right', null, tabs, rows, views))
+  ], 'wide atlas-sheet');
+}
