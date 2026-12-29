@@ -94,3 +94,11 @@ export const KIN = 0.115;
 const WEIGHT = { size: 1.3, legs: 1.2, neck: 1.2, girth: 0.8, snout: 0.8, ears: 0.7, tail: 0.4, coat: 1, eyes: 0.4, webs: 1, hue: 1.2, shade: 0.5, marks: 0.2, grain: 0.1, horns: 0.3, nerve: 0.2, social: 0.2, diet: 2.4 };
 const WS = Q.map((k) => WEIGHT[k]), WT = WS.reduce((a, b) => a + b, 0);
 export function apart(a, b) { let s = 0; for (let i = 0; i < Q.length; i++) { const d = (a.q[i * 2] + a.q[i * 2 + 1] - b.q[i * 2] - b.q[i * 2 + 1]) / 2; s += WS[i] * d * d; } return Math.sqrt(s / WT); }
+// Positive squared terms can only grow. Leave a conservative margin near
+// the threshold, then use the exact original comparison for boundary pairs.
+export function apartBelow(a,b,limit){
+  if(limit<=0)return false;
+  const threshold=WT*limit*limit+1e-12;let s=0;
+  for(let i=0;i<Q.length;i++){const d=(a.q[i*2]+a.q[i*2+1]-b.q[i*2]-b.q[i*2+1])/2;s+=WS[i]*d*d;if(s>threshold)return false;}
+  return Math.sqrt(s/WT)<limit;
+}

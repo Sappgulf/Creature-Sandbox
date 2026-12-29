@@ -24,7 +24,7 @@ export class Stage {
     if (this.fresh) { this.snapCam = true; this.camera(dt); }
     this.syncAt -= dt;
     const sync = this.syncAt <= 0 || this.fresh;
-    if (sync) { this.syncAt = 0.2; this.island.sync(w.land, w.sT, this.fresh, w.props, w.clouds); }
+    if (sync) { this.syncAt = 0.2; this.island.sync(w.land, w.sT, this.fresh, w.props, w.clouds,w.frontier?.springs); }
     this.air.dist = this.dist; { const L = w.land, q = this.fresh ? this.want : this.focus, z = L.zoneAt(q.x, q.z, zs), k = clamp((46 - this.dist) / 24); this.air.zone ??= [0, 0, 0, 0, 0]; for (let i = 0; i < 5; i++) this.air.zone[i] = damp(this.air.zone[i], z[i] * k, this.fresh ? 1e3 : 1.5, dt); } this.air.set(w, this.fresh ? 10 : dt, still); this.camera(dt);
     // bodies: a few new ones each frame so nothing hitches
     this.herd.mesher.take(this.fresh ? 4 : 1); for (const c of w.creatures) { if (!this.herd.all.has(c.id)) this.herd.add(c.id, c.p, (c.id * 0.6180339) % 1); } for (const id of this.herd.all.keys()) if (!w.byId.has(id)) this.herd.remove(id);
@@ -83,7 +83,7 @@ export class Stage {
     if (!look && (c.id === this.sel || this.lookAll) && c.act !== 'graze') look = [cp.x, cp.y, cp.z];
     const v = hyp(c.x - c.px, c.z - c.pz) / 0.1; b.v = damp(b.v ?? v, v, 12, dt); const act = c.act;
     b.rig.update(dt, { x, y, z, h, speed: c.held ? 0 : b.v, act, elapsed: c.at, grow, pop: b.pop, lift, slopeP: b.sp, slopeR: b.sr, swim: b.swim > 0.4, swimBlend:b.swim, cold: c.cold ?? 0, hot: c.hot ?? 0, look, curious,
-      bowlHeight: G?.bowl ? L.height(G.bowl.x, G.bowl.z) + (G.bowl.k==='trough'?0.43:0.38) - y : G?.pan ? L.height(G.pan.x,G.pan.z)+.19+G.pan.water*.12-y : G?.shoreDrink ? 0-y : undefined,
+      bowlHeight: G?.bowl ? L.height(G.bowl.x, G.bowl.z) + (G.bowl.k==='trough'?0.43:0.38) - y : G?.pan ? L.height(G.pan.x,G.pan.z)+.19+G.pan.water*.12-y : G?.spring ? L.height(G.spring.x,G.spring.z)+(G.spring.landmark?.17:.14)-y : G?.shoreDrink ? 0-y : undefined, naturalWater:!!G?.spring,
       food: act === 'reach' && G?.plant ? [G.plant.x, L.height(G.plant.x, G.plant.z) + G.plant.h, G.plant.z] : null, happy: c.act === 'play' || c.act === 'court', wet: c.wetK, snow: w.weather.kind === 'snow' && !c.weatherCover ? w.weather.k * 0.6 : 0 });
     if (c.id === this.sel || c.id === this.hover) b.rig.rim(1.6, 1.3, 0.7, c.id === this.sel ? 0.75 : 0.55); else b.rig.rim(0, 0, 0, 0);
   }

@@ -8,6 +8,7 @@ import { STEPS, openAt, middle, firstIsland, vista } from './game/journey.js';
 import { byTool } from './game/tools.js';
 import { store } from './game/store.js';
 import { Pace } from './game/pace.js';
+import { IslandClock } from './game/island-clock.js';
 import { Sights } from './game/sights.js';
 import { Sound } from './audio/sound.js';
 import { UI } from './ui/ui.js';
@@ -20,8 +21,8 @@ export class Game {
   constructor(canvas, root) {
     this.canvas = canvas; this.set = { sound: 0.8, music: 0.55, quality: 'auto', names: 'fav', calm: matchMedia('(prefers-reduced-motion: reduce)').matches, ...store.get('settings', {}) };
     this.book = { traits: {}, sights: {}, wishes: {}, stars: {}, ...store.get('book', {}) }; this.sound = new Sound(this.set); this.stage = new Stage(canvas, { worker: () => new Worker(new URL('./art/mesher.worker.js', import.meta.url), { type: 'module' }), onError: (m) => console.error(m) }); this.letters = new Letters(this.stage.herd); this.pace = new Pace(this); this.sights = new Sights(this);
-    this.rate = 1; this.acc = 0; this.sel = 0; this.tool = 'hand'; this.sub = null; this.fav = new Set(); this.hearts = 0; this.mode = 'title'; this.log = []; this.look = [0, 0]; this.fade = 1; this.tiltBy = 0; this.vel = [0, 0]; this.keys = new Set(); this.saveIn = 30; this.ui = new UI(this, root);
-    this.coarse = matchMedia('(pointer: coarse)').matches; this.fit(); this.title(true); this.hands(); const refit = () => { this.refit = true; }; addEventListener('resize', refit); addEventListener('orientationchange', () => setTimeout(refit, 300)); for (const k of ['click', 'touchend']) addEventListener(k, () => this.sound.wake(), { capture: true, passive: true }); for (const k of ['gesturestart', 'gesturechange']) document.addEventListener(k, (e) => e.preventDefault()); canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; this.save(); setTimeout(() => this.ui.lost(), 1200); }); canvas.addEventListener('webglcontextrestored', () => location.reload()); this.stage.warm(); document.addEventListener('visibilitychange', () => { this.sound.pause(document.hidden); if (document.hidden) this.save(); this.last = 0; }); addEventListener('pagehide', () => this.save()); requestAnimationFrame((t) => this.tick(t));
+    this.rate = 1; this.acc = 0; this.islandClock=new IslandClock();this.actualRate=1;this.timeSampled=false;this.timeLimited=false; this.sel = 0; this.tool = 'hand'; this.sub = null; this.fav = new Set(); this.hearts = 0; this.mode = 'title'; this.log = []; this.look = [0, 0]; this.fade = 1; this.tiltBy = 0; this.vel = [0, 0]; this.keys = new Set(); this.saveIn = 30; this.ui = new UI(this, root);
+    this.coarse = matchMedia('(pointer: coarse)').matches; this.fit(); this.title(true); this.hands(); const refit = () => { this.refit = true; }; addEventListener('resize', refit); addEventListener('orientationchange', () => setTimeout(refit, 300)); for (const k of ['click', 'touchend']) addEventListener(k, () => this.sound.wake(), { capture: true, passive: true }); for (const k of ['gesturestart', 'gesturechange']) document.addEventListener(k, (e) => e.preventDefault()); canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.lost = true; this.save(); setTimeout(() => this.ui.lost(), 1200); }); canvas.addEventListener('webglcontextrestored', () => location.reload()); this.stage.warm(); document.addEventListener('visibilitychange', () => { this.sound.pause(document.hidden); if (document.hidden) this.save(); this.last = 0; this.islandClock.reset(); }); addEventListener('pagehide', () => this.save()); requestAnimationFrame((t) => this.tick(t));
   }
   get w() { return this.world; }
   fit() { this.refit = false; const w = innerWidth, h = innerHeight; if (!w || !h) return; this.ui.fit(w, h); this.pace.size(w, h); }
@@ -30,7 +31,7 @@ export class Game {
   open(w, at, dist = 15) {
     // Reapply on load too. Guided worlds keep their seeded pacing.
     this.moving = null; this.tool = 'hand'; this.sub = null; this.stage.overlay(0); w.socialPlay = this.mode === 'open'; if (this.mode === 'open') w.enableWeather();
-    this.run = (this.run ?? 0) + 1; this.rate = 1; this.between = false; this.world = w; w.events.length = 0; this.stage.reset(w); this.sights.reset(w); this.acc = 0; this.select(0); const m = at ?? middle(w); Object.assign(this.stage.want, { x: m.x, z: m.z, dist }); this.tiltBy = 0; this.stage.want.tilt = this.autoTilt(); this.stage.follow = 0; this.stage.snapCam = true; this.found = new Set(); this.log = []; this.seenTraits(); }
+    this.run = (this.run ?? 0) + 1; this.rate = 1; this.islandClock.reset();this.actualRate=1;this.timeSampled=false;this.timeLimited=false;this.was=1; this.between = false; this.world = w; w.events.length = 0; this.stage.reset(w); this.sights.reset(w); this.acc = 0; this.select(0); const m = at ?? middle(w); Object.assign(this.stage.want, { x: m.x, z: m.z, dist }); this.tiltBy = 0; this.stage.want.tilt = this.autoTilt(); this.stage.follow = 0; this.stage.snapCam = true; this.found = new Set(); this.log = []; this.seenTraits(); }
   title(first) {
     if (!first) this.save(); this.mode = 'title'; this.rate = 1; const w = new World({ seed: 4243, families: [['meadow', 9, [-9, 2]], ['stilt', 6, [-13, -2]], ['dune', 3, [-6, -3]], ['reed', 3, [-4, 5]]], wild: false, start: 0.1 }); for (let i = 0; i < 260; i++) w.step(); w.t = 90 * 0.12 + 90; w.season(); w.weather = { kind: 'clear', k: 0, left: 1e9 }; this.goal = null; this.open(w, { x: -9, z: 2 }, 13); this.letters.build(this.pace.level === 'low'); this.stage.want.yaw = 0.6; this.ui.show('title');
   }
@@ -136,7 +137,7 @@ export class Game {
   click(x, y, touch) { if (this.ui.root.classList.contains('bare')) { this.ui.hide(); return; } const S = this.stage; if (this.tool !== 'hand') { const at = S.pick(x, y); if (at) this.use(at.x, at.z); return; } const id = S.touch(x, y, touch ? 24 : 14); if (id) { if (id === this.sel && performance.now() - (this.clickAt ?? 0) < 380) { S.follow = id; S.want.dist = Math.min(S.want.dist, 8); S.want.tilt = this.autoTilt(); this.ui.refresh(); } this.clickAt = performance.now(); this.select(id); return; } if (this.sights.tap(x, y)) return; this.select(0); }
   nextOne(d) { const a = this.w.creatures.filter((c) => c.dying == null).sort((x, y) => x.id - y.id); if (!a.length) return; const i = a.findIndex((c) => c.id === this.sel); this.goTo(a[(i + d + a.length) % a.length].id); }
   pause() { this.speed(this.rate ? 0 : this.was || 1); }
-  speed(r) { if (r === 0) this.was = this.rate; this.rate = r; this.sound.play('tap'); this.ui.refresh(); }
+  speed(r) { if (r === 0 && this.rate>0) this.was = this.rate; if(this.rate!==r){this.islandClock.reset();this.actualRate=r;this.timeSampled=false;this.timeLimited=false;} this.rate = r; this.sound.play('tap'); this.ui.refresh(); }
   photo() { this.snap = (url) => { this.sound.play('shutter'); this.ui.shot(url); }; }
 
   // ------------------------------------------------------------ what happened
@@ -162,7 +163,10 @@ export class Game {
   // ------------------------------------------------------------ time
   tick(now) {
     requestAnimationFrame((t) => this.tick(t)); if (document.hidden || this.lost) return; if (this.coarse && this.last && now - this.last < 10.5) return; if (this.refit) this.fit(); const raw = this.last ? (now - this.last) / 1000 : 1 / 60; this.last = now; const dt = Math.min(raw, 0.1), t0 = performance.now(), S = this.stage, w = this.w; this.pace.beat(raw * 1000);
-    const live = this.ui.modal ? 0 : this.mode === 'title' ? 1 : this.rate; this.acc += dt * live; let n = 0; while (this.acc >= STEP && n < 14 && (n < 2 || performance.now() - t0 < 7)) { w.step(); this.acc -= STEP; n++; } if (this.acc > STEP * 2) this.acc = STEP; if (n && this.mode !== 'title') this.events(); else if (n) w.events.length = 0;
+    const live = this.ui.modal ? 0 : this.mode === 'title' ? 1 : this.rate; let n=0;
+    if(w.frontier){n=this.islandClock.advance(raw,live,()=>w.step());this.acc=live?Math.min(STEP,this.islandClock.debt):STEP;if(live){this.actualRate=this.islandClock.actual;this.timeSampled=this.islandClock.sampled;this.timeLimited=this.islandClock.limited;}}
+    else{this.acc += dt * live; while(this.acc>=STEP&&n<14&&(n<2||performance.now()-t0<7)){w.step();this.acc-=STEP;n++;}if(this.acc>STEP*2)this.acc=STEP;}
+    if (n && this.mode !== 'title') this.events(); else if (n) w.events.length = 0;
     if (this.mode === 'title') this.titleFrame(dt); else this.playFrame(dt, n);
     this.sights.tick(dt, live); const held = this.ui.modal && this.mode !== 'title' && !this.snap && !this.pend; this.skip = held ? (this.skip ?? 0) + 1 : 0; if (this.skip < 20 || this.skip % 4 === 0) S.frame(this.skip < 20 ? dt : dt * 4, clamp(this.acc / STEP), Math.max(live, 0.0001)); if (this.snap) { const f = this.snap; this.snap = null; f(this.grab(960)); } if (this.pend && now > this.pend.at) { const p = this.pend; this.pend = null; this.ui.keepMoment(p, this.grab(400)); } this.ui.port.tick(); this.ui.tick(dt, now); this.air(dt);
   }

@@ -244,7 +244,7 @@ export class Island {
     if (far) { this.farPatch.addUpdateRange(0, far * 3); this.farPatch.needsUpdate = true; }
     this.farGrass.geometry.instanceCount = far;
   }
-  sync(land, st, snap = false, items = [], clouds=[]) {
+  sync(land, st, snap = false, items = [], clouds=[],springs=[]) {
     if(this.resizeLand(land.size))snap=true;const GN=this.gn,HALF=this.mapHalf;
     U.uLake.value.set(...land.lake); this.syncRain(clouds);
     if (land.version !== this.version || snap) { this.version = land.version; this.smooth(land.h); this.indexTerrain(); U.uLand.value.needsUpdate = true; for (let k = 0; k < GN * GN; k++) for (let q = 0; q < 4; q++) this.zone[k * 4 + q] = land.zone[k * 5 + q + 1] * 255; U.uZone.value.needsUpdate = true; }
@@ -292,6 +292,7 @@ export class Island {
         F[land.cell(p.x + x, p.z + z) * 4] = 0;
       }
     }
+    for(const p of springs){if(land.height(p.x,p.z)<=.18)continue;const r=p.landmark?1.65:1.25;for(let j=Math.max(0,Math.floor((p.z+HALF-r)/GS));j<=Math.min(GN-1,Math.floor((p.z+HALF+r)/GS));j++)for(let i=Math.max(0,Math.floor((p.x+HALF-r)/GS));i<=Math.min(GN-1,Math.floor((p.x+HALF+r)/GS));i++){const x=i*GS-HALF+1,z=j*GS-HALF+1;if((x-p.x)**2+(z-p.z)**2<(r+.65)**2)F[(j*GN+i)*4]=0;}}
     U.uField.value.needsUpdate = true; U.uST.value = st;
   }
   // Rebuild alongside the height texture, including after sculpting or loading.

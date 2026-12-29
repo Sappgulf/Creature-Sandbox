@@ -3,12 +3,15 @@
 import { Rng } from '../core/rng.js';
 import { clamp, lerp, smooth, hyp, wrap, TAU } from '../core/math.js';
 import { Land, SIZE, HALF, GN, GS } from './land.js';
-import { founder, child, express, apart, furColor, KIN, D, DK, QI } from './genes.js';
+import { founder, child, express, apart, apartBelow, furColor, KIN, D, DK, QI } from './genes.js';
 import { name } from './names.js';
 import { blocked, editItem, indexItems, nearest, slide, viaGate, refugeClimate } from './items.js';
 import { recordCare } from './care.js';
 import { Story } from './story.js';
 import {newFrontier,campRows,renameCamp,hydration,drinkChoice,drinkAt,trailSpeed,migrationChoice,stepFrontier,safeTrail,recordMigrationTrail,familyFood,lifeEvent} from './frontier-life.js';
+import {makeCalendar,calendarAt,setCalendarPace} from './rhythm.js';
+import {FRONTIER_LIFE,BIRTH_RECOVERY,fertilePartner,readyToCourt,relatedness,breedingPressure,frontierLitter,nightSleepRate,nightSleepAt,nightVision} from './breeding.js';
+import { locateSprings,ecologyRows,springActive } from './springs.js';
 import { weatherSoil, plantWeather, WATER_FOOD, NOVEL_FOOD, nextWetness, weatherChill, shelterAt, needsDryShelter, safeForagePath, novelPreference, stepBarrels, creatureWeather } from './weather.js';
 
 export const STEP = 0.1, DAY = 90, SEASON = 90, YEAR = SEASON * 4, GROWN = 66, LIFE = 430, CROWD = 100, FRONTIER_CROWD = 180;
@@ -57,12 +60,15 @@ export class World {
   constructor(o = {}) {
     this.socialPlay = false;
     this.seed = (o.seed ?? 4243) >>> 0; this.o = o; this.rng = new Rng(this.seed ^ 0x9e3779b9); this.t = 0; this.tick = 0; this.start = o.start ?? 0.04; this.nextId = 1; this.creatures = []; this.plants = []; this.dens = []; this.props = []; this.meat = []; this.clouds = []; this.tree = new Map(); this.events = []; this.used = new Set(); this.byId = new Map(); this.trees = []; this.marks = []; this.calls = [];
-    this.land = new Land(this.seed, o.land); if(this.land.frontier)this.frontier=newFrontier(); this.gridOrigin=this.land.half+16;this.yard = indexItems(this.props, this.land); this.weather = { kind: 'clear', left: 40, k: 0 }; this.count = { born: 0, died: 0, hunted: 0, gen: 0 }; this.story = new Story(this); this.grid = new Map(); this.night = 0; this.fertile = o.fertile ?? 1; this.due = 0; this.kinds = [];
-    if (!o.bare) this.dress(o); this.season(); if (o.weatherLife) this.enableWeather(); this.index();
+    this.land = new Land(this.seed, o.land); if(this.land.frontier){this.frontier=newFrontier();this.frontier.clock=makeCalendar(this.start);} this.gridOrigin=this.land.half+16;this.yard = indexItems(this.props, this.land); this.weather = { kind: 'clear', left: 40, k: 0 }; this.count = { born: 0, died: 0, hunted: 0, gen: 0 }; this.story = new Story(this); this.grid = new Map(); this.night = 0; this.fertile = o.fertile ?? 1; this.due = 0; this.kinds = [];
+    if (!o.bare) this.dress(o); if(this.frontier)this.frontier.springs=o.bare?[]:locateSprings(this); this.season(); if (o.weatherLife) this.enableWeather(); this.index();
     for (const [kit, n, at] of o.families ?? [['meadow', 8], ['stilt', 7], ['frost', 6], ['hunter', 3]]) this.arrive(kit, n, at);
     this.events.length = 0;
   }
   campRows(){return campRows(this);}
+  ecologyRows(){return ecologyRows(this);}
+  calendarAt(t=this.t){return calendarAt(this.frontier?.clock,t,this.start);}
+  setCalendarPace(pace){if(!this.frontier||!setCalendarPace(this.frontier.clock,this.t,pace))return false;this.season();return true;}
   renameCamp(id,name){return renameCamp(this,id,name);}
   // ------------------------------------------------------------ setting up
   dress(o) {
@@ -140,7 +146,7 @@ export class World {
     this.events.push({ t: this.t, type: 'arrive', kit, x, z, n, id: out[0]?.id }); return out;
   }
   make(g, x, z, o = {}) {
-    const p = express(g), id = this.nextId++, r = this.rng, c = { id, name: o.name ?? name(r, this.used), g, p, sex: o.sex ?? r.int(2), x, z, px: x, pz: z, h: o.h ?? r.range(-3, 3), ph: 0, v: 0, age: o.age ?? 0, life: LIFE * r.range(0.86, 1.16) * (1 + 0.1 * p.size), energy: o.energy ?? 0.7, hp: 1, chill: 0, act: 'idle', at: 0, next: r.range(0, 0.6), goal: null, mom: o.mom ?? 0, dad: o.dad ?? 0, gen: o.gen ?? 0, line: o.line ?? id, kids: 0, preg: null, cool: r.range(4, 24), sleepy: 0, fear: 0, spark: 0, held: false, fav: false, swim: false, wetK: 0, ...(this.frontier?{thirst:.18}:{}), target: 0, hurt: '', fed: { grass: 0, bush: 0, tree: 0, root: 0, reed: 0, meat: 0, milk: 0 }, tired: 0, bad: {} };
+    const p = express(g), id = this.nextId++, r = this.rng, c = { id, name: o.name ?? name(r, this.used), g, p, sex: o.sex ?? r.int(2), x, z, px: x, pz: z, h: o.h ?? r.range(-3, 3), ph: 0, v: 0, age: o.age ?? 0, life: (this.frontier?FRONTIER_LIFE:LIFE) * r.range(0.86, 1.16) * (1 + 0.1 * p.size), energy: o.energy ?? 0.7, hp: 1, chill: 0, act: 'idle', at: 0, next: r.range(0, 0.6), goal: null, mom: o.mom ?? 0, dad: o.dad ?? 0, gen: o.gen ?? 0, line: o.line ?? id, kids: 0, preg: null, cool: r.range(4, 24), sleepy: 0, fear: 0, spark: 0, held: false, fav: false, swim: false, wetK: 0, ...(this.frontier?{thirst:.18}:{}), target: 0, hurt: '', fed: { grass: 0, bush: 0, tree: 0, root: 0, reed: 0, meat: 0, milk: 0 }, tired: 0, bad: {} };
     c.ph = c.h; this.used.add(c.name); this.creatures.push(c); this.byId.set(id, c); this.tree.set(id, { id, name: c.name, g, sex: c.sex, mom: c.mom, dad: c.dad, gen: c.gen, born: this.t - c.age, died: null, cause: '', kids: [], log: [], line: c.line, kit: o.kit }); return c;
   }
   note(c, text) { const r = this.tree.get(c.id); if (r) { r.log.push([Math.round(this.t), text]); if (r.log.length > 24) r.log.splice(1, 1); } }
@@ -148,6 +154,7 @@ export class World {
   edge(margin=2){return this.land.half-margin;}
   // ------------------------------------------------------------ time and climate
   season() {
+    if(this.frontier){const c=this.calendarAt();this.calendar=c;this.year=c.year;this.yp=c.yp;this.si=c.si;this.sT=.37*Math.cos(TAU*(c.yp-.375))+(this.o.warmer??0);this.dp=c.dp;this.night=smooth(.62,.74,c.dp)*(1-smooth(.92,1,c.dp));return;}
     const y = ((this.t / YEAR + this.start) % 1 + 1) % 1; this.year = Math.floor(this.t / YEAR + this.start); this.yp = y; this.si = Math.floor(y * 4); this.sT = 0.37 * Math.cos(TAU * (y - 0.375)) + (this.o.warmer ?? 0); const d = (this.t / DAY + 0.12) % 1; this.dp = d; this.night = smooth(0.62, 0.74, d) * (1 - smooth(0.92, 1, d)); }
   enableWeather() {
     this.weatherLife = true;
@@ -211,7 +218,7 @@ export class World {
     }
     // the cost of living
     const move = c.v / 3; let use = (0.0052 + 0.0052 * p.cost) * (grown ? 1 : 0.5 + 0.35 * gk) * (c.act === 'sleep' ? 0.5 : 1) * (1 + move * 0.55) * (1 + cold * 1.7 + hot * 0.7); if (c.swim) use *= 1.5; if (c.preg) use *= 1.25; c.energy = Math.max(0, c.energy - use * dt);
-    c.cool = Math.max(0, c.cool - dt); c.fear = Math.max(0, c.fear - dt * 0.25); c.tired = Math.max(0, c.tired - dt * 0.12); c.sleepy = clamp(c.sleepy + (c.act === 'sleep' ? (nearest(this, 'bed', c, 1.1) ? -0.075 : -0.045) : 0.0065 + 0.02 * this.night) * dt * (grown ? 1 : 1.25)); if (!this.weatherLife) c.wetK = clamp(c.wetK + (c.swim ? 0.2 : this.weather.kind === 'rain' ? 0.02 * this.weather.k : -0.02));
+    c.cool = Math.max(0, c.cool - dt); c.fear = Math.max(0, c.fear - dt * 0.25); c.tired = Math.max(0, c.tired - dt * 0.12); c.sleepy = clamp(c.sleepy + (c.act === 'sleep' ? (nearest(this, 'bed', c, 1.1) ? -0.075 : -0.045) : this.frontier?nightSleepRate(c,this.night):0.0065 + 0.02 * this.night) * dt * (grown ? 1 : 1.25)); if (!this.weatherLife) c.wetK = clamp(c.wetK + (c.swim ? 0.2 : this.weather.kind === 'rain' ? 0.02 * this.weather.k : -0.02));
     if (c.energy <= 0) { c.hp -= dt / 22; c.hurt = 'hunger'; } else if (cold > 0.45) { c.hp -= (dt / 34) * cold; c.hurt = 'cold'; } else if (hot > 0.45) { c.hp -= (dt / 34) * hot; c.hurt = 'heat'; } else c.hp = Math.min(1, c.hp + dt / 30);
     if (c.age > c.life) return this.die(c, 'age'); if (c.hp <= 0) return this.die(c, c.hurt);
     if (c.held) { c.act = 'held'; c.v = 0; c.goal = null; return; }
@@ -244,11 +251,12 @@ export class World {
   }
   decide(c, grown) {
     const p = c.p, r = this.rng, L = this.land;
-    if (c.act === 'court' && c.at < 4.5 || c.act === 'birth' && c.at < 4) return;
+    if (!this.frontier&&c.act === 'court' && c.at < 4.5 || c.act === 'birth' && c.at < 4) return;
     // danger first
     let foe = null, fd = 1e9; if (!p.hunter || !grown) { const R = Math.max(p.sight * (1 - 0.55 * this.night * (1 - p.eyes)), p.hearing); this.around(c.x, c.z, R + 2, (o) => { if (!o.p.hunter || o.age < GROWN || o === c || o.line === c.line || o.id === c.mom || o.act === 'sleep' || o.dying != null) return; const sneak = o.act === 'stalk' ? 0.55 - 0.2 * this.hidden(o) : 1, d = Math.sqrt(near2(o, c)); if (d < R * sneak * (c.act === 'sleep' ? 0.4 : 1) && d < fd) { fd = d; foe = o; } }); }
     if (foe) { const hunting = foe.act === 'stalk' || foe.act === 'chase'; if (fd < 4.2 + (hunting ? 5 : 0) - p.nerve * 2.4) { if (c.act !== 'flee') { this.events.push({ t: this.t, type: 'flee', id: c.id, foe: foe.id }); this.around(c.x, c.z, 5, (o) => { if (!o.p.hunter && o.p.social > 0.35 && o.act !== 'flee') o.next = Math.min(o.next, 0.15); }); } c.fear = 1; return this.go(c, 'flee', { foe: foe.id }, 'running from ' + foe.name); } if (c.act !== 'eat' || hunting) { if (c.energy > 0.3) return this.go(c, 'alert', { foe: foe.id }, 'watching ' + foe.name); } }
     if (c.act === 'flee' && c.at < 2.2) return;
+    if(this.frontier&&c.act==='court'){const q=this.byId.get(c.goal?.id);if(q&&q.act==='court'&&q.goal?.id===c.id&&readyToCourt(this,c,true)&&readyToCourt(this,q,true))return;this.go(c,'idle',null);}
     // out of its depth: make for the nearest beach before anything else
     { const h = L.height(c.x, c.z); if (h < -0.55 && p.swim <= 0.4 || h < -0.8 && c.sleepy > 0.6) { if (c.goal?.shore && c.at < 8) return; const to = this.shore(c); if (to) return this.go(c, 'trot', { x: to[0], z: to[1], near: 0.3, shore: 1 }, 'paddling to shore'); } }
     // Very young stay by their mother for milk.
@@ -288,7 +296,7 @@ export class World {
     }
     // sleep
     if (c.act === 'sleep') { if (c.sleepy > 0.04 && c.energy > 0.14 && !(this.night < 0.3 && c.sleepy < 0.25)) return; }
-    if ((c.sleepy > 0.85 || (this.night > 0.5 && c.sleepy > 0.28)) && c.energy > 0.2) {
+    if ((c.sleepy > 0.85 || (this.night > 0.5 && c.sleepy > (this.frontier?nightSleepAt(c):.28))) && c.energy > 0.2) {
       const home = nearest(this, 'bed', c, 10) ?? nearest(this, 'cottage', c, 12);
       if (home) {
         if (near2(home, c) > 0.81) return this.go(c, 'walk', { x: home.x, z: home.z, near: 0.55 }, 'heading to bed');
@@ -342,7 +350,7 @@ export class World {
       this.go(c, 'idle', null);
     }
     // company
-    if (grown && c.energy > (p.hunter ? 0.5 : 0.66) && c.cool <= 0 && !c.preg && c.age < c.life * 0.86 && this.night < 0.6) { const m = this.mate(c); if (m) { if (near2(m, c) < (1.15 * (m.p.scale + p.scale)) ** 2 * 0.55) { for (const [a, b] of [[c, m], [m, c]]) { this.go(a, 'court', { id: b.id }, 'courting ' + b.name); a.next = 0.5; } return; } if (near2(m, c) < 64) { m.next = Math.min(m.next, 0.3); } return this.go(c, 'walk', { id: m.id, near: 1.0, mate: 1 }, 'following ' + m.name); } }
+    if (grown && c.energy > (p.hunter ? 0.5 : 0.66) && c.cool <= 0 && !c.preg && c.age < c.life * 0.86 && (this.night < 0.6||this.frontier&&p.hunter&&p.eyes>.62)) { const m = this.mate(c); if (m) { if (near2(m, c) < (1.15 * (m.p.scale + p.scale)) ** 2 * 0.55) { for (const [a, b] of [[c, m], [m, c]]) { this.go(a, 'court', { id: b.id }, 'courting ' + b.name); a.next = 0.5; } return; } if (near2(m, c) < 64) { m.next = Math.min(m.next, 0.3); } return this.go(c, 'walk', { id: m.id, near: 1.0, mate: 1 }, 'following ' + m.name); } }
     if (this.socialPlay && grown && this.night < 0.55 && this.greet(c)) return;
     if (this.socialPlay && c.act === 'play' && c.at >= 6) return this.go(c, 'rest', null, 'catching a breath');
     // Answer a nearby play bow on the youngster's own turn, after food and safety.
@@ -409,12 +417,13 @@ export class World {
   seekMeat(c) { let b = null, bd = 22 * 22; for (const m of this.meat) { const d = near2(m, c); if (d < bd && m.food > 0) { bd = d; b = m; } } if (!b) return false; if (bd < (1 + 0.4 * c.p.scale) ** 2) this.go(c, 'eat', { meat: b }, 'eating a kill'); else this.go(c, 'trot', { x: b.x, z: b.z, near: 0.8, meat: b }, 'going to a kill'); return true; }
   seekPrey(c) {
     if (this.seekMeat(c)) return true; const p = c.p; if (c.act === 'chase' && c.tired < 1) return true; if (c.tired > 0.3) { if (c.energy < 0.5 && this.seekFood2(c)) return true; this.go(c, 'rest', null, 'getting breath back'); return true; }
-    let best = null, bs = 0; const R = 7 + p.sight * 1.7; this.around(c.x, c.z, R, (o) => { if (o === c || o.p.hunter || o.dying != null || o.held || c.bad[o.id] > this.t) return; const d = Math.sqrt(near2(o, c)), hid = this.hidden(o), seen = R * (1 - 0.72 * hid); if (d > seen || (this.yard.fence.length && blocked(this.yard, c, o))) return; let den = false; for (const q of this.dens) if (hyp(q.x - o.x, q.z - o.z) < q.r + 0.6) den = true; if (den) return; const g = clamp(o.age / GROWN), s = (1.2 - 0.75 * o.p.guard * g + (g < 0.8 ? 0.2 : 0) + (o.hp < 0.6 ? 0.35 : 0) - o.p.speed * 0.13) / (5 + d); if (s > bs) { bs = s; best = o; } });
+    let best = null, bs = 0; const R = (7 + p.sight * 1.7)*(this.frontier?nightVision(c,this.night):1); this.around(c.x, c.z, R, (o) => { if (o === c || o.p.hunter || o.dying != null || o.held || c.bad[o.id] > this.t) return; const d = Math.sqrt(near2(o, c)), hid = this.hidden(o), seen = R * (1 - 0.72 * hid); if (d > seen || (this.yard.fence.length && blocked(this.yard, c, o))) return; let den = false; for (const q of this.dens) if (hyp(q.x - o.x, q.z - o.z) < q.r + 0.6) den = true; if (den) return; const g = clamp(o.age / GROWN), s = (1.2 - 0.75 * o.p.guard * g + (g < 0.8 ? 0.2 : 0) + (o.hp < 0.6 ? 0.35 : 0) - o.p.speed * 0.13) / (5 + d); if (s > bs) { bs = s; best = o; } });
     if (!best) { if (c.energy < 0.4 && this.seekFood2(c)) return true; const r = this.rng, a = c.h + r.range(-0.8, 0.8), d = r.range(8, 16); this.go(c, 'walk', { x: clamp(c.x + Math.sin(a) * d, -this.edge(8), this.edge(8)), z: clamp(c.z + Math.cos(a) * d, -this.edge(8), this.edge(8)), near: 2 }, 'looking for prey'); return true; }
     const d = Math.sqrt(near2(best, c)); this.go(c, d < 5.2 || best.act === 'flee' ? 'chase' : 'stalk', { prey: best.id }, (d < 5.2 ? 'chasing ' : 'creeping up on ') + best.name); return true;
   }
   seekFood2(c) { return this.rng.chance(0.5) ? this.seekFood(c) : false; }
   mate(c) {
+    if(this.frontier)return this.mateFrontier(c);
     const p = c.p; if (p.hunter && this.creatures.length - this.packs < (this.packs + 1) * 8) return null; // hunters only raise young while there is plenty to eat
        let best = null, bs = 0; const full = this.creatures.length + this.due, limit=this.land.frontier?FRONTIER_CROWD:CROWD, soft=this.land.frontier?124:66, crowd = c.p.hunter ? 0 : Math.max(clamp((full - soft) / (limit - soft)), clamp(((c.kin ?? 0) - 26) / 34)); if (this.rng.next() < crowd ** 0.6 || full >= limit || this.fertile <= 0) return null;
     this.around(c.x, c.z, 24, (o) => { if (o.sex === c.sex || (this.yard.fence.length && blocked(this.yard, c, o)) || o.age < GROWN || o.age > o.life * 0.86 || o.cool > 0 || o.preg || o.energy < 0.5 || o.dying != null || o.held || o.act === 'flee' || o.act === 'sleep' || (o.act === 'court' && o.goal?.id !== c.id)) return; const few = p.hunter ? this.packs < 9 : this.creatures.length < 14; if (!few && (o.mom && (o.mom === c.mom || o.mom === c.id) || c.mom === o.id || o.dad && (o.dad === c.dad || o.dad === c.id) || c.dad === o.id)) return; const a = apart(o.g, c.g);
@@ -425,6 +434,23 @@ export class World {
       if (!cross && a > KIN) return;
       const distance = cross ? Math.min(a, 0.04) : a;
       const s = (0.5 + o.energy + 0.4 * o.p.horns + 0.3 * o.p.tail - distance * 5) / (6 + Math.sqrt(near2(o, c))); if (s > bs) { bs = s; best = o; } }); return best;
+  }
+
+  mateFrontier(c){
+    if(!readyToCourt(this,c)||this.fertile<=0||this.creatures.length+this.due>=FRONTIER_CROWD)return null;
+    const p=c.p,pack=this.packs??this.creatures.filter(o=>o.p.hunter&&o.dying==null).length;
+    if(p.hunter&&this.creatures.length-pack<(pack+1)*8)return null;
+    const pressure=breedingPressure(this,c);
+    if(pressure>0&&this.rng.chance(pressure)){c.cool=6+pressure*11;return null;}
+    let best=null,score=0;const sparse=this.creatures.length-pack<45,range=sparse&&!p.hunter?38:23;
+    this.around(c.x,c.z,range,o=>{
+      if(!fertilePartner(this,c,o)||!readyToCourt(this,o)||o.act==='flee'||o.act==='sleep'||o.act==='court'&&o.goal?.id!==c.id||blocked(this.yard,c,o)||!safeForagePath(this.land,c,o.x,o.z))return;
+      const a=apart(o.g,c.g),cross=this.socialPlay&&!p.hunter&&c.line!==o.line&&near2(c,o)<=(sparse?30**2:10**2);
+      if(!cross&&a>KIN)return;
+      const rel=relatedness(this,c,o),value=(.65+o.energy+.25*o.p.horns+.16*o.p.tail-Math.min(cross?.04:a,a)*4)/(7+Math.sqrt(near2(c,o)))*(rel?.56:c.line!==o.line?1.12:1);
+      if(value>score){score=value;best=o;}
+    });
+    return best;
   }
 
   // ------------------------------------------------------------ doing
@@ -439,7 +465,7 @@ export class World {
       }
     }
     switch (c.act) {
-      case 'walk': case 'trot': { if (!g) break; if(g.migration&&(g._yard!==this.yard||g._landVersion!==L.version)&&!safeTrail(this,c,c,g)||g.waterTarget&&(!this.yard.waterpan?.includes(g.waterTarget)||g.waterTarget.water<=.016||g.panX!==g.waterTarget.x||g.panZ!==g.waterTarget.z)){c.goal=null;c.next=0;c.act='idle';break;} if (g.dryShelter && (!((g.dryShelter.k ? this.yard[g.dryShelter.k] : this.dens)?.includes(g.dryShelter)) || g.x !== g.dryShelter.x || g.z !== g.dryShelter.z)) { c.goal = null; c.next = 0; c.act = 'idle'; break; } if (g.refuge && (!this.yard[g.refuge.k]?.includes(g.refuge) || g.x !== g.refuge.x || g.z !== g.refuge.z)) { c.goal = null; c.next = 0; c.act = 'idle'; break; } if (g.id) { const o = this.byId.get(g.id); if (!o || o.dying != null) { c.goal = null; c.next = 0; break; } tx = o.x; tz = o.z; } else { tx = g.x; tz = g.z; } near = g.near ?? 0.7; want = c.act === 'trot' ? base * 1.02 : walk; if (hyp(tx - c.x, tz - c.z) < near + 0.05) { want = 0; c.next = Math.min(c.next, 0.05); } else if (c.at > 14) { if (g.plant) c.bad[g.plant.id] = this.t + 40; c.next = 0; c.goal = null; } break; }
+      case 'walk': case 'trot': { if (!g) break; if((g.migration||g.springTarget)&&(g._yard!==this.yard||g._landVersion!==L.version)&&!safeTrail(this,c,c,g)||g.springTarget&&!springActive(this,g.springTarget)||g.waterTarget&&(!this.yard.waterpan?.includes(g.waterTarget)||g.waterTarget.water<=.016||g.panX!==g.waterTarget.x||g.panZ!==g.waterTarget.z)){c.goal=null;c.next=0;c.act='idle';break;} if (g.dryShelter && (!((g.dryShelter.k ? this.yard[g.dryShelter.k] : this.dens)?.includes(g.dryShelter)) || g.x !== g.dryShelter.x || g.z !== g.dryShelter.z)) { c.goal = null; c.next = 0; c.act = 'idle'; break; } if (g.refuge && (!this.yard[g.refuge.k]?.includes(g.refuge) || g.x !== g.refuge.x || g.z !== g.refuge.z)) { c.goal = null; c.next = 0; c.act = 'idle'; break; } if (g.id) { const o = this.byId.get(g.id); if (!o || o.dying != null) { c.goal = null; c.next = 0; break; } tx = o.x; tz = o.z; } else { tx = g.x; tz = g.z; } near = g.near ?? 0.7; want = c.act === 'trot' ? base * 1.02 : walk; if (hyp(tx - c.x, tz - c.z) < near + 0.05) { want = 0; c.next = Math.min(c.next, 0.05); } else if (c.at > 14) { if (g.plant) c.bad[g.plant.id] = this.t + 40; c.next = 0; c.goal = null; } break; }
       case 'drink': drinkAt(this,c,dt); break;
       case 'graze': { const k = L.cell(c.x, c.z), sn = this.snow(c.x, c.z) * (1 - p.dig * 0.55), have = L.grass[k] * (1 - 0.8 * sn); if (have > 0.05 && c.at > 0.3) { const e = 0.062 * dt * (0.6 + 0.8 * have) * (0.7 + 0.5 * gk); c.energy = Math.min(1, c.energy + e / (0.55 + 0.45 * p.scale)); L.grass[k] = Math.max(0, L.grass[k] - e * 0.95); c.fed.grass += e; } else if (have <= 0.05) c.next = 0; if (c.at % 2.4 < dt) { want = walk; tx = c.x + Math.sin(c.h + r.range(-1, 1)) * 0.8; tz = c.z + Math.cos(c.h) * 0.8; } if (c.energy >= 0.99) c.next = 0; break; }
       case 'eat': case 'reach': case 'dig': {
@@ -476,7 +502,7 @@ export class World {
         } else this.face(c, other.x, other.z, 2.5 + 2 * p.nerve);
         break;
       }
-      case 'court': { const o = this.byId.get(g?.id); if (!o || o.dying != null || near2(o, c) > 16) { c.act = 'idle'; c.next = 0; break; } this.face(c, o.x, o.z, 5); if (c.at > 4) { const f = c.sex === 0 ? c : o, m = f === c ? o : c; if (!f.preg && f.cool <= 0 && m.cool <= 0) this.pair(f, m); c.act = 'nuzzle'; c.at = 0; c.next = 1.6; o.act = 'nuzzle'; o.at = 0; o.next = 1.6; } break; }
+      case 'court': { const o = this.byId.get(g?.id); if (!o || o.dying != null || near2(o, c) > 16 || this.frontier&&(o.act!=='court'||o.goal?.id!==c.id||!readyToCourt(this,c,true)||!readyToCourt(this,o,true))) { c.act = 'idle'; c.next = 0; break; } this.face(c, o.x, o.z, 5); if (c.at > 4) { const f = c.sex === 0 ? c : o, m = f === c ? o : c; if (!f.preg && f.cool <= 0 && m.cool <= 0 && (!this.frontier||readyToCourt(this,f,true)&&readyToCourt(this,m,true))) this.pair(f, m); c.act = 'nuzzle'; c.at = 0; c.next = 1.6; o.act = 'nuzzle'; o.at = 0; o.next = 1.6; } break; }
       case 'play': {
         if (g?.ball) {
           const ball = g.ball;
@@ -550,9 +576,20 @@ export class World {
     if (blocked(this.yard, c, o)) { c.bad[o.id] = this.t + 10; this.go(c, 'rest', null); return; }
     const g = clamp(o.age / GROWN), odds = clamp(0.72 + 0.5 * c.p.bite - 0.6 * o.p.guard * g - (o.tired < 0.3 ? 0.1 : 0) + (g < 0.7 ? 0.1 : 0), 0.12, 0.92); c.at = 0; if (this.rng.chance(odds)) { this.meat.push({ id: this.nextId++, x: o.x, z: o.z, food: 2.2 + 4.2 * o.p.scale * lerp(0.4, 1, g), left: 1, a: this.rng.next() * TAU }); this.count.hunted++; this.story.caught(o, c); this.die(o, 'hunted', c); c.act = 'eat'; c.goal = { meat: this.meat[this.meat.length - 1] }; c.next = 1.5; }
     else { c.tired = 1; c.bad[o.id] = this.t + 30; c.act = 'rest'; c.next = 3; o.hp = Math.max(0.25, o.hp - 0.3); this.events.push({ t: this.t, type: 'fought', id: o.id, foe: c.id }); this.note(o, 'Fought off ' + c.name); this.story.fled(o, c); } }
-  pair(f, m) { const r = this.rng;let n = 1 + (r.chance(0.55) ? 1 : 0) + (r.chance(0.18 - 0.1 * f.p.size) ? 1 : 0);if(this.land.frontier){n=Math.min(n,this.frontierRoom());if(!n)return;}const kids = []; for (let i = 0; i < n; i++) kids.push(child(r, f.g, m.g, Math.max(f.spark, m.spark),!!this.frontier)); f.spark = m.spark = 0; f.preg = { t: 11 + 4 * f.p.size, kids, dad: m.id }; f.cool = 46 / this.fertile; m.cool = 24 / this.fertile;if(this.frontier){lifeEvent(this,f,'courtship','Courted '+m.name);lifeEvent(this,m,'courtship','Courted '+f.name);} this.events.push({ t: this.t, type: 'pair', id: f.id, dad: m.id }); }
+  pair(f, m) {
+    const r=this.rng;
+    if(this.frontier){
+      if(!fertilePartner(this,f,m)||f.sex!==0||m.sex!==1||f.preg||m.preg||this.fertile<=0)return false;
+      const plan=frontierLitter(this,f,m),n=Math.min(plan.n,this.frontierRoom());if(!n)return false;
+      const kids=[];for(let i=0;i<n;i++)kids.push(child(r,f.g,m.g,Math.max(f.spark,m.spark),true));f.spark=m.spark=0;
+      f.preg={t:plan.gestation,kids,dad:m.id};f.cool=plan.mother;m.cool=plan.father;
+      lifeEvent(this,f,'courtship','Courted '+m.name);lifeEvent(this,m,'courtship','Courted '+f.name);
+      this.events.push({t:this.t,type:'pair',id:f.id,dad:m.id});return true;
+    }
+    let n=1+(r.chance(0.55)?1:0)+(r.chance(0.18-0.1*f.p.size)?1:0);const kids=[];for(let i=0;i<n;i++)kids.push(child(r,f.g,m.g,Math.max(f.spark,m.spark),false));f.spark=m.spark=0;f.preg={t:11+4*f.p.size,kids,dad:m.id};f.cool=46/this.fertile;m.cool=24/this.fertile;this.events.push({t:this.t,type:'pair',id:f.id,dad:m.id});
+  }
   birth(f) {
-    const { kids, dad } = f.preg, d = this.tree.get(dad), out = []; f.preg = null; f.act = 'birth'; f.at = 0; f.next = 3; f.goal = null; f.v = 0;
+    const { kids, dad } = f.preg, d = this.tree.get(dad), out = []; f.preg = null; if(this.frontier)f.cool=Math.max(f.cool,BIRTH_RECOVERY); f.act = 'birth'; f.at = 0; f.next = 3; f.goal = null; f.v = 0;
     const parents = [this.tree.get(f.id)?.kit, d?.kit];
     const kit = parents.every(Boolean) ? [...new Set(parents.join('+').split('+'))].sort().join('+') : undefined;
     for (const k of kids) { const a = this.rng.next() * TAU, c = this.make(k.genome, f.x + Math.cos(a) * 0.7, f.z + Math.sin(a) * 0.7, { mom: f.id, dad, kit, gen: Math.max(f.gen, d?.gen ?? 0) + 1, line: f.line, energy: 0.72 }); out.push(c.id); f.kids++; this.tree.get(f.id)?.kids.push(c.id); d?.kids.push(c.id); const D2 = this.byId.get(dad); if (D2) D2.kids++; this.count.born++; this.count.gen = Math.max(this.count.gen, c.gen); f.energy = Math.max(0.12, f.energy - 0.08); this.story.born(c, k.news, f, d); }
@@ -560,7 +597,7 @@ export class World {
   die(c, cause, by) { if (c.dying != null) return; c.dying = cause === 'hunted' ? 1.2 : 5; c.act = 'die'; c.v = 0; c.goal = null; c.cause = cause; this.count.died++; const r = this.tree.get(c.id); if (r) { r.died = this.t; r.cause = cause; if (by) r.by = by.name; } this.story.died(c, cause); this.events.push({ t: this.t, type: 'death', id: c.id, cause, name: c.name, x: c.x, z: c.z, by: by?.id }); }
 
   /** Which animals could still have young together. Groups that no longer can are different kinds. */
-  sortKinds() { const a = this.creatures.filter((c) => c.dying == null), up = a.map((_, i) => i), root = (i) => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; }; for (let i = 0; i < a.length; i++) for (let j = i + 1; j < a.length; j++) if (root(i) !== root(j) && apart(a[i].g, a[j].g) < KIN * 0.82) up[root(i)] = root(j); const m = new Map(); a.forEach((c, i) => { const k = root(i); m.has(k) ? m.get(k).push(c.id) : m.set(k, [c.id]); }); for (const g of m.values()) for (const id of g) { const c = this.byId.get(id); c.kin = g.length; c.kg = g[0]; } this.kinds = [...m.values()].filter((g) => g.length >= 4).sort((x, y) => y.length - x.length); }
+  sortKinds() { const a = this.creatures.filter((c) => c.dying == null), up = a.map((_, i) => i), root = (i) => { while (up[i] !== i) i = up[i] = up[up[i]]; return i; }; for (let i = 0; i < a.length; i++) for (let j = i + 1; j < a.length; j++) if (root(i) !== root(j) && apartBelow(a[i].g,a[j].g,KIN*.82)) up[root(i)] = root(j); const m = new Map(); a.forEach((c, i) => { const k = root(i); m.has(k) ? m.get(k).push(c.id) : m.set(k, [c.id]); }); for (const g of m.values()) for (const id of g) { const c = this.byId.get(id); c.kin = g.length; c.kg = g[0]; } this.kinds = [...m.values()].filter((g) => g.length >= 4).sort((x, y) => y.length - x.length); }
   prune() { if (this.tree.size < 1500) return; const keep = new Set(); const up = (id, d) => { const r = this.tree.get(id); if (!r || keep.has(id) || d > 12) return; keep.add(id); up(r.mom, d + 1); up(r.dad, d + 1); }; for (const c of this.creatures) up(c.id, 0); for (const [id, r] of this.tree) if (this.tree.size > 1200 && !keep.has(id) && r.died != null && !r.star) this.tree.delete(id); }
 
   /** Everyone descended from one animal, and how many generations down they are. */

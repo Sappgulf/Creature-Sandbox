@@ -52,7 +52,15 @@ export class Rig {
     const headLow = (height = 0.05) => { // bring the muzzle to the ground, or as near as this body can
       const R = Math.hypot(f.tip[1] - f.n0[1], f.tip[2] - f.n0[2]), a0 = Math.atan2(f.tip[1] - f.n0[1], f.tip[2] - f.n0[2]), n0 = f.n0[1] - drop, want = clamp((height - n0) / R, -1, 1), short = Math.max(0, n0 - R * 0.96 - (height - 0.05)); g.neckP = a0 - Math.asin(want) - 0.35 - Math.min(0.5, short * 1.6); g.headP = 0.35; g.chest = 0; g.pitch = Math.min(0.62, short * 1.5); g.neckY = this.turn * 0.3; g.headY = 0; };
     switch (act) {
-      case 'drink': headLow(s.bowlHeight==null?.06:clamp(s.bowlHeight/sc,.03,f.tip[1]-drop));g.mouth=Math.max(0,Math.sin(t*7))*.19;g.neckY=Math.sin(t*2.1)*.038;g.tailY+=Math.sin(t*1.4)*.14;g.mood=.55;break;
+      case 'drink': {
+        headLow(s.bowlHeight==null?.06:clamp(s.bowlHeight/sc,.03,f.tip[1]-drop));
+        const elapsed=s.elapsed??0,hunter=!!p.hunter,lap=Math.max(0,Math.sin(elapsed*(hunter?12:6.2)+this.seed));
+        const swallow=hunter?0:Math.max(0,Math.sin(elapsed*1.9-1.2))**4;
+        g.mouth=lap*(hunter?.30:.16)*(1-swallow*.8);g.neckP-=swallow*.075;g.headP-=swallow*.11;
+        g.neckY=Math.sin(t*2.1)*.038;g.tailY+=Math.sin(t*1.4)*.14;g.mood=.55;
+        if(s.naturalWater){g.earP+=Math.sin(elapsed*(hunter?2.8:1.7))*.10;g.headR=Math.sin(t*1.7)*.035;}
+        break;
+      }
       case 'graze': case 'eat': headLow(s.bowlHeight == null ? 0.05 : clamp(s.bowlHeight / sc, 0.05, f.tip[1] - drop)); g.mouth = Math.max(0, Math.sin(t * 9)) * 0.55; g.neckY = Math.sin(t * 1.1 + this.seed) * (s.bowlHeight == null ? 0.28 : 0.07); g.tailY += Math.sin(t * 2.2) * 0.3; g.mood = 0.7; break;
       case 'dig': headLow(); g.neckP += Math.sin(t * 11) * 0.09; g.headY = Math.sin(t * 11) * 0.2; break;
       case 'reach': { const y = (s.food ? s.food[1] - s.y : p.reach) / sc, top = f.tip[1] - drop, more = y - top; g.neckP = -clamp(more * 0.9 + 0.35, 0.2, 0.95); g.headP = 0.35; g.rear = clamp((more - f.nl * 0.35 - 0.1) * 1.5, 0, 0.85); g.mouth = Math.max(0, Math.sin(t * 9)) * 0.6; g.neckY = Math.sin(t * 1.7) * 0.15; g.headY = 0; break; }
@@ -136,7 +144,7 @@ export class Rig {
       g.pitch=lerp(g.pitch,-.1,swimMix);g.tailY+=Math.sin(t*(4.2+2.0*p.swim)+this.seed*6)*(.15+.34*p.swim)*swimMix; }
     if (s.cold > 0.2) { g.shake = s.cold; g.earP = -0.7; g.tailP = -0.3; g.crouch = Math.max(g.crouch, 0.25); g.mood = Math.min(g.mood, -0.15); }
     if (s.hot > 0.2) { g.mouth = Math.max(g.mouth, 0.35 + 0.25 * Math.sin(t * 13)); g.headP += 0.12; }
-    if (s.look && act !== 'nurse' && act !== 'nuzzle' && act !== 'sleep' && act !== 'die' && act !== 'eat' && act !== 'graze' && act !== 'dig' && act !== 'reach' && act !== 'groom') {
+    if (s.look && act !== 'nurse' && act !== 'nuzzle' && act !== 'sleep' && act !== 'die' && act !== 'eat' && act !== 'graze' && act !== 'drink' && act !== 'dig' && act !== 'reach' && act !== 'groom') {
       const dx = s.look[0] - s.x, dz = s.look[2] - s.z, a = wrap(Math.atan2(dx, dz) - s.h), d = Math.hypot(dx, dz), e = Math.atan2(s.look[1] - (s.y + (f.head[1] - drop) * sc), d); if (Math.abs(a) < 2.3) { const c = clamp(a, -1.5, 1.5); g.neckY = c * 0.5; g.headY = c * 0.42; g.headP = -e * (act === 'tend' || act === 'snuggle' ? 0.28 : 0.7); g.lookX = clamp(a - c * 0.92, -0.5, 0.5) * 1.5; g.lookY = clamp(e, -0.6, 0.6); } }
     if (blinking) g.blink = 1;
     const blend = 1 - Math.exp(-(act === 'play' ? 14 : 7.5) * dt);

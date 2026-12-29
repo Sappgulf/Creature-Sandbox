@@ -2,6 +2,7 @@
 import {clamp} from '../core/math.js';
 import {D,DK,Q} from './genes.js';
 import {blocked,nearest,viaGate} from './items.js';
+import {readSprings,springActive,springRadius,springFlow} from './springs.js';
 import {novelPreference,safeForagePath,NOVEL_FOOD} from './weather.js';
 
 export const ADULT=66, ROUTE_LIMIT=32;
@@ -26,6 +27,7 @@ export const FIELD_NOTES=[
 const NOTES=new Set(FIELD_NOTES.map(n=>n.id));
 export function readFrontier(data,L){
  const result=newFrontier();if(!data||data.v!==1)return result;
+ const springs=readSprings(data.springs,L);if(springs)result.springs=springs;
  for(const [id,q] of Object.entries(data.routes??{}).slice(0,ROUTE_LIMIT)){
   const line=Number(id);if(!Number.isSafeInteger(line)||line<=0||!q||!coord(q.home,L))continue;
   const points=a=>Array.isArray(a)?a.filter(p=>coord(p,L)).slice(0,96).map(rounded):[];
@@ -96,7 +98,7 @@ export function hydration(w,c,dt,weather){
  // Hydration is a soft care need, not a new lethal timer. Damp forage and
  // rain keep remote grazing herds viable without player-built stations.
  const foraging=['graze','eat','reach','dig','nurse'].includes(c.act);
- const change=.0058*(1+Math.max(0,c.hot??0)*1.5)-.005*(rain?1:0)-(foraging?wet*.013:0);
+ const change=.0036*(1+Math.max(0,c.hot??0)*1.5)-.005*(rain?1:0)-(foraging?wet*.014:0);
  c.thirst=clamp((c.thirst??.18)+change*dt);
 }
 function freshBank(w,p){
@@ -114,21 +116,38 @@ function shoreWater(w,c){
  }
  return best;
 }
-function waterApproach(w,c,p){
- if(c.goal?.waterTarget===p&&c.goal.panX===p.x&&c.goal.panZ===p.z&&safeTrail(w,c,c,c.goal))return {x:c.goal.x,z:c.goal.z};
+function waterApproach(w,c,p,radius=.9){
+ if((c.goal?.waterTarget===p||c.goal?.springTarget===p&&!c.goal.springRoute)&&c.goal.panX===p.x&&c.goal.panZ===p.z&&safeTrail(w,c,c,c.goal))return {x:c.goal.x,z:c.goal.z};
  let best={x:p.x,z:p.z},score=Infinity;
  const others=[];w.around(p.x,p.z,3,q=>{if(q!==c&&!q.held&&q.dying==null)others.push(q);});
  for(let j=0;j<8;j++){
-  const a=j*Math.PI/4+(c.id%3)*.07,q={x:p.x+Math.sin(a)*.9,z:p.z+Math.cos(a)*.9};
+  const a=j*Math.PI/4+(c.id%3)*.07,q={x:p.x+Math.sin(a)*radius,z:p.z+Math.cos(a)*radius};
   if(!safeTrail(w,c,c,q))continue;
   let n=dist(c,q);
-  for(const o of others){const oGoal=o.goal?.waterTarget===p?o.goal:o;const d=sq(q,oGoal);if(d<1.2)n+=(1.2-d)*4;}
+  for(const o of others){const oGoal=o.goal?.waterTarget===p||o.goal?.springTarget===p?o.goal:o;const d=sq(q,oGoal);if(d<1.2)n+=(1.2-d)*4;}
   if(n<score){score=n;best=q;}
  }
  return best;
 }
+function seepRoute(w,c){
+ const old=c.waterPlan,valid=old&&springActive(w,old.source)&&old.version===w.land.version&&old.yard===w.yard;
+ if(!valid)c.waterPlan=null;
+ let plan=c.waterPlan;
+ if(!plan&&c.thirst>.73&&c.energy>.67&&(c.springRetry??0)<=w.t&&(w.nextWaterPlan??0)<=w.t){
+  c.springRetry=w.t+7;w.nextWaterPlan=w.t+.45;
+  const options=(w.frontier.springs??[]).filter(q=>springActive(w,q)&&sq(c,q)<32**2).sort((a,b)=>sq(c,a)-sq(c,b)).slice(0,2);
+  for(const source of options){const path=planTrail(w,c,source);if(path?.length){plan=c.waterPlan={source,path,version:w.land.version,yard:w.yard};break;}}
+ }
+ if(!plan)return false;
+ while(plan.path.length>1&&sq(c,plan.path[0])<.85**2)plan.path.shift();
+ let best=-1;for(let i=0;i<plan.path.length;i++)if(sq(c,plan.path[i])<15**2&&safeTrail(w,c,c,plan.path[i]))best=i;
+ if(best<0){c.waterPlan=null;return false;}
+ if(best)plan.path.splice(0,best);
+ const at=plan.path[0],s=plan.source;
+ w.go(c,'walk',{...at,near:.48,springRoute:s.id,springTarget:s,_yard:w.yard,_landVersion:w.land.version},'following a dry route to '+s.name);return true;
+}
 export function drinkChoice(w,c){
- if(!w.frontier||(c.thirst??0)<(c.act==='drink'?.19:.58)||c.energy<.40||c.swim)return false;
+ if(!w.frontier||(c.thirst??0)<(c.act==='drink'?.19:.58)||c.energy<(c.act==='drink'?.28:.54)||c.swim)return false;
  const dry=(a,b)=>safeTrail(w,c,a,b),p=nearest(w,'waterpan',c,11,dry);
  if(p&&p.water>.016){
   const close=sq(c,p)<1.1,point=close?null:waterApproach(w,c,p);
@@ -136,6 +155,11 @@ export function drinkChoice(w,c){
  }
  const gate=viaGate(w,c,'waterpan',14,dry);
  if(gate&&safeTrail(w,c,c,gate)){w.go(c,'walk',gate,'going through the gate for water');return true;}
+ let spring=null,sd=19**2;
+ for(const q of w.frontier.springs??[]){const d=sq(q,c);if(d<sd&&springActive(w,q)&&dry(c,q)){sd=d;spring=q;}}
+ if(spring){c.waterPlan=null;const radius=springRadius(spring),close=sd<(radius+.24)**2,point=close?null:waterApproach(w,c,spring,radius);
+   w.go(c,close?'drink':'walk',close?{spring}:{...point,near:.25,springTarget:spring,panX:spring.x,panZ:spring.z,_yard:w.yard,_landVersion:w.land.version},close?'drinking at '+spring.name:'heading to '+spring.name);return true;}
+ if(seepRoute(w,c))return true;
  if(c.thirst>.68&&(c.waterRetry??0)<=w.t){
   const p=shoreWater(w,c);
   if(p){w.go(c,sq(c,p)<.6?'drink':'walk',sq(c,p)<.6?{shoreDrink:p}:{...p,near:.45},sq(c,p)<.6?'drinking at the bank':'heading to fresh water');return true;}c.waterRetry=w.t+4;
@@ -143,14 +167,14 @@ export function drinkChoice(w,c){
  return false;
 }
 export function drinkAt(w,c,dt){
- const g=c.goal,p=g?.pan;
- if(p&&(!w.yard.waterpan.includes(p)||p.water<=0||sq(p,c)>1.7||blocked(w.yard,c,p))||!p&&!g?.shoreDrink||
+ const g=c.goal,p=g?.pan,spring=g?.spring;
+ if(p&&(!w.yard.waterpan.includes(p)||p.water<=0||sq(p,c)>1.7||blocked(w.yard,c,p))||!p&&!spring&&!g?.shoreDrink||spring&&(!springActive(w,spring)||!safeTrail(w,c,c,spring)||sq(c,spring)>(springRadius(spring)+.60)**2)||
     g?.shoreDrink&&(!freshBank(w,g.shoreDrink)||!safeTrail(w,c,c,g.shoreDrink)||sq(c,g.shoreDrink)>1.2)){
   w.go(c,'idle',null);c.next=0;return false;
  }
- const at=p??g.shoreDrink;w.face(c,at.x,at.z,5);
+ const at=p??spring??g.shoreDrink;w.face(c,at.x,at.z,5);
  if(c.at>.35){
-  const amount=Math.min(c.thirst??0,.14*dt,p?p.water*2:Infinity);
+  const amount=Math.min(c.thirst??0,(spring?springFlow(w,spring):.14)*dt,p?p.water*2:Infinity);
   if(p)p.water=Math.max(0,p.water-amount*.5);
   c.thirst=Math.max(0,(c.thirst??0)-amount);
   if(p&&amount>0)note(w,'water',p);

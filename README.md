@@ -63,3 +63,13 @@ Start a new **Open island** to explore **Frontier**, the default 256 × 256 m ma
 - **Field journal** records five regional encounters under the appropriate season, weather and food conditions, plus successful family migration and drinking from a water pan. Watch the actual landmarks to collect them. Find Alpine pika in Glasspeak and river otters in the delta with the Hand tool.
 
 Frontier's new seasonal routing, settlement care and rare coat pool intentionally do not change the guided journey, expeditions or the old 128 m layouts.
+
+## Make time yours
+
+On Frontier, tap the season dial (or **Menu → Island rhythm**) to see the real calendar, next season, young, expected babies, herd and recent births/losses. Choose **Balanced** (2:00 seasons / 0:48 days), **Quick seasons** (1:30 / 0:36) or **Long seasons** (3:00 / 1:00) at normal simulation speed. Changing this only affects future day/season progression; the current phase and historical dates remain where they were. Use **1×, 3× or 8×** to accelerate all life, and pause whenever you like. The calendar reports measured speed when a busy device cannot keep up.
+
+Frontier adults live longer and have fewer litters, with genuine gestation and recovery between them. Parents and their children/siblings/grandparents do not pair; crowded herds slow courtship, and a sparse family can seek an unrelated mate farther away if the ground is reachable. Food, comfort, rest and health matter. Open **Your herd → Expecting** to find pregnant animals and see their due time and recovery on the animal card. Some hunters remain more active at night, while bigger eyes preserve more night vision.
+
+## Find freshwater and watch the ecology
+
+Frontier has natural seeps across its regions, including the old warm spring. They provide real, weather-influenced freshwater without a player water pan. Thirsty creatures can walk to an accessible seep or plan a dry route around a creek; flooding it or closing a fence can make it unavailable. Rain and wet forage also help meet water needs. **Island Atlas → Ecology** shows live regional counts, thirsty animals, ripe plants and freshwater sources, with blue water markers and direct visits. The old 128 m islands and guided rules are unchanged; existing Frontier saves retain their original animals, land and past calendar history.

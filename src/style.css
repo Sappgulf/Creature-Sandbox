@@ -284,3 +284,62 @@ button.chip:hover, button.chip:focus-visible { background: var(--paper); }
 }
 .route-row { display:grid; grid-template-columns:28px minmax(0,1fr) auto auto; }
 @media(max-width:380px){.route-row{grid-template-columns:28px minmax(0,1fr) auto;}}
+
+/* Frontier time and habitat: lightweight HUD, full readable detail on request. */
+.time-mult{display:none}
+.frontier-ui .speed button[data-r]:not([data-r="0"]){grid-template-rows:19px 10px;gap:1px;align-content:center}
+.frontier-ui .time-mult{display:block;font-size:10px;font-weight:850;line-height:10px;letter-spacing:.01em}
+.frontier-ui .speed.limited{box-shadow:0 0 0 2px #d6a45c,var(--shadow)}
+.frontier-ui .dialbox{cursor:pointer}
+.dialbox:disabled{cursor:default;pointer-events:none!important}
+.frontier-ui .dialbox:hover .when{background:#fff}
+.rhythm-sheet{display:grid;gap:12px}
+.rhythm-overview{padding:13px;border-radius:18px;background:#fffaf1;display:grid;gap:9px}
+.rhythm-season{display:flex;align-items:center;justify-content:space-between}
+.rhythm-season strong{display:block;font-size:28px;color:var(--ink);line-height:1.1}
+.rhythm-season small{display:block;margin-top:3px}
+.rhythm-season-ring{display:grid;place-items:center;width:46px;height:46px;border-radius:50%;background:#e1edd4;color:#60834a}
+.rhythm-overview .meter{margin:0}
+.rhythm-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.rhythm-stats>div{padding:8px 6px;text-align:center;background:#f3e8d4;border-radius:12px;min-width:0}
+.rhythm-stats strong{display:block;font-size:20px;font-weight:850;color:var(--ink);line-height:1}
+.rhythm-stats small{display:block;font-size:11px;margin-top:4px;line-height:1.15}
+.rhythm-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.rhythm-option{padding:10px 6px!important;text-align:center;border-radius:12px;background:#f3e4cb;min-height:60px;box-shadow:0 2px 0 #ddc9aa;display:grid;gap:3px;align-content:center}
+.rhythm-option.on{background:#deedcf;box-shadow:0 2px 0 #a9c38b;color:#3f663b}
+.rhythm-option b{font-size:14px;line-height:1.1}
+.rhythm-option small{font-size:11px;line-height:1.15}
+.breed-status{margin-top:7px;padding:6px 9px;border-radius:10px;background:#f2e5ce;color:#745236}
+.eco-region .atlas-label{min-width:0}
+.atlas-marker.stress{background:#e5b6a3;color:#94423c}
+.atlas-marker.seep-marker{background:#c8e5e6;color:#29778b}
+.ecology-list h4{margin:9px 0 3px}
+.frontier-ui .herd .tabs button{min-width:0;font-size:13px}
+@media(max-width:359px){
+ .frontier-ui .speed button{height:40px}
+ .frontier-ui .time-mult{font-size:9px}
+ .frontier-ui .herd .tabs button{font-size:11px}
+ .frontier-ui .atlas-right .tabs button{font-size:12px;line-height:1.1}
+ .rhythm-overview{padding:10px}
+ .rhythm-option b{font-size:12px}
+ .rhythm-option small{font-size:10px}
+}
+.short .rhythm-sheet{gap:8px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}
+.short .rhythm-overview{grid-column:1;grid-row:1/5}
+.short .rhythm-sheet>h4,.short .rhythm-options,.short .rhythm-sheet>p,.short .rhythm-sheet>.row{grid-column:2}
+.short .rhythm-overview{padding:8px;gap:6px}
+.short .rhythm-stats>div{padding:5px 3px}
+.short .rhythm-stats strong{font-size:17px}
+.short .rhythm-option{min-height:49px;padding:6px!important}
+/* Keep time controls usable while reading a creature in very short landscape.
+   The rail moves into the open world, not over the creature card. */
+.short.carded.frontier-ui .tr{visibility:visible;top:auto;bottom:calc(7px + var(--sb));left:calc(10px + var(--sl));right:auto;z-index:2}
+.short.carded.frontier-ui .tr>.row{display:none}
+.short.carded.frontier-ui .speed button{width:42px;height:40px}
+@media(max-width:520px){.short.carded.frontier-ui .speed button{width:33px;height:36px}}
+.small .rhythm-sheet{gap:8px}
+.small .rhythm-overview{padding:10px;gap:6px}
+.small .rhythm-stats>div{padding:6px 4px}
+.small .rhythm-option{min-height:52px;padding:8px 5px!important}
+.small .rhythm-sheet>.row{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.small .rhythm-sheet>.row>.big,.small .rhythm-sheet>.row>.soft{min-height:44px;padding:0 8px;font-size:14px;border-radius:16px;gap:5px}

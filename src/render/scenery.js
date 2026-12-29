@@ -165,10 +165,11 @@ export class Scenery {
   // Furnished floors remove only noninteractive scatter. Keep the original
   // seeds/decoration list so moving the item restores the garden below it.
   floorScatter(w){
-    if(this.trimBits===this.bits&&this.trimYard===w.yard&&this.trimVersion===w.land.version)return;
-    this.trimBits=this.bits;this.trimYard=w.yard;this.trimVersion=w.land.version;
+    if(this.trimBits===this.bits&&this.trimYard===w.yard&&this.trimSprings===w.frontier?.springs&&this.trimVersion===w.land.version)return;
+    this.trimBits=this.bits;this.trimYard=w.yard;this.trimSprings=w.frontier?.springs;this.trimVersion=w.land.version;
     const hide=this.trimScatter=new Set(),size={cottage:[1.84,1.84],rug:[1.45,1.03],bed:[1.1,.98],sunstone:[1.25,1.25],shade:[1.07,1.07],barrel:[.55,.55],bowl:[.57,.57],trough:[.95,.52],waterpan:[.65,.65],trail:[.97,.62],camp:[.54,.48]};
     const covers=w.props.filter(p=>Object.hasOwn(size,p.k)&&w.land.height(p.x,p.z)>0).map(p=>[p.x,p.z,...size[p.k],Math.cos(p.a),Math.sin(p.a)]);
+    for(const s of w.frontier?.springs??[])if(w.land.height(s.x,s.z)>.18)covers.push([s.x,s.z,s.landmark?1.6:1.25,s.landmark?1.6:1.25,1,0]);
     if(!covers.length)return;
     for(let i=0;i<this.bits.length;i++){
       const b=this.bits[i];if(b[0]==='lily'||b[0]==='rush')continue;
@@ -190,6 +191,7 @@ export class Scenery {
         this.put(p.k === 'shade' ? 'shadeRoof' : 'cottageRoof', p.x, h - 0.025, p.z, p.a, 1, 1, 0, cold(p.x, p.z), p);
       }
     }
+    for(const s of w.frontier?.springs??[]){if(s.landmark||L.height(s.x,s.z)<=.18||!this.mightShow('seep',s.x,s.z,1,s))continue;this.put('seep',s.x,L.height(s.x,s.z)-.02,s.z,0,1,1,.5,cold(s.x,s.z),s);}
     for (const q of w.trees) {
       if(L.frontier&&!this.mightShow(q.k,q.x,q.z,q.s,q))continue;
       this.put(q.k, q.x, L.height(q.x, q.z) - 0.05, q.z, q.a, q.s, 1, (q.a * 0.37) % 1, cold(q.x, q.z), q);
