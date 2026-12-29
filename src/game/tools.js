@@ -1,6 +1,15 @@
 // Your hands on the island. cost = hearts in the journey; free on an open island.
-import { KITS, PROPS } from '../sim/world.js';
-const decor = {
+import { KITS } from '../sim/world.js';
+import { HOME, GARDEN } from '../sim/items.js';
+const items = {
+  cottage: ['Cottage', 'house', 'Warm shelter for naps. Zoom in to see inside.'],
+  bed: ['Pet bed', 'bed', 'Pets recover faster when they sleep here.'],
+  rug: ['Rug', 'rug', 'A woven mat for a porch or picnic.'],
+  bowl: ['Fruit bowl', 'bowl', 'Feeds grazers. Tap the bowl again to refill.'],
+  ball: ['Ball', 'ball', 'Well-fed pets chase and nudge the ball.'],
+  fence: ['Fence ↔', 'fence', 'Tap to snap a rail across the island grid.'],
+  fenceZ: ['Fence ↕', 'fenceZ', 'Tap to snap a rail along the other axis.'],
+  gate: ['Gate', 'gate', 'Tap a fence to open it. Tap again to close.'],
   blossom: ['Cherry tree', 'tree'], lantern: ['Lantern', 'star'], lupine: ['Lupines', 'flower'],
   shroom: ['Mushrooms', 'bush'], willow: ['Willow', 'tree'], rock: ['Boulder', 'raise'],
   lily: ['Water lilies', 'wave'], pine: ['Spruce', 'tree'], move: ['Move', 'hand'], remove: ['Remove', 'close']
@@ -15,10 +24,11 @@ export const TOOLS = [
     { id: 'fall', name: 'Fruit', icon: 'heart', tip: 'Drop ripe fruit for an immediate snack.' },
     { id: 'reed', name: 'Reeds', icon: 'wave', tip: 'Plant in shallow water for swimmers and waders.' },
     { id: 'root', name: 'Roots', icon: 'root', cost: 2, tip: 'Long snouts dig them up, even under snow.' }] },
-  { id: 'props', name: 'Decor', icon: 'flower', subs: [...PROPS, 'move', 'remove'].map(action => ({
-    id: 'prop', action, name: decor[action][0], icon: decor[action][1],
-    tip: action === 'move' ? 'Tap a decoration, then its new spot.' : action === 'remove' ? 'Tap the base of a decoration to remove it.' :
-      action === 'lily' ? 'Tap shallow water to float a lily patch.' : 'Tap dry ground to place a decoration.'
+  { id: 'items', name: 'Items', icon: 'house', subs: [...HOME, ...GARDEN, 'move', 'remove'].map(action => ({
+    id: 'item', action, name: items[action][0], icon: items[action][1],
+    page: HOME.includes(action) ? 'Home' : GARDEN.includes(action) ? 'Garden' : null,
+    tip: items[action][2] ?? (action === 'move' ? 'Tap an item, then its new spot.' : action === 'remove' ? 'Tap the base of an item to remove it.' :
+      action === 'lily' ? 'Tap shallow water to float a lily patch.' : 'Tap dry ground to place an item.')
   })) },
   { id: 'rain', name: 'Rain', icon: 'rain', cost: 3, r: 9, tip: 'Brings grass back and fills the bushes.' },
   { id: 'climate', name: 'Climate', icon: 'temp', view: 1, subs: [

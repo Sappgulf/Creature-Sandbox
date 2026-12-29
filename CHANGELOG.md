@@ -100,3 +100,23 @@
 - **Root Causes:** Adult spacing, shallow water shading across the offshore plateau and a single row of controls.
 - **Fixes:** Added wider Open Island terrain, adjustable overview zoom, depth-based coastal shading, gusts, rain sheen and mist. Added Aster and Briar, mixed grazing families with saved ancestry, grooming and parent following. Added three food choices, eight movable decorations, compact menus, intensity-based particles and simpler distant grass.
 - **Verification:** 37 tests passed and both builds succeeded. Chrome exercised family selection, mixed birth, grooming, food placement, moving and removing decor, storm and portrait views. Playbacks matched 754c431 including the existing automated line loss at 23 seconds. Seed 4243 grew from 6,474 to 9,221 above-water height samples. Comparing the same original 100-animal seed 4243 rotating view at distance 22 over 120 frames in Chrome, mean triangle counts fell from 375,735 to 353,051 at 390×740 Light and 918,535 to 886,048 at 960×600 Full. The distant grass batch added one draw per frame. Median frame intervals remained 16.7 ms. Phone size was emulated.
+
+### 2026-12-28 — Pet homes and gardens — Planned
+
+- **Date:** 2026-12-28
+- **Scope:** simulation | render | ui
+- **Type:** Planned
+- **Issues:** Players wanted to furnish homes and manage outdoor pet spaces.
+- **Root Causes:** Decorative objects had no creature interactions. A stationary camera rebuilt visible terrain and grass every frame.
+- **Fixes:** Group items by use, add shelter, feeding, play and enclosure mechanics, and reuse unchanged visibility lists.
+- **Verification:** Exercise placement and interactions, save compatibility, both builds, deterministic replays, camera updates and desktop and phone layouts.
+
+### 2026-12-28 — Pet homes and gardens — Implemented
+
+- **Date:** 2026-12-28
+- **Scope:** simulation | render | ui
+- **Type:** Implemented
+- **Issues:** Pens needed working entrances and cottage interiors needed to stay visible.
+- **Root Causes:** Movement ignored rails and grass grew through furnishings.
+- **Fixes:** Added Items with Home and Garden collections, snapping rails, toggleable gates, a cutaway cottage, pet beds, rugs, refillable fruit bowls and ball play. Creatures seek nearby food and rest through one visible gateway. Kept v3 saves. Trimmed rendered grass and reused visibility buffers until terrain, quality or camera changes.
+- **Verification:** 44 tests passed, both builds succeeded and journey and goal logs matched 2358c7a, including the existing 23-second line loss. Chrome exercised placement, gate conversion, moving a lantern, zooming inside and switching collections at 1050×680 and emulated 390×740. Seed 4243 at a fixed camera over 4,500 calls per setting reduced terrain buffer updates from 4,500 to 1. Median CPU time per Island.view call fell from 0.033 ms on Light and 0.050 ms on Full to below 0.001 ms each, with unchanged grass counts. This measures visibility work only.

@@ -1,0 +1,100 @@
+import { hex } from '../core/math.js';
+
+// Flat-shaded boards with an optional pitch around the ridge axis.
+function board(k, x, y, z, w, h, d, color, pitch = 0) {
+  const c = Math.cos(pitch), s = Math.sin(pitch);
+  const rotate = ([u, v, t]) => [u * c - v * s, u * s + v * c, t];
+  const half = [w / 2, h / 2, d / 2];
+  for (let i = 0; i < 3; i++) for (const side of [-1, 1]) {
+    const n = [0, 0, 0], start = k.count;
+    n[i] = side;
+    for (const [a, b] of [[-1,-1],[1,-1],[1,1],[-1,1]]) {
+      const q = [...half];
+      q[i] *= side; q[(i + 1) % 3] *= a * side; q[(i + 2) % 3] *= b;
+      const [u, v, t] = rotate(q);
+      k.v([x + u, y + v, z + t], rotate(n), color, [0, 0, 14, 0]);
+    }
+    k.i.push(start, start + 1, start + 2, start, start + 2, start + 3);
+  }
+}
+
+export function furnishings(make, lod) {
+  const wood = hex('#99512f'), honey = hex('#e4a25f'), cream = hex('#fff0bb');
+  const jade = hex('#278d84'), red = hex('#c54234'), gold = hex('#ffc34b');
+  for (const style of ['fence', 'gate']) make(style, 1, k => {
+    for (const side of [-1, 1]) {
+      const x = side * 1.45;
+      board(k, x, 0.45, 0, 0.2, 1.65, 0.21, wood);
+      board(k, x, 1.16, 0, 0.25, 0.16, 0.25, cream);
+      k.ball([x, 1.3, 0], [0.16, 0.15, 0.16], style === 'gate' ? jade : honey, 8);
+      if (style === 'gate') {
+        board(k, side * 1.19, 0.67, 0, 0.4, 0.68, 0.13, jade);
+        k.ball([side * 1.08, 0.7, 0.07], 0.08, gold, 8);
+      }
+    }
+    if (style === 'fence') for (const y of [0.43, 0.92]) board(k, 0, y, 0, 2.83, 0.2, 0.14, honey);
+  });
+  make('cottage', 2, k => {
+    for (let i = -4; i <= 4; i++) board(k, i * 0.39, -0.14, 0, 0.385, 0.36, 3.52, i % 2 ? wood : hex('#b2693d'));
+    for (const side of [-1, 1]) {
+      for (const end of [-1, 1]) {
+        board(k, side * 1.7, 0.85, end * 1.7, 0.23, 3, 0.23, wood);
+        board(k, side * 1.7, 0.22, end * 1.7, 0.32, 0.6, 0.32, jade);
+      }
+      for (let i = 0; i < 3; i++) board(k, side * 1.7, i * 0.25, 0, 0.16, 0.24, 3.3, honey);
+      board(k, side * 1.7, 0.68, 0, 0.23, 0.1, 3.4, cream);
+      k.ball([side * 1.7, 1.58, 1.89], [0.14, 0.22, 0.14], gold, 8, 11);
+      board(k, side * 1.7, 1.83, 1.88, 0.35, 0.08, 0.35, jade);
+    }
+    for (let i = 0; i < 10; i++) board(k, 0, i * 0.24, -1.7, 3.3, 0.235, 0.16, i % 2 ? honey : hex('#d98e49'));
+    board(k, 0, 1.38, -1.59, 1.48, 1.16, 0.12, jade);
+    for (const x of [-0.32, 0.32]) for (const y of [1.15, 1.61]) {
+      k.ball([x, y, -1.5], [0.31, 0.23, 0.06], cream, 10, 11);
+    }
+    board(k, 0, 0.77, -1.5, 1.75, 0.12, 0.46, wood);
+  });
+  make('cottageRoof', 3, k => {
+    for (const side of [-1, 1]) {
+      const angle = -side * Math.atan(0.6);
+      board(k, side * 1.06, 2.57, 0, 2.56, 0.22, 4.32, red, angle);
+      if (!lod) for (let i = 0; i < 5; i++) {
+        const x = 0.24 + 0.43 * i;
+        board(k, side * x, 3.36 - 0.6 * x, 0, 0.55, 0.11, 4.31, i % 2 ? hex('#df5734') : hex('#ed7541'), angle + side * 0.09);
+      }
+      for (const z of [-2.17, 2.17]) board(k, side * 1.06, 2.56, z, 2.67, 0.22, 0.13, cream, angle);
+    }
+    board(k, 0, 3.31, 0, 0.32, 0.26, 4.53, wood);
+    board(k, 0, 2.25, 1.7, 3.56, 0.22, 0.25, wood);
+    board(k, 1.2, 2.96, -1.15, 0.52, 1.15, 0.55, wood);
+    board(k, 1.2, 3.53, -1.15, 0.67, 0.2, 0.7, cream);
+    k.ball([0, 2.54, 2.2], [0.5, 0.5, 0.1], jade, 16);
+    k.ball([0, 2.45, 2.3], [0.21, 0.16, 0.05], cream, 10);
+    for (const i of [-1, 0, 1]) k.ball([i * 0.2, 2.76 - Math.abs(i) * 0.08, 2.3], 0.087, cream, 8);
+  });
+  make('bed', 4, k => {
+    k.ball([0, 0.13, 0], [1, 0.19, 0.84], cream, 16);
+    for (let i = 0; i < 14; i++) {
+      const a = i * Math.PI / 7;
+      k.ball([0.91 * Math.sin(a), 0.23 - 0.1 * Math.cos(a), 0.74 * Math.cos(a)], [0.28, 0.25, 0.25], jade, 8);
+    }
+    k.ball([0, 0.36, -0.52], [0.56, 0.19, 0.27], gold);
+  });
+  make('rug', 5, k => {
+    board(k, 0, 0.06, 0, 2.7, 0.1, 1.88, red);
+    for (const i of [-1, 1]) {
+      for (const x of [0.89, 1.18]) board(k, i * x, 0.115, 0, 0.11, 0.02, 1.88, gold);
+      if (!lod) for (let j = -5; j <= 5; j++) board(k, i * 1.39, 0.07, j * 0.17, 0.19, 0.06, 0.09, cream);
+    }
+    for (let i = -3; i <= 3; i++) board(k, 0, 0.12, i * 0.17, 1.4 - Math.abs(i) * 0.36, 0.02, 0.17, cream);
+  });
+  make('bowl', 6, k => {
+    k.tube([[0, 0, 0], [0, 0.3, 0], [0, 0.38, 0], [0, 0.38, 0], [0, 0.1, 0]], [0.34, 0.51, 0.53, 0.43, 0.26], jade, cream, 16, 14);
+    k.ball([0, 0.1, 0], [0.31, 0.04, 0.31], jade);
+    for (let i = 0; i < 6; i++) k.ball([0.26 * Math.sin(i * 2.4), 0.31 + i * 0.034, 0.26 * Math.cos(i * 2.4)], 0.17, i % 2 ? gold : red, 10, 7, [0.11 + i * 0.15, 0]);
+  });
+  make('ball', 7, k => {
+    k.ball([0, 0.43, 0], 0.43, red, 16);
+    k.ball([0, 0.43, 0], [0.45, 0.16, 0.45], cream, 16);
+    for (const i of [-1, 1]) k.ball([0, 0.43, i * 0.4], [0.16, 0.16, 0.06], jade, 10);
+  });
+}

@@ -1,3 +1,4 @@
+import { GARDEN } from '../sim/items.js';
 // Everything that grows or stands on the island, drawn many at a time.
 import * as THREE from 'three';
 import { U, LIGHT } from './light.js';
@@ -39,7 +40,7 @@ void main() {
   float fr = pow(1.0 - max(dot(n, v), 0.0), 4.0); L += fr * uSky * 0.16; if (k > 6.5 && k < 7.5) { vec3 hv = normalize(uSun + v); L += uSunC * raw * pow(max(dot(n, hv), 0.0), 34.0) * 0.4 + c * c * (0.1 + 0.25 * fr); }
   if (uWet > 0.0 && !leaf) { vec3 hv = normalize(uSun + uSky * 0.0 + v); L = mix(L, L * 0.8, uWet * 0.5) + uSky * uWet * 0.12 * pow(max(n.y, 0.0), 2.0); }
   if (k > 10.5 && k < 11.5) L = L * 0.5 + c * c * (0.35 + 3.2 * uNight);
-  if (k > 12.5) { float w = texture2D(uNoise, vP.xz / 2.0 + uTime * 0.03).g * texture2D(uNoise, vP.xz / 1.4 - uTime * 0.025).b; vec3 q = mix(vec3(0.45, 0.95, 0.9), vec3(0.1, 0.5, 0.58), smoothstep(0.1, 0.95, 1.0 - vE.x)); L = q * q * (uSunC * 0.45 * raw + uSky * 0.9) + smoothstep(0.2, 0.42, w) * 0.35 * (uSky + uSunC * 0.4); }
+  if (k > 12.5 && k < 13.5) { float w = texture2D(uNoise, vP.xz / 2.0 + uTime * 0.03).g * texture2D(uNoise, vP.xz / 1.4 - uTime * 0.025).b; vec3 q = mix(vec3(0.45, 0.95, 0.9), vec3(0.1, 0.5, 0.58), smoothstep(0.1, 0.95, 1.0 - vE.x)); L = q * q * (uSunC * 0.45 * raw + uSky * 0.9) + smoothstep(0.2, 0.42, w) * 0.35 * (uSky + uSunC * 0.4); }
   gl_FragColor = vec4(haze(L, vP, vD), a);
 }`;
 U.uLeaf = { value: null };
@@ -130,7 +131,10 @@ export class Scenery {
     for (const p of w.props) {
       const h = L.height(p.x, p.z);
       if (p.k === 'lily' ? h >= 0 : h < 0) continue;
-      this.put(p.k, p.x, p.k === 'lily' ? 0 : h - 0.025, p.z, p.a, 1.15, 1, (p.id * 0.618) % 1, cold(p.x, p.z), p);
+      this.put(p.k, p.x, p.k === 'lily' ? 0 : h - 0.025, p.z, p.a, GARDEN.includes(p.k) ? 1.15 : 1, p.food ?? 1, (p.id * 0.618) % 1, cold(p.x, p.z), p);
+      if (p.k === 'cottage' && (dist > 10 || (focus.x - p.x) ** 2 + (focus.z - p.z) ** 2 > 16)) {
+        this.put('cottageRoof', p.x, h - 0.025, p.z, p.a, 1, 1, 0, cold(p.x, p.z), p);
+      }
     }
     for (const q of w.trees) this.put(q.k, q.x, L.height(q.x, q.z) - 0.05, q.z, q.a, q.s, 1, (q.a * 0.37) % 1, cold(q.x, q.z), q);
     for (const m of w.marks) this.put(m.k, m.x, Math.max(m.k === 'spiral' ? -0.35 : -9, L.height(m.x, m.z)) - 0.04, m.z, m.a, 1, 1, 0.5, m.k === 'spring' ? 0 : cold(m.x, m.z), m.k === 'oldoak' || m.k === 'arch' ? m : null);

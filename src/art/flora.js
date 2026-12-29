@@ -1,3 +1,4 @@
+import { furnishings } from './items.js';
 // Everything that grows, and the stones between. Each climate has its own
 // plants, each kind comes in several shapes, and each shape in a full and a
 // light version for near and far.
@@ -74,6 +75,7 @@ export function flora(lod = 0) {
     }
   });
   // ---- meadow and forest
+  furnishings(make, lod);
   make('blossom', 155, (k, r) => broadleaf(k, r, { h: 2.6, r: 0.15, w: 1.26, limbs: 7, n: 440, s: 0.245, a: '#db5383', b: '#ffe1e5', sq: 0.74 }));
   make('lantern', 156, k => {
     const wood = hex('#633d32'), gold = hex('#ffc05e');

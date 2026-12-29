@@ -24,7 +24,7 @@ export class Stage {
     if (this.fresh) { this.snapCam = true; this.camera(dt); }
     this.syncAt -= dt;
     const sync = this.syncAt <= 0 || this.fresh;
-    if (sync) { this.syncAt = 0.2; this.island.sync(w.land, w.sT, this.fresh); }
+    if (sync) { this.syncAt = 0.2; this.island.sync(w.land, w.sT, this.fresh, w.props); }
     this.air.dist = this.dist; { const L = w.land, q = this.fresh ? this.want : this.focus, z = L.zoneAt(q.x, q.z, zs), k = clamp((46 - this.dist) / 24); this.air.zone ??= [0, 0, 0, 0, 0]; for (let i = 0; i < 5; i++) this.air.zone[i] = damp(this.air.zone[i], z[i] * k, this.fresh ? 1e3 : 1.5, dt); } this.air.set(w, this.fresh ? 10 : dt, still); this.camera(dt);
     // bodies: a few new ones each frame so nothing hitches
     this.herd.mesher.take(this.fresh ? 4 : 1); for (const c of w.creatures) { if (!this.herd.all.has(c.id)) this.herd.add(c.id, c.p, (c.id * 0.6180339) % 1); } for (const id of this.herd.all.keys()) if (!w.byId.has(id)) this.herd.remove(id);

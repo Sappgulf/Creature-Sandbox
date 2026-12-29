@@ -9,3 +9,5 @@ Shipped scope includes terrain visibility, meadow and ocean shading, and Your he
 2026-12-28 — Wildlife and greetings. Added two field guide discoveries, meadow flowers, marsh cattails, temperament and responsive greetings. Verified 29 tests, both builds, fixed and rotating Chrome views, and unchanged journey and expedition replays. See CHANGELOG.md for before and after measurements. Physical phone frame times and the existing automated line expedition loss remain open.
 
 2026-12-28 — Wider shores and mixed families. Checked expansion, saves, Aster × Briar births, decor, food, weather, parent behavior and 100-body rendering. 37 tests, both builds and replay comparison passed. Hardware phone measurements remain open.
+
+2026-12-28 — Items, homes and gardens. Added placeable pet care, gate routing, furnishings and stationary-camera visibility reuse. Verified 44 tests, both builds, unchanged replays and Chrome desktop and portrait interactions. Local captures and benchmark scripts are in output/island/items. Gate routing covers one opening. Physical mobile performance remains unmeasured.

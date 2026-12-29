@@ -1,0 +1,124 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import { World } from '../src/sim/world.js';
+import { pack, unpack } from '../src/sim/save.js';
+import { Island } from '../src/render/island.js';
+
+function garden() {
+  const w = new World({ seed: 4243, bare: true, families: [['meadow', 1, [0, 0]]] });
+  w.land.h.fill(1);
+  w.socialPlay = true;
+  const [c] = w.creatures;
+  Object.assign(c, { x: 0, z: 0, age: 80, energy: 0.9, h: 0, sleepy: 0 });
+  w.index();
+  const place = (action, x = 0, z = 0, move) => w.use('item', x, z, { action, move });
+  return { w, c, place };
+}
+
+test('both fence axes snap, block movement and reopen after loading', () => {
+  for (const vertical of [true, false]) {
+    const { w, c, place } = garden();
+    const x = vertical ? 0 : 1.5, z = vertical ? 1.5 : 0;
+    assert.ok(place(vertical ? 'fenceZ' : 'fence', x + 0.4, z - 0.6).ok);
+    const [rail] = w.props;
+    assert.deepEqual([rail.x, rail.z], [x, z]);
+    const axis = vertical ? 'x' : 'z';
+    Object.assign(c, { x, z, h: vertical ? Math.PI / 2 : 0, v: 4, [axis]: -0.25 });
+    w.go(c, 'trot', { x, z, [axis]: 4 });
+    for (let i = 0; i < 12; i++) w.act(c, true, 1);
+    assert.ok(c[axis] < 0);
+    assert.ok(place('gate', x, z).ok);
+    const copy = unpack(pack(w));
+    assert.equal(copy.yard.fence.length, 0);
+    for (let i = 0; i < 6; i++) w.act(c, true, 1);
+    assert.ok(c[axis] > 0);
+    assert.ok(copy.use('item', x, z, { action: 'gate' }).ok);
+    assert.equal(copy.yard.fence.length, 1);
+  }
+});
+
+test('the bed fits on a rug inside the cottage and sleepers get shelter warmth', () => {
+  const { w, c, place } = garden();
+  for (const k of ['cottage', 'rug', 'bed']) assert.ok(place(k).ok);
+  c.sleepy = 0.95;
+  w.decide(c, true);
+  assert.equal(c.act, 'sleep');
+  w.act(c, true, 1);
+  assert.equal(c.huddle, 1.8);
+  w.step();
+  assert.ok(c.sleepy < 0.944);
+  assert.ok(place('remove').ok);
+  assert.equal(w.yard.bed.length, 0);
+  assert.equal(w.yard.cottage.length, 1);
+});
+
+test('fruit bowl serves food, saves portions, refills and stops feeding after moving', () => {
+  const { w, c, place } = garden();
+  c.energy = 0.3;
+  place('bowl', 0, 1);
+  w.decide(c, true);
+  w.act(c, true, 1);
+  assert.ok(c.energy > 0.3 && w.props[0].food < 1);
+  assert.equal(unpack(pack(w)).yard.bowl[0].food, w.props[0].food);
+  assert.ok(place('bowl', 0, 1).filled);
+  assert.equal(w.props[0].food, 1);
+  const { move } = place('move', 0, 1);
+  place('move', 0, 6, move);
+  w.act(c, true, 1);
+  assert.equal(w.props[0].food, 1);
+});
+
+test('pets nudge a ball and stop when it is removed', () => {
+  const { w, c, place } = garden();
+  place('ball', 0, 0.75);
+  w.decide(c, true);
+  w.act(c, true, 1);
+  assert.equal(c.act, 'play');
+  assert.ok(w.props[0].z > 0.75);
+  place('remove', 0, 1);
+  w.act(c, true, 1);
+  assert.equal(c.act, 'rest');
+});
+
+test('visibility reuse invalidates for movement, turns, edits and quality switches', () => {
+  const { w } = garden(), island = new Island(new THREE.Scene());
+  const eye = new THREE.Vector3(0, 6, 3), fr = new THREE.Frustum();
+  island.sync(w.land, 0, true);
+  const uploads = () => { island.view(eye, fr, w.land); return island.tiles.version; };
+  const first = uploads();
+  assert.equal(uploads(), first);
+  eye.x++;
+  assert.equal(uploads(), first + 1);
+  fr.planes[0].constant++;
+  assert.equal(uploads(), first + 2);
+  w.land.shape(0, 0, 4, 1);
+  island.sync(w.land, 0);
+  assert.equal(uploads(), first + 3);
+  island.setGrass(45);
+  assert.equal(uploads(), first + 4);
+});
+
+test('a hungry grazer finds fruit through an offset gate', () => {
+  const { w, c, place } = garden();
+  Object.assign(c, { x: 1.5, z: -2, energy: 0.35, h: 0.8 });
+  for (const x of [-1.5, 1.5, 4.5]) place('fence', x, 0);
+  place('bowl', 1.5, 2);
+  w.decide(c, true);
+  assert.notEqual(c.goal?.z, 2);
+  place('gate', 4.5, 0);
+  w.decide(c, true);
+  assert.equal(c.goal.x, 4.5);
+  for (let i = 0; i < 110 && !c.fed.bush; i++) w.step();
+  assert.ok(c.fed.bush > 0 && c.z > 0);
+});
+
+test('a flooded fence stops blocking until the ground is raised again', () => {
+  const { w, place } = garden();
+  place('fence', 1.5, 0);
+  for (let i = 0; i < 4; i++) w.use('dig', 1.5, 0);
+  assert.equal(w.yard.fence.length, 0);
+  assert.equal(unpack(pack(w)).yard.fence.length, 0);
+  for (let i = 0; i < 5; i++) w.use('raise', 1.5, 0);
+  assert.equal(w.yard.fence.length, 1);
+});

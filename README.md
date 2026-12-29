@@ -50,4 +50,7 @@ Start a new **Open island** to get the wider coastline. Continue keeps your exis
 
 - Choose **Aster** and **Briar** at the start or bring them in with **Invite**. Keep well-fed adult grazers from different families close together for a chance at mixed young. Look under **Family** to see their ancestry. Nearby parents can groom their young, and youngsters can follow Dad if Mom is away.
 - **Plant** offers pumpkins that appeal to young grazers, ripe fruit for an immediate snack and reeds for shallow water.
-- **Decor** places up to 96 decorations. Plant a cherry tree, hang a lantern or float lilies on shallow water. Choose **Move**, tap the base, then tap the destination. **Remove** only affects your decorations.
+- **Items** lets you place up to 96 things on an Open Island. Choose **Move**, tap the base, then tap the destination. **Remove** only affects items you placed.
+  - **Home** includes a warm cottage, a bed for quicker naps, a woven rug, a fruit bowl and a ball. Zoom in over the cottage to lift the roof. Tap an existing bowl with **Fruit bowl** to refill it for grazers. Well-fed pets can chase the ball.
+  - Use the two **Fence** directions to build a pen. Rails snap to a three-metre grid. Choose **Gate** and tap a rail's midpoint to open or close it. Leave an opening near food and beds so pets can reach them through a single gate.
+  - **Garden** includes all eight original outdoor items, from cherry trees and lanterns to water lilies.

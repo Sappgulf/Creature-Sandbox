@@ -74,7 +74,16 @@ export class UI {
   // ------------------------------------------------------------ tools
   tray() {
     const g = this.g, E = this.el, T = byTool[g.tool]; E.tray.replaceChildren(); TOOLS.forEach((t) => { if (!g.allowed(t.id)) return; const left = g.mode === 'goal' && !t.subs && t.id !== 'hand' ? g.left(t.id) : null, b = h('button.tool', { type: 'button', 'aria-label': t.name, 'aria-pressed': String(g.tool === t.id), title: t.name, on: { click: () => { if (this.hinted === t.id) this.hinted = null; g.pick(g.tool === t.id && t.id !== 'hand' ? 'hand' : t.id); } } }, icon(t.icon, 25), h('span', null, t.name), left != null && h('em', null, left)); b.classList.toggle('on', g.tool === t.id); b.classList.toggle('hint', this.hinted === t.id); E.tray.append(b); });
-    E.sub.replaceChildren(); if (g.tool === 'hand') { E.sub.hidden = true; return; } E.sub.hidden = false; const cur = g.cur(), subs = T.subs?.filter(q => g.allowed(T.id, q.id) && (g.mode === 'open' || !['aster', 'briar'].includes(q.kit))); if (subs && subs.length > 1) E.sub.append(h('div.opts.' + T.id, { role: 'group', 'aria-label': T.name + ' choices' }, subs.map((q) => { const key = q.action ?? q.kit ?? q.id, left = g.mode === 'goal' ? g.left(q.id) : null, b = h('button.opt', { type: 'button', title: q.tip, 'aria-pressed': String(q === cur), on: { click: () => g.pick(T.id, key) } }, q.kit ? this.port.get('kit' + q.kit, kitBody(q.kit), 46) : icon(q.icon, 20), h('span', null, q.name.replace(' family', '')), left != null && !q.kit && h('em', null, left)); b.classList.toggle('on', q === cur); return b; })));
+    E.sub.replaceChildren(); if (g.tool === 'hand') { E.sub.hidden = true; return; } E.sub.hidden = false; const cur = g.cur();
+    if (T.id === 'items') {
+      this.itemPage = cur.page ?? this.itemPage ?? 'Home';
+      E.sub.append(h('div.item-pages', { role: 'group', 'aria-label': 'Item collections' },
+        ['Home', 'Garden'].map(page => h('button', {
+          type: 'button', 'aria-pressed': String(this.itemPage === page),
+          on: { click: () => g.pick('items', page === 'Home' ? 'cottage' : 'blossom') }
+        }, page))));
+    }
+    const subs = T.subs?.filter(q => (!q.page || q.page === this.itemPage) && g.allowed(T.id, q.id) && (g.mode === 'open' || !['aster', 'briar'].includes(q.kit))); if (subs && subs.length > 1) E.sub.append(h('div.opts.' + T.id, { role: 'group', 'aria-label': T.name + ' choices' }, subs.map((q) => { const key = q.action ?? q.kit ?? q.id, left = g.mode === 'goal' ? g.left(q.id) : null, b = h('button.opt', { type: 'button', title: q.tip, 'aria-pressed': String(q === cur), on: { click: () => g.pick(T.id, key) } }, q.kit ? this.port.get('kit' + q.kit, kitBody(q.kit), 46) : icon(q.icon, 20), h('span', null, q.name.replace(' family', '')), left != null && !q.kit && h('em', null, left)); b.classList.toggle('on', q === cur); return b; })));
     const selected = E.sub.querySelector('.opt.on');
     if (selected) selected.parentElement.scrollLeft = selected.offsetLeft - selected.parentElement.offsetLeft - 12;
     const cost = g.cost(cur); E.sub.append(h('div.tip', null, h('span', null, g.moving ? 'Tap the new spot. Choose another tool to cancel.' : cur.tip), cost > 0 && h('span.cost', null, icon('heart', 13, true), cost), btn('mini', 'close', 'Put it away', () => g.pick('hand'), { bare: 1, size: 16 })));

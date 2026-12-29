@@ -124,6 +124,7 @@ export class Island {
   }
   /** n: how much grass, 100 = the full field. */
   setGrass(n) {
+    this.viewLand = null;
     if (this.grass) { this.scene.remove(this.grass, this.farGrass); this.farGrass.geometry.dispose(); this.farGrass = null; this.grass.geometry.dispose(); this.grass.material.dispose(); this.grass = null; } this.count = n; if (!n) return; const { data, idx } = tuft(n < 60 ? 5 : 6), V = data.length / 8, all = new Float32Array(V * 10 * CH * CH), ix = new Uint16Array(idx.length * CH * CH);
     for (let k = 0; k < CH * CH; k++) { for (let i = 0; i < V; i++) { const o = (k * V + i) * 10; for (let q = 0; q < 8; q++) all[o + q] = data[i * 8 + q]; all[o + 8] = k % CH; all[o + 9] = Math.floor(k / CH); } for (let i = 0; i < idx.length; i++) ix[k * idx.length + i] = idx[i] + k * V; }
     const g = new THREE.InstancedBufferGeometry(), b = new THREE.InterleavedBuffer(all, 10); g.setAttribute('aA', new THREE.InterleavedBufferAttribute(b, 4, 0)); g.setAttribute('aB', new THREE.InterleavedBufferAttribute(b, 4, 4)); g.setAttribute('aC', new THREE.InterleavedBufferAttribute(b, 2, 8)); g.setAttribute('position', new THREE.InterleavedBufferAttribute(b, 3, 0)); g.setIndex(new THREE.BufferAttribute(ix, 1)); this.patch = new THREE.InstancedBufferAttribute(new Float32Array(3 * 900), 3); this.patch.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iC', this.patch); g.instanceCount = 0;
@@ -145,6 +146,14 @@ export class Island {
   }
   /** Send only the ground and grass that the camera can see: fine tufts close by, wider ones further off. */
   view(eye, fr, land) {
+    // Wind and seasonal shading run in the shader. Only visibility changes
+    // require rebuilding and uploading the terrain and grass instance lists.
+    if (this.viewLand === land && this.viewVersion === land.version && this.viewEye.equals(eye)
+        && fr.planes.every((p, i) => p.equals(this.viewFrustum.planes[i]))) return;
+    this.viewLand = land;
+    this.viewVersion = land.version;
+    (this.viewEye ??= new THREE.Vector3()).copy(eye);
+    (this.viewFrustum ??= new THREE.Frustum()).copy(fr);
     const T = this.tiles, S = this.sp; let n = 0;
     for (const box of this.bounds) {
       if (fr.intersectsBox(box)) T.setXY(n++, box.min.x + TILE / 2, box.min.z + TILE / 2);
@@ -158,7 +167,7 @@ export class Island {
     if (far) { this.farPatch.addUpdateRange(0, far * 3); this.farPatch.needsUpdate = true; }
     this.farGrass.geometry.instanceCount = far;
   }
-  sync(land, st, snap = false) {
+  sync(land, st, snap = false, items = []) {
     if (land.version !== this.version || snap) { this.version = land.version; this.smooth(land.h); this.indexTerrain(); U.uLand.value.needsUpdate = true; for (let k = 0; k < GN * GN; k++) for (let q = 0; q < 4; q++) this.zone[k * 4 + q] = land.zone[k * 5 + q + 1] * 255; U.uZone.value.needsUpdate = true; }
     const F = this.field, m = snap ? 1 : 0.25;
     for (let k = 0; k < GN * GN; k++) {
@@ -168,10 +177,19 @@ export class Island {
       blendByte(F, o + 2, land.trod[k], m);
       blendByte(F, o + 3, (land.baseT(k) + 1.2) / 2.4, m);
     }
+    // Trim the displayed grass only. The simulation still owns forage levels.
+    for (const p of items) {
+      if (p.k !== 'cottage' && p.k !== 'bed' && p.k !== 'rug') continue;
+      const r = p.k === 'cottage' ? 3 : 2;
+      for (let x = -r; x <= r; x += 2) for (let z = -r; z <= r; z += 2) {
+        F[land.cell(p.x + x, p.z + z) * 4] = 0;
+      }
+    }
     U.uField.value.needsUpdate = true; U.uST.value = st;
   }
   // Rebuild alongside the height texture, including after sculpting or loading.
   indexTerrain() {
+    this.viewLand = null;
     const H = this.fine, D = this.dry, stride = FN + 1;
     // Summed area table of possible grass roots. Leave room for half-float rounding.
     for (let j = 0; j < FN; j++) {
