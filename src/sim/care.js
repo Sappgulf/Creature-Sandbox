@@ -7,7 +7,7 @@ const PROJECTS = [
   ['climate', 'Any weather', 'Give four different animals real relief from cold or heat at a refuge.', 4]
 ];
 const limits = Object.fromEntries(PROJECTS.map(([key, , , goal]) => [key, goal]));
-const LABELS = { bowl: 'Fruit bowl', bed: 'Pet bed', ball: 'Ball', cottage: 'Cottage', sunstone: 'Warming stone', shade: 'Shade canopy', gate: 'Open gate', fence: 'Closed fence' };
+const LABELS = { bowl: 'Fruit bowl', bed: 'Pet bed', ball: 'Ball', cottage: 'Cottage', sunstone: 'Warming stone', shade: 'Shade canopy', barrel: 'Rain barrel', gate: 'Open gate', fence: 'Closed fence' };
 
 export function recordCare(w, key, id) {
   if (!w.socialPlay || !limits[key]) return;
@@ -29,7 +29,7 @@ export function stationRows(w) {
     const flooded = w.land.height(p.x, p.z) < 0;
     const food = Math.max(0, Math.min(100, Math.round((p.food ?? 0) * 100)));
     const status = flooded ? 'Flooded' : p.k === 'bowl' ? food === 0 ? 'Empty' : food === 100 ? 'Full' : food + '% full'
-      : p.k === 'gate' ? 'Open' : p.k === 'fence' ? 'Closed' : 'Ready';
+      : p.k === 'barrel' ? Math.round(Math.max(0,Math.min(1,p.water ?? 0))*100)+'% stored' : p.k === 'gate' ? 'Open' : p.k === 'fence' ? 'Closed' : 'Ready';
     return { id: p.id, key: p.k, title: LABELS[p.k], status, x: p.x, z: p.z };
   });
 }

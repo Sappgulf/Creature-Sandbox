@@ -232,3 +232,9 @@ button.chip:hover, button.chip:focus-visible { background: var(--paper); }
 .short .atlas-legend { grid-column: 2; font-size: 11px; gap: 2px 5px; }
 .short .atlas-left .big { grid-column: 2; min-height: 44px; font-size: 12px; padding: 4px 7px; }
 .short .atlas-sheet .in { gap: 6px; margin-top: 5px; }
+
+.when:has(small:not([hidden])) { display:flex; flex-direction:column; align-items:center; line-height:1.1; padding-block:3px; }
+.when small { font-size:10px; color:#56716e; font-weight:800; }
+
+/* Transient discovery notes must never sit on a mobile placement target. */
+.tooling .feed { visibility:hidden; pointer-events:none; }

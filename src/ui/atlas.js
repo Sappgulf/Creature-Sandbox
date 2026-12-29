@@ -11,8 +11,8 @@ const N = 384, SCALE = N / (HALF * 2), COLORS = [
 ];
 const REGION = ['Meadow', 'Highland', 'Forest', 'Dunes', 'Marsh'];
 const toMap = n => (n + HALF) * SCALE;
-const fit = (x, z) => {
-  const l = Math.hypot(x, z), f = l > 54 ? 54 / l : 1;
+const fit = (x, z, limit) => {
+  const l = Math.hypot(x, z), f = l > limit ? limit / l : 1;
   return { x: x * f, z: z * f };
 };
 function terrain(w) {
@@ -54,12 +54,13 @@ export function showAtlas(ui) {
     'aria-label': 'Island map. Select a location, or use arrow keys to move the destination and Enter to visit.'
   });
   const ctx = map.getContext('2d'), chosen = h('p.atlas-choice', { 'aria-live': 'polite' }), rows = h('div.atlas-list'), views = h('div.atlas-list'), button = (name, fn, props = {}) => h('button.soft', { type: 'button', ...props, on: { click: fn } }, name);
-  let selection = fit(S.focus.x, S.focus.z), chosenMark = null, page = 'marks';
+  const limit = w.o.land?.archipelago ? 70 : 54;
+  let selection = fit(S.focus.x, S.focus.z, limit), chosenMark = null, page = 'marks';
   const visit = (p, view = false) => {
     ui.close(); g.pick('hand'); g.select(0); g.visit(p.x, p.z, view ? p.dist : 12);
     if (view) { S.want.yaw = p.yaw; S.want.tilt = p.tilt; }
   };
-  const choose = (x, z, mark = null) => { selection = fit(x, z); chosenMark = mark; draw(); };
+  const choose = (x, z, mark = null) => { selection = fit(x, z, limit); chosenMark = mark; draw(); };
   const draw = () => {
     ctx.drawImage(base, 0, 0);
     // Gentle coordinate grid; actual landmarks, animals and stations sit on top.

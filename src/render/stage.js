@@ -84,7 +84,7 @@ export class Stage {
     const v = hyp(c.x - c.px, c.z - c.pz) / 0.1; b.v = damp(b.v ?? v, v, 12, dt); const act = c.act;
     b.rig.update(dt, { x, y, z, h, speed: c.held ? 0 : b.v, act, elapsed: c.at, grow, pop: b.pop, lift, slopeP: b.sp, slopeR: b.sr, swim: b.swim > 0.4, cold: c.cold ?? 0, hot: c.hot ?? 0, look, curious,
       bowlHeight: G?.bowl ? L.height(G.bowl.x, G.bowl.z) + 0.38 - y : undefined,
-      food: act === 'reach' && G?.plant ? [G.plant.x, L.height(G.plant.x, G.plant.z) + G.plant.h, G.plant.z] : null, happy: c.act === 'play' || c.act === 'court', wet: c.wetK, snow: w.weather.kind === 'snow' ? w.weather.k * 0.6 : 0 });
+      food: act === 'reach' && G?.plant ? [G.plant.x, L.height(G.plant.x, G.plant.z) + G.plant.h, G.plant.z] : null, happy: c.act === 'play' || c.act === 'court', wet: c.wetK, snow: w.weather.kind === 'snow' && !c.weatherCover ? w.weather.k * 0.6 : 0 });
     if (c.id === this.sel || c.id === this.hover) b.rig.rim(1.6, 1.3, 0.7, c.id === this.sel ? 0.75 : 0.55); else b.rig.rim(0, 0, 0, 0);
   }
   camera(dt) {

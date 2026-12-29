@@ -14,8 +14,17 @@ export class Land {
     const turn = r.range(-0.45, 0.45), flip = r.chance(0.5) ? 1 : -1, dirs = [[0, -1], [-flip, 0], [flip, 0], [0, 1]].map(([x, z]) => [x * Math.cos(turn) - z * Math.sin(turn), x * Math.sin(turn) + z * Math.cos(turn)]);
     this.dirs = dirs; const zoneAt = this.zoneAt = (x, z, out) => { // soft shares of the five climates
       const wx = x + (n2(x / 21, z / 21, 3) - 0.5) * 22, wz = z + (n2(x / 21 + 40, z / 21 + 9, 3) - 0.5) * 22, R = hyp(wx, wz) + 0.01; let s = 0; out[0] = smooth(34, 15, R) + 0.02; s = out[0];
-      for (let i = 0; i < 4; i++) { const a = (wx * dirs[i][0] + wz * dirs[i][1]) / R; out[i + 1] = Math.max(0, a - 0.32) ** 1.6 * smooth(14, 31, R) * 3.4; s += out[i + 1]; } if (o.only != null) { out.fill(0); out[o.only] = 1; s = 1; } for (let i = 0; i < 5; i++) out[i] /= s; return out; };
-    const lakeA = r.range(0, 6.28), lake = [Math.cos(lakeA) * 13, Math.sin(lakeA) * 13, r.range(5.5, 7.5)], isA = Math.atan2(dirs[3][1], dirs[3][0]) + (r.chance(0.5) ? 0.75 : -0.75); this.islet = [Math.cos(isA) * 51, Math.sin(isA) * 51]; this.lake = lake; const tarn = this.tarn = [dirs[0][0] * 33, dirs[0][1] * 33]; const w = new Float32Array(5);
+      for (let i = 0; i < 4; i++) { const a = (wx * dirs[i][0] + wz * dirs[i][1]) / R; out[i + 1] = Math.max(0, a - 0.32) ** 1.6 * smooth(14, 31, R) * 3.4; s += out[i + 1]; } if (o.only != null) { out.fill(0); out[o.only] = 1; s = 1; } for (let i = 0; i < 5; i++) out[i] /= s;
+      if (o.archipelago && o.only == null) for (const isle of this.extraIsles) {
+        const influence=smooth(16,8,hyp(x-isle.x,z-isle.z))*0.88, zi=isle.k==='cairn'?1:isle.k==='basalt'?3:4;
+        if(influence>0) for(let q=0;q<5;q++) out[q]=lerp(out[q],q===zi?1:0,influence);
+      }
+      return out; };
+    const lakeA = r.range(0, 6.28), lake = [Math.cos(lakeA) * 13, Math.sin(lakeA) * 13, r.range(5.5, 7.5)], isA = Math.atan2(dirs[3][1], dirs[3][0]) + (r.chance(0.5) ? 0.75 : -0.75); this.islet = [Math.cos(isA) * 51, Math.sin(isA) * 51]; this.lake = lake;
+    this.extraIsles = o.archipelago ? [[-48,-48], [48,-48], [-48,48], [48,48]]
+      .sort((a, b) => (b[0]-this.islet[0])**2+(b[1]-this.islet[1])**2 - (a[0]-this.islet[0])**2-(a[1]-this.islet[1])**2)
+      .slice(0,3).map(([x,z],i) => ({ x, z, k: ['cairn','basalt','reef'][i], r: 13.6 })) : [];
+    const tarn = this.tarn = [dirs[0][0] * 33, dirs[0][1] * 33]; const w = new Float32Array(5);
     const small = o.small ? 0.72 : 1;
     for (let j = 0; j < HN; j++) for (let i = 0; i < HN; i++) {
       const x = i - HALF, z = j - HALF, R = hyp(x, z) / small, edge = 47 + (n1(x / 26 + 3, z / 26 + 8, 3) - 0.5) * 22; zoneAt(x, z, w);
@@ -32,12 +41,23 @@ export class Land {
       const dt = hyp(x - tarn[0], z - tarn[1]) + (n1(x / 5, z / 5, 2) - 0.5) * 3; h = lerp(h, 0.5, smooth(11, 5.5, dt) * 0.92); h = lerp(h, -0.9, smooth(5.4, 1.5, dt));
       const dl = hyp(x - lake[0], z - lake[1]) + (n1(x / 6, z / 6, 2) - 0.5) * 4; h = lerp(h, 0.42, smooth(lake[2] + 8, lake[2] + 1.5, dl) * 0.8); h = lerp(h, -1.5, smooth(lake[2] + 2, lake[2] - 4, dl));
       const di = hyp(x - this.islet[0], z - this.islet[1]) + (n1(x / 7 + 5, z / 7, 2) - 0.5) * 4; if (!o.small) h = Math.max(h, lerp(-3, 1.5, smooth(11, 4, di))); h = Math.max(h, -5);
+      // Additional outer islands fit into the existing coastline grid.
+      // Carve a genuine navigable channel rather than connecting them to
+      // the main shore. The legacy generator never enters this branch.
+      for (const isle of this.extraIsles) {
+        const d = hyp(x - isle.x, z - isle.z) + (n2(x / 6 + 19, z / 6, 2) - 0.5) * 2.1, R = isle.r;
+        if (d >= R + 3.5) continue;
+        const peak = isle.k === 'basalt' ? 2.7 : isle.k === 'reef' ? 1.1 : 1.8;
+        const shelf = lerp(-1.6, peak, smooth(R, R * 0.5, d)) + (n3(x / 5, z / 5, 2) - 0.5) * 0.46;
+        if (d > R * 0.81) h = Math.min(h, lerp(-1.2, h, smooth(R + 1, R + 3.5, d)));
+        h = Math.max(h, shelf);
+      }
       this.h[j * HN + i] = h;
     }
     for (let j = 0; j < GN; j++) for (let i = 0; i < GN; i++) { const k = j * GN + i, x = i * GS - HALF + 1, z = j * GS - HALF + 1; zoneAt(x, z, w); for (let q = 0; q < 5; q++) this.zone[k * 5 + q] = w[q]; let we = 0; for (let q = 0; q < 5; q++) we += w[q] * ZWET[q]; this.wet[k] = we; this.warp[k] = 0; }
     // Biome shares are generated once, never edited. Retain their exact
     // summed values, while elevation/soil/warp remain live.
-    this.zoneGrass = new Float64Array(GN * GN); this.zoneTemp = new Float64Array(GN * GN);
+    this.nativeWet = this.wet.slice(); this.zoneGrass = new Float64Array(GN * GN); this.zoneTemp = new Float64Array(GN * GN);
     for (let k = 0; k < GN * GN; k++) for (let q = 0; q < 5; q++) {
       this.zoneGrass[k] += this.zone[k * 5 + q] * ZGRASS[q];
       this.zoneTemp[k] += this.zone[k * 5 + q] * ZT[q];

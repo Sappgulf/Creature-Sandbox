@@ -6,17 +6,18 @@ import { HN, GN, SIZE, GS, HALF } from '../sim/land.js';
 
 import { refugeInfluence } from '../sim/items.js';
 
-U.uZone = { value: null }; U.uRefuge = { value: null }; U.uST = { value: 0 }; U.uBrush = { value: new THREE.Vector4(0, 0, 0, 0) }; U.uBrushC = { value: new THREE.Color(1, 1, 1) }; U.uView = { value: 0 }; U.uEye = { value: new THREE.Vector3() };
+U.uSnowpack = { value: null }; U.uWeatherLife = { value: 0 }; U.uZone = { value: null }; U.uRefuge = { value: null }; U.uST = { value: 0 }; U.uBrush = { value: new THREE.Vector4(0, 0, 0, 0) }; U.uBrushC = { value: new THREE.Color(1, 1, 1) }; U.uView = { value: 0 }; U.uEye = { value: new THREE.Vector3() };
 
 const FN = (HN - 1) * 2 + 1; // the drawn land is twice as fine as the one the animals walk on
 export const MAPS = /* glsl */ `
-uniform sampler2D uLand, uField, uZone, uTint, uRefuge; uniform float uST, uSpring, uAutumn, uSize;
+uniform sampler2D uLand, uField, uZone, uTint, uRefuge, uSnowpack; uniform float uWeatherLife, uST, uSpring, uAutumn, uSize;
 float hAt(vec2 p) { return texture2D(uLand, ((p + 64.0) * 2.0 + 0.5) / ${FN}.0).r; }
 vec3 nAt(vec2 p) { float e = 0.8; return normalize(vec3(hAt(p - vec2(e, 0.0)) - hAt(p + vec2(e, 0.0)), 2.0 * e, hAt(p - vec2(0.0, e)) - hAt(p + vec2(0.0, e)))); }
 vec4 fieldAt(vec2 p) { return texture2D(uField, (p + 64.0) / 128.0); }
 vec4 zoneAt(vec2 p) { return texture2D(uZone, (p + 64.0) / 128.0); }
 float tempAt(vec4 f) { return f.a * 2.4 - 1.2 + uST; }
-float snowAt(vec4 f, vec2 p) { float pt = sin(p.x * 0.41 + sin(p.y * 0.33) * 1.7) * sin(p.y * 0.37 + sin(p.x * 0.29) * 2.0); return smoothstep(-0.2, -0.46, tempAt(f) - 0.34 * smoothstep(0.05, 0.7, pt) * smoothstep(0.0, -0.3, f.a * 2.4 - 1.2) * smoothstep(0.45, 0.1, uST)); }
+float seasonalSnowAt(vec4 f, vec2 p) { float pt = sin(p.x * 0.41 + sin(p.y * 0.33) * 1.7) * sin(p.y * 0.37 + sin(p.x * 0.29) * 2.0); return smoothstep(-0.2, -0.46, tempAt(f) - 0.34 * smoothstep(0.05, 0.7, pt) * smoothstep(0.0, -0.3, f.a * 2.4 - 1.2) * smoothstep(0.45, 0.1, uST)); }
+float snowAt(vec4 f, vec2 p) { return uWeatherLife > 0.5 ? texture2D(uSnowpack,(p+64.0)/128.0).r : seasonalSnowAt(f,p); }
 `;
 const GROUND = /* glsl */ `
 // colours are written the way a painter sees them and squared for the light
@@ -38,16 +39,17 @@ void main() {
   { float sc = z.x * smoothstep(0.48, 0.62, a.g * 0.65 + b.b * 0.35) * (1.0 - beach); float st = c0.a * 0.55 + texture2D(uNoise, p / 0.9).g * 0.45; vec3 pc = mix(vec3(0.46, 0.46, 0.5), vec3(0.7, 0.68, 0.68), smoothstep(0.35, 0.65, st)); c = mix(c, pc, sc * 0.85); }
   float leafy = z.y * uAutumn * smoothstep(0.5, 0.75, c0.g); c = mix(c, vec3(0.8, 0.42, 0.16), leafy * 0.6 * (1.0 - rock));
   float s = snowAt(f, p); s = smoothstep(0.22, 0.6, s + (n1 - 0.5) * 0.5 - rock * 0.35 * smoothstep(0.2, 0.36, slope)); vec3 sc = mix(vec3(0.85, 0.89, 0.96), vec3(0.74, 0.82, 0.95), smoothstep(0.3, 0.75, b.r) * 0.8 + 0.2 * smoothstep(0.4, 0.7, a.g)); float tr = smoothstep(0.18, 0.6, f.b); sc *= 1.0 - tr * 0.13;
-  float wetln = smoothstep(0.24, 0.0, h) * 0.38 + uWet * 0.22 * (1.0 - s); c *= 1.0 - wetln; c = mix(c, sc, s);
+  float soilWet = smoothstep(0.56,0.94,f.g)*uWeatherLife; float damp = max(uWet,soilWet);
+  float wetln = smoothstep(0.24, 0.0, h) * 0.38 + damp * 0.22 * (1.0 - s); c *= 1.0 - wetln; c = mix(c, sc, s);
   // little bumps so the light catches the ground
   vec2 e = vec2(0.02, 0.0); float bh = b.b; vec3 bn = normalize(n + vec3(bh - texture2D(uNoise, p / 4.3 + e).b, 0.0, bh - texture2D(uNoise, p / 4.3 + e.yx).b) * (0.9 - 0.5 * s));
   float sh = shadeAt(vP, n, 0.03); vec3 v = normalize(cameraPosition - vP); float ao = 0.86 + 0.14 * smoothstep(0.2, 0.7, a.g);
   vec3 L = lit(c * c, bn, v, vP, ao, 0.12, sh); vec3 hv = normalize(uSun + v); L += uSunC * sh * (s * step(0.988, h_(floor(p * 85.0))) * smoothstep(22.0, 8.0, vD) * 0.9 * pow(max(dot(hv, bn), 0.0), 6.0) + wetln * 0.25 * pow(max(dot(hv, bn), 0.0), 30.0));
   // Rain gathers in flat hollows. The sheen lingers as the ground dries.
-  if (uWet > 0.01 && h > 0.0) {
+  if (damp > 0.01 && h > 0.0) {
     float pool = smoothstep(0.45, 0.66, n1 + 0.14 * tr) * smoothstep(0.95, 0.999, n.y) * (1.0 - s);
     float glint = pow(max(dot(hv, vec3(0., 1., 0.)), 0.0), 65.0);
-    L = mix(L, uSky * 0.58 + uSunC * sh * glint, pool * uWet * 0.56);
+    L = mix(L, uSky * 0.58 + uSunC * sh * glint, pool * damp * 0.56);
   }
   if (h < 0.0) { float cs = texture2D(uNoise, p / 5.0 + uTime * 0.02).g * texture2D(uNoise, p / 4.1 - uTime * 0.017).b; L *= 1.0 + smoothstep(0.16, 0.42, cs) * 0.9 * smoothstep(-3.0, -0.2, h) * smoothstep(0.0, -0.25, h); }
   if (uView > 0.5) { float t = tempAt(f) + (texture2D(uRefuge, (p + 64.0) / 128.0).r * 255.0 - 128.0) * (0.48 / 127.0), gr = f.r; vec3 o = uView < 1.5 ? (t < 0.0 ? mix(vec3(0.95, 0.95, 0.9), vec3(0.18, 0.42, 0.92), clamp(-t * 1.5, 0.0, 1.0)) : mix(vec3(0.95, 0.95, 0.9), vec3(0.95, 0.3, 0.12), clamp(t * 1.5, 0.0, 1.0))) : mix(vec3(0.75, 0.4, 0.2), vec3(0.2, 0.8, 0.3), smoothstep(0.02, 0.6, gr)); L = mix(L, o * o * (0.35 + dot(L, vec3(0.5))), 0.72); }
@@ -82,7 +84,7 @@ void main() {
     foam *= 1.0 - marsh * 0.9;
   }
   float al = mix(mix(0.42, 0.16, marsh), 1.0, smoothstep(0.0, mix(1.9, 0.34, marsh), d)); L += marsh * uSunC * 0.1 * smoothstep(0.05, 0.0, abs(d - 0.035 + (c.r - 0.5) * 0.05));
-  float snow = snowAt(f, p); float ice = snow * coast * smoothstep(3.4, 1.0, d + (a.r - 0.5) * 2.0) * step(0.3, snow); vec3 ic = mix(vec3(0.72, 0.86, 0.94), vec3(0.95, 0.97, 1.0), smoothstep(0.4, 0.7, a.r)); ic = mix(ic, vec3(0.6, 0.78, 0.9), smoothstep(0.03, 0.0, abs(b.r - 0.5)) * 0.6); L = mix(L, lit(ic * ic, vec3(0.0, 1.0, 0.0), v, vP, 1.0, 0.0, s), ice * 0.93); al = max(al, ice * 0.96); foam *= 1.0 - ice;
+  float snow = seasonalSnowAt(f,p); float ice = snow * coast * smoothstep(3.4, 1.0, d + (a.r - 0.5) * 2.0) * step(0.3, snow); vec3 ic = mix(vec3(0.72, 0.86, 0.94), vec3(0.95, 0.97, 1.0), smoothstep(0.4, 0.7, a.r)); ic = mix(ic, vec3(0.6, 0.78, 0.9), smoothstep(0.03, 0.0, abs(b.r - 0.5)) * 0.6); L = mix(L, lit(ic * ic, vec3(0.0, 1.0, 0.0), v, vP, 1.0, 0.0, s), ice * 0.93); al = max(al, ice * 0.96); foam *= 1.0 - ice;
   L = mix(L, (uSunC * (0.3 + 0.7 * s) * 0.5 + uSky) * 0.86, clamp(foam, 0.0, 1.0) * 0.85); al = max(al, clamp(foam, 0.0, 1.0) * 0.9); gl_FragColor = vec4(haze(L, vP, vD), al * smoothstep(-0.12, 0.02, d));
 }`;
 
@@ -120,7 +122,7 @@ export class Island {
     this.bounds = Array.from({ length: 256 }, () => new THREE.Box3());
     this.dry = new Uint32Array((FN + 1) ** 2);
     this.sp = new THREE.Sphere(); this.scene = scene; const half = new Uint16Array(FN * FN); this.half = half; this.fine = new Float32Array(FN * FN); this.tmp = new Float32Array(FN * FN); const tex = (d, n, f, t) => { const x = new THREE.DataTexture(d, n, n, f, t); x.minFilter = x.magFilter = THREE.LinearFilter; x.needsUpdate = true; return x; };
-    U.uLand.value = tex(half, FN, THREE.RedFormat, THREE.HalfFloatType); this.field = new Uint8Array(GN * GN * 4); U.uField.value = tex(this.field, GN, THREE.RGBAFormat, THREE.UnsignedByteType); this.refuge = new Uint8Array(GN * GN).fill(128); U.uRefuge.value = tex(this.refuge, GN, THREE.RedFormat, THREE.UnsignedByteType); this.zone = new Uint8Array(GN * GN * 4); U.uZone.value = tex(this.zone, GN, THREE.RGBAFormat, THREE.UnsignedByteType);
+    U.uLand.value = tex(half, FN, THREE.RedFormat, THREE.HalfFloatType); this.snowpack = new Uint8Array(GN*GN); U.uSnowpack.value = tex(this.snowpack, GN, THREE.RedFormat, THREE.UnsignedByteType); this.field = new Uint8Array(GN * GN * 4); U.uField.value = tex(this.field, GN, THREE.RGBAFormat, THREE.UnsignedByteType); this.refuge = new Uint8Array(GN * GN).fill(128); U.uRefuge.value = tex(this.refuge, GN, THREE.RedFormat, THREE.UnsignedByteType); this.zone = new Uint8Array(GN * GN * 4); U.uZone.value = tex(this.zone, GN, THREE.RGBAFormat, THREE.UnsignedByteType);
     const g = new THREE.InstancedBufferGeometry(), pl = new THREE.PlaneGeometry(TILE, TILE, 16, 16).rotateX(-Math.PI / 2); g.setAttribute('position', pl.attributes.position); g.setIndex(pl.index); this.tiles = new THREE.InstancedBufferAttribute(new Float32Array(512), 2); this.tiles.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iT', this.tiles); this.ground = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: U, vertexShader: VT, fragmentShader: FT })); this.ground.frustumCulled = false; scene.add(this.ground);
     this.sea = new THREE.Mesh(new THREE.CircleGeometry(700, 64).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms: U, vertexShader: VS, fragmentShader: FS, transparent: true, depthWrite: false })); this.sea.renderOrder = 5; scene.add(this.sea); this.version = -1; this.setGrass(100);
   }
@@ -197,13 +199,16 @@ export class Island {
       if (changed) U.uRefuge.value.needsUpdate = true;
       this.refugeActive = !!warmth;
     }
+    let snowChanged=false; U.uWeatherLife.value=land.snowpack ? 1 : 0;
     for (let k = 0; k < GN * GN; k++) {
+      if (land.snowpack) { const v=Math.round(land.snowpack[k]*255); if(v!==this.snowpack[k]) { this.snowpack[k]=v; snowChanged=true; } }
       const o = k * 4;
       blendByte(F, o, land.grass[k], m);
       blendByte(F, o + 1, land.wet[k], m);
       blendByte(F, o + 2, land.trod[k], m);
       blendByte(F, o + 3, (land.baseT(k) + 1.2) / 2.4, m);
     }
+    if (snowChanged) U.uSnowpack.value.needsUpdate=true;
     // Trim the displayed grass only. The simulation still owns forage levels.
     for (const p of items) {
       if (p.k !== 'cottage' && p.k !== 'bed' && p.k !== 'rug' && p.k !== 'shade' && p.k !== 'sunstone') continue;

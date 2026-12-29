@@ -10,14 +10,16 @@ import { clamp } from '../core/math.js';
 const b64 = (a) => { const u = new Uint8Array(a.buffer, a.byteOffset, a.byteLength); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(s); };
 const un = (s, T) => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new T(u.buffer); };
 const small = (a, k) => { const o = new Uint8Array(a.length); for (let i = 0; i < a.length; i++) o[i] = Math.round(clamp(a[i]) * k); return o; };
+const floatField = (s, n) => { try { const a = un(s, Float32Array); return a.length === n && a.every(v => Number.isFinite(v) && v >= 0 && v <= 1) ? a : null; } catch { return null; } };
 const KEEP = ['id', 'name', 'sex', 'x', 'z', 'h', 'age', 'life', 'energy', 'hp', 'mom', 'dad', 'gen', 'line', 'kids', 'cool', 'playAgain', 'sleepy', 'spark', 'fav', 'fed'];
 const r2 = (v) => (typeof v === 'number' ? Math.round(v * 1000) / 1000 : v);
 
 export function pack(w) {
   const L = w.land; return { v: 3, seed: w.seed, o: w.o, t: r2(w.t), tick: w.tick, start: w.start, rng: w.rng.s, nextId: w.nextId, count: w.count, weather: w.weather,
     land: { h: b64(L.h), grass: b64(small(L.grass, 255)), wet: b64(small(L.wet, 255)), warp: b64(L.warp), bare: b64(small(L.bare, 255)) },
-    plants: w.plants.map((p) => [p.id, p.kind, r2(p.x), r2(p.z), r2(p.food), r2(p.h), r2(p.a), r2(p.s), r2(p.age)]), trees: w.trees.map((t) => [t.k, r2(t.x), r2(t.z), r2(t.s), r2(t.a), t.r]), dens: w.dens, props: w.props.map(({ id, k, x, z, a, food }) => food == null ? { id, k, x, z, a } : { id, k, x, z, a, food }),
-    creatures: w.creatures.filter((c) => c.dying == null).map((c) => ({ ...Object.fromEntries(KEEP.map((k) => [k, r2(c[k])])), g: [c.g.q, c.g.d], preg: c.preg ? { t: r2(c.preg.t), dad: c.preg.dad, kids: c.preg.kids.map((k) => [k.genome.q, k.genome.d, k.news]) } : null })),
+    ...(w.weatherLife ? { climate: { snow: b64(L.snowpack), wet: b64(L.wet) } } : {}),
+    plants: w.plants.map((p) => [p.id, p.kind, r2(p.x), r2(p.z), r2(p.food), r2(p.h), r2(p.a), r2(p.s), r2(p.age)]), trees: w.trees.map((t) => [t.k, r2(t.x), r2(t.z), r2(t.s), r2(t.a), t.r]), dens: w.dens, props: w.props.map(({ id, k, x, z, a, food, water }) => ({ id, k, x, z, a, ...(food == null ? {} : { food }), ...(water == null ? {} : { water }) })),
+    creatures: w.creatures.filter((c) => c.dying == null).map((c) => ({ ...Object.fromEntries(KEEP.map((k) => [k, r2(c[k])])), ...(w.weatherLife ? { wetK: c.wetK } : {}), g: [c.g.q, c.g.d], preg: c.preg ? { t: r2(c.preg.t), dad: c.preg.dad, kids: c.preg.kids.map((k) => [k.genome.q, k.genome.d, k.news]) } : null })),
     tree: [...w.tree.values()].map((r) => [r.id, r.name, r.g.q, r.g.d, r.sex, r.mom, r.dad, r.gen, Math.round(r.born), r.died == null ? null : Math.round(r.died), r.cause, r.kids, r.log, r.line, r.by ?? 0, r.star ? 1 : 0, r.kit]),
     story: { hist: w.story.hist, base: w.story.base, last: w.story.last, seen: w.story.seen, next: w.story.next }, goal: w.goalState ?? null, ...(w.care ? { care: readCare(w.care) } : {}), ...((w.seen || w.views) ? { explore: { seen: Object.keys(w.seen ?? {}), views: w.views ?? [] } } : {}) };
 }
@@ -27,8 +29,8 @@ export function unpack(s) {
   w.yard = indexItems(w.props, L); w.care = readCare(s.care); if (s.explore) Object.assign(w, readExplore(s.explore));
   w.plants = s.plants.map(([id, kind, x, z, food, h, a, sc, age]) => ({ id, kind, x, z, food, h, a, s: sc, age })); w.trees = s.trees.map(([k, x, z, sc, a, r]) => ({ k, x, z, s: sc, a, r })); w.tree.clear(); w.used.clear();
   for (const [id, name, q, d, sex, mom, dad, gen, born, died, cause, kids, log, line, by, star, kit] of s.tree) w.tree.set(id, { id, name, g: { q, d }, sex, mom, dad, gen, born, died, cause, kids, log, line, by, kit, star: !!star });
-  w.creatures = []; w.byId.clear(); for (const c of s.creatures) { const g = { q: c.g[0], d: c.g[1] }, o = { ...c, g, p: express(g), px: c.x, pz: c.z, ph: c.h, v: 0, act: 'idle', at: 0, next: 0.3, goal: null, fear: 0, held: false, swim: false, wetK: 0, tired: 0, bad: {}, chill: 0, hurt: '', preg: c.preg ? { t: c.preg.t, dad: c.preg.dad, kids: c.preg.kids.map(([q, d, news]) => ({ genome: { q, d }, news })) } : null }; w.creatures.push(o); w.byId.set(o.id, o); w.used.add(o.name); }
-  Object.assign(w.story, s.story); w.goalState = s.goal; w.tg = null; w.season(); w.index(); w.sortKinds(); w.events.length = 0; return w;
+  w.creatures = []; w.byId.clear(); for (const c of s.creatures) { const g = { q: c.g[0], d: c.g[1] }, o = { ...c, g, p: express(g), px: c.x, pz: c.z, ph: c.h, v: 0, act: 'idle', at: 0, next: 0.3, goal: null, fear: 0, held: false, swim: false, wetK: Number.isFinite(c.wetK) ? clamp(c.wetK) : 0, tired: 0, bad: {}, chill: 0, hurt: '', preg: c.preg ? { t: c.preg.t, dad: c.preg.dad, kids: c.preg.kids.map(([q, d, news]) => ({ genome: { q, d }, news })) } : null }; w.creatures.push(o); w.byId.set(o.id, o); w.used.add(o.name); }
+  Object.assign(w.story, s.story); w.goalState = s.goal; w.tg = null; w.season(); if (s.climate || s.o.weatherLife) { w.enableWeather(); const snow = floatField(s.climate?.snow, L.wet.length), wet = floatField(s.climate?.wet, L.wet.length); if (snow) L.snowpack.set(snow); if (wet) L.wet.set(wet); } w.index(); w.sortKinds(); w.events.length = 0; return w;
 }
 
 // ---------------------------------------------------------------- the old game

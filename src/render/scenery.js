@@ -132,13 +132,14 @@ export class Scenery {
       const h = L.height(p.x, p.z);
       if (p.k === 'lily' ? h >= 0 : h < 0) continue;
       this.put(p.k, p.x, p.k === 'lily' ? 0 : h - 0.025, p.z, p.a, GARDEN.includes(p.k) ? 1.15 : 1, p.food ?? 1, (p.id * 0.618) % 1, cold(p.x, p.z), p);
+      if (p.k === 'barrel') { const water=p.water??0; this.put('barrelGauge',p.x,h+0.24+0.48*water,p.z,p.a,1,1,0,0,p); if(water>0.015)this.put('barrelWater',p.x,h+0.25+0.55*water,p.z,p.a,1,1,0,0,p); }
       if ((p.k === 'cottage' || p.k === 'shade') && (dist > 10 || (focus.x - p.x) ** 2 + (focus.z - p.z) ** 2 > 16)) {
         this.put(p.k === 'shade' ? 'shadeRoof' : 'cottageRoof', p.x, h - 0.025, p.z, p.a, 1, 1, 0, cold(p.x, p.z), p);
       }
     }
     for (const q of w.trees) this.put(q.k, q.x, L.height(q.x, q.z) - 0.05, q.z, q.a, q.s, 1, (q.a * 0.37) % 1, cold(q.x, q.z), q);
     for (const m of w.marks) this.put(m.k, m.x, Math.max(m.k === 'spiral' ? -0.35 : -9, L.height(m.x, m.z)) - 0.04, m.z, m.a, 1, 1, 0.5, m.k === 'spring' ? 0 : cold(m.x, m.z), m.k === 'oldoak' || m.k === 'arch' ? m : null);
-    for (const p of w.plants) { const g = p.age < 1 ? p.age * p.age * (3 - 2 * p.age) : 1, pop = p.age < 1 ? 1 + 0.12 * Math.sin(p.age * 9) : 1, s = p.kind === 'tree' ? p.h / 1.98 : p.s; this.put(p.kind === 'tree' ? (p.look ??= FRUIT[L.zoneOf(p.x, p.z)][p.id % FRUIT[L.zoneOf(p.x, p.z)].length]) : p.kind, p.x, L.height(p.x, p.z) - (p.kind === 'reed' ? 0 : 0.03), p.z, p.a, s * (0.08 + 0.92 * g) * pop, Math.min(1, p.food / PLANTS[p.kind].max), (p.a * 0.31) % 1, cold(p.x, p.z), p); }
+    for (const p of w.plants) { const g = p.age < 1 ? p.age * p.age * (3 - 2 * p.age) : 1, pop = p.age < 1 ? 1 + 0.12 * Math.sin(p.age * 9) : 1, s = p.kind === 'tree' ? p.h / 1.98 : p.s; this.put(p.kind === 'tree' ? (p.look ??= FRUIT[L.zoneOf(p.x, p.z)][p.id % FRUIT[L.zoneOf(p.x, p.z)].length]) : p.kind, p.x, p.kind === 'waterleaf' ? 0.035 : L.height(p.x, p.z) - (p.kind === 'reed' ? 0 : 0.03), p.z, p.a, s * (0.08 + 0.92 * g) * pop, Math.min(1, p.food / PLANTS[p.kind].max), (p.a * 0.31) % 1, cold(p.x, p.z), p); }
     const R = dist * 1.35 + 14;
     if (dist < 70) for (const b of this.bits) {
       const x = b[1], z = b[2];

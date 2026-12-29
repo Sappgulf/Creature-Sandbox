@@ -1,9 +1,9 @@
 // Keep the v3 props array as the single source of truth. Only active items
 // participate in AI queries, so a garden of 96 flowers costs no extra scans.
 export const GARDEN = ['blossom', 'lantern', 'lupine', 'shroom', 'willow', 'rock', 'lily', 'pine'];
-export const HOME = ['cottage', 'bed', 'rug', 'bowl', 'ball', 'sunstone', 'shade', 'fence', 'fenceZ', 'gate'];
+export const HOME = ['cottage', 'bed', 'rug', 'bowl', 'ball', 'sunstone', 'shade', 'barrel', 'fence', 'fenceZ', 'gate'];
 export function indexItems(items, land) {
-  const yard = { fence: [], gate: [], cottage: [], bed: [], ball: [], bowl: [], sunstone: [], shade: [] };
+  const yard = { fence: [], gate: [], cottage: [], bed: [], ball: [], bowl: [], sunstone: [], shade: [], barrel: [] };
   for (const p of items) {
     if (Object.hasOwn(yard, p.k) && land.height(p.x, p.z) >= 0) yard[p.k].push(p);
   }
@@ -59,6 +59,7 @@ export function editItem(w, x, z, { action, move }) {
     if (items.length >= 96) return no('Remove an item to make room.');
     const item = { id, k, x, z, a };
     if (k === 'bowl') item.food = 1;
+    if (k === 'barrel') item.water = 0;
     items.push(item);
   }
   w.yard = indexItems(items, w.land);

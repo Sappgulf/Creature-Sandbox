@@ -161,9 +161,59 @@ export function flora(lod = 0) {
     let last = null; for (let i = 0; i < n; i++) { const t = norm(sub(pts[Math.min(n - 1, i + 1)], pts[Math.max(0, i - 1)])), w = norm(cross(t, N)), s = Math.sin((i / (n - 1)) * 2.9 * 15 * TAU / (lod ? 2 : 1)), col = mix(A, B2, Math.max(0, Math.min(1, s * 2.2 + 0.15))), row = []; for (let q = 0; q <= sides; q++) { const a = (q / sides) * TAU, d = add(mul(w, Math.cos(a)), mul(N, Math.sin(a))), rr = rad[i] * (1 + 0.035 * s); row.push(k.v(add(pts[i], mul(d, rr)), d, mul(mix(col, A, Math.max(0, -d[1])), 0.8 + 0.2 * Math.max(0, d[1])), [0, 0, 0, 0])); } if (last) for (let q = 0; q < sides; q++) k.i.push(last[q], row[q], last[q + 1], last[q + 1], row[q], row[q + 1]); last = row; }
     const e = pts[n - 1], r = rad[n - 1]; k.ball(e, [r * 0.8, r * 0.86, r * 0.86], hex('#5a3a30'), 16); for (let i = 0; i < 6; i++) k.ball([Math.cos(i * 1.05) * 1.25, 0.05, Math.sin(i * 1.05) * 1.1], [0.42, 0.17, 0.36], hex(i % 2 ? '#5f8a4a' : '#6f9a50'), 10, 6); });
   make('nest', 151, (k, r) => { const c = hex('#8a6a4c'), d = hex('#c9a77c'); for (let i = 0; i < (lod ? 40 : 110); i++) { const a = r.next() * TAU, y = r.range(0.0, 0.5), R = 0.85 + y * 0.75 + r.range(-0.08, 0.1), q = r.range(0.35, 0.7) * (r.chance(0.5) ? 1 : -1), P = (t, u) => [Math.cos(a + t) * R, y + u, Math.sin(a + t) * R]; k.tube([P(-q, r.range(-0.08, 0.08)), P(0, 0.03), P(q, r.range(-0.08, 0.12))], [0.02, 0.035, 0.018], c, d, 4); } k.ball([0, 0.02, 0], [0.85, 0.16, 0.85], hex('#a98a63'), 14); for (const [x, z, h] of [[0.2, 0.1, '#bfe3dc'], [-0.28, 0.16, '#f2d9b8'], [0.0, -0.32, '#e6c0cf']]) { k.ball([x, 0.36, z], [0.24, 0.33, 0.24], hex(h), 14); for (let i = 0; i < 9; i++) { const a = i * 2.4, y = -0.7 + (i / 9) * 1.4, q = Math.sqrt(1 - y * y); k.ball([x + Math.cos(a) * q * 0.235, 0.36 + y * 0.32, z + Math.sin(a) * q * 0.235], [0.022, 0.022, 0.022], hex('#8a6d6a'), 5); } } });
+  // Three outer-island discoveries. Distant forms retain their silhouette.
+  make('cairn', 153, (k, r) => {
+    const a = hex('#b9aa86'), b = hex('#756b5c');
+    for (let j = 0; j < 6; j++) { const f = 1 - j / 7;
+      k.stone([Math.sin(j * 2.1) * 0.10, 0.2 + j * 0.28, 0], [f * 0.85, 0.20, f * 0.62], a, b, r, { seg: lod ? 9 : 16, kind: 10, flat: 0.5 });
+    }
+    for (let j = 0; j < 5; j++) { const q = j * TAU / 5; k.stone([Math.cos(q)*1.55, 0.1, Math.sin(q)*1.55], [0.28,0.18,0.24], a,b,r,{seg: lod?6:10,kind:10}); }
+  });
+  make('basalt', 155, (k, r) => {
+    const a = hex('#626d79'), b = hex('#333b43');
+    for (let j = 0; j < 7; j++) { const q = j * TAU / 6, x=j?Math.cos(q)*0.95:0, z=j?Math.sin(q)*0.95:0, h=j?1.1+0.8*Math.sin(q*1.3)**2:2.8;
+      k.tube([[x,-0.04,z],[x,h*0.92,z],[x+0.06,h,z]], [0.38,0.34,0.31],b,a,6,10);
+      k.ball([x+0.06,h,z],[0.33,0.10,0.3],a,8,10);
+    }
+  });
+  make('reef', 157, (k,r) => {
+    const sand=hex('#d2a46e'), sea=hex('#52bcbd'), shell=hex('#f1be93');
+    k.ball([0,0.035,0],[1.7,0.16,1.4],sand,24,10);
+    k.ball([0,0.20,0],[1.18,0.035,0.96],sea,24,13);
+    for(let i=0;i<(lod?8:14);i++){const a=i*TAU/(lod?8:14),d=1.25+r.range(-0.06,0.12);k.ball([Math.cos(a)*d,0.20,Math.sin(a)*d*0.86],[0.18,0.13,0.17],i%2?shell:sand,8,10);}
+    for(let i=0;i<4;i++){const a=i*2.4;k.tube([[Math.cos(a)*0.7,0.19,Math.sin(a)*0.6],[Math.cos(a)*0.7,0.42,Math.sin(a)*0.6],[Math.cos(a)*0.75,0.60,Math.sin(a)*0.65]],[0.055,0.045,0.025],shell,hex('#eb8758'),5);}
+  });
   make('bush', 119, (k, r) => { k.crown([[0, 0.34, 0, 0.44], [0.36, 0.26, 0.18, 0.31], [-0.32, 0.25, 0.2, 0.3], [0.05, 0.25, -0.36, 0.3]], 170, 0.115, hex('#2f6b3f'), hex('#8fbe5a'), r, { sq: 0.88, tile: 'small', up: 0.3, kind: 2 }); for (let i = 0; i < 24; i++) { const a = i * 2.4, y = 0.2 + ((i * 7) % 10) * 0.05, R = 0.62 * Math.sqrt(Math.max(0.1, 1 - ((y - 0.3) / 0.46) ** 2)) - 0.035; k.ball([Math.cos(a) * R, y, Math.sin(a) * R], 0.047, hex('#f0496a'), 9, 7, [((i % 6) + 0.5) / 6, 0], hex('#a81a48')); } });
   make('root', 121, (k, r) => { for (let i = 0; i < 9; i++) k.frond([0, 0.05, 0], i * 0.698 + r.range(-0.1, 0.1), r.range(0.42, 0.64), 0.12, 0.4, 0.28, hex('#4a8a5c'), hex('#a9d38a'), i / 9, { n: 4, tile: 'frond', kind: 2 }); for (let i = 0; i < 5; i++) { const a = i * 1.257 + 0.4; k.ball([Math.cos(a) * 0.19, 0.06, Math.sin(a) * 0.19], [0.125, 0.135, 0.125], hex('#c78ee0'), 12, 7, [(i + 0.4) / 5, 0], hex('#f6e4ec')); } });
   make('reed', 123, (k, r) => { for (let i = 0; i < (lod ? 10 : 24); i++) { const a = r.next() * TAU, d = Math.sqrt(r.next()) * 0.5, x = Math.cos(a) * d, z = Math.sin(a) * d, h = r.range(0.9, 1.75), t = r.range(-0.24, 0.24), c = mix(hex('#5f9550'), hex('#b7cc72'), r.next()); k.tube([[x, -0.5, z], [x + t * 0.25, h * 0.5, z], [x + t, h, z + t * 0.5]], [0.02, 0.017, 0.004], mul(c, 0.7), c, 4, 4); if (i % 4 === 0) { k.tube([[x + t * 0.45, h * 0.7, z + t * 0.2], [x + t * 0.8, h * 0.9, z + t * 0.38]], [0.042, 0.038], hex('#7e4a2e'), hex('#a5663f'), 8, 7); } } for (let i = 0; i < 6; i++) k.ball([Math.cos(i * 1.05) * 0.3, 0.1, Math.sin(i * 1.05) * 0.3], 0.05, hex('#ffe08a'), 7, 7, [(i + 0.5) / 6, 0], hex('#e7a93c')); });
+  make('pear', 163, (k,r) => {
+    const dark=hex('#276448'), green=hex('#76ad64'), pink=hex('#e15c55'), gold=hex('#ffb665');
+    for(let i=0;i<(lod?4:6);i++) {
+      const a=i*2.399, d=i?0.29:0, x=Math.cos(a)*d,z=Math.sin(a)*d,y=0.30+(i%3)*0.21;
+      k.ball([x,y,z],[0.18,0.35,0.12],green,12,0,[0,0],dark);
+      if(!lod) for(let j=0;j<5;j++) k.ball([x+(j%2?0.10:-0.1),y-0.13+j*0.065,z+0.105],0.013,hex('#fff0c4'),5);
+      k.ball([x,y+0.33,z],[0.085,0.125,0.085],pink,10,7,[(i+0.5)/6,0],gold);
+    }
+  });
+  make('snowberry',165,(k,r)=>{
+    const leaf=hex('#a0bfad'), dark=hex('#4e8279'), twig=hex('#826a73'), berry=hex('#cc264e');
+    for(let i=0;i<(lod?5:8);i++){
+      const a=i*2.399,d=0.28+(i%3)*0.055,x=Math.cos(a)*d,z=Math.sin(a)*d,y=0.30+(i%4)*0.12;
+      k.tube([[0,-0.06,0],[x*0.45,y*0.6,z*0.45],[x,y,z]],[0.022,0.015,0.009],twig,twig,5);
+      k.ball([x,y,z],[0.17,0.095,0.16],leaf,10,0,[0,0],dark);
+      for(let j=0;j<(lod?1:3);j++) k.ball([x+Math.cos(j*2.1+a)*0.10,y+0.075,z+Math.sin(j*2.1+a)*0.10],0.065,berry,9,7,[((i+j)%6+0.5)/6,0],hex('#8c284d'));
+    }
+  });
+  make('waterleaf',167,(k,r)=>{
+    const jade=hex('#2e8f77'), light=hex('#aada83'), fruit=hex('#ffd36c');
+    for(let i=0;i<(lod?5:8);i++){
+      const a=i*2.399,d=0.13+(i%3)*0.11,x=Math.cos(a)*d,z=Math.sin(a)*d,y=0.04+(i%2)*0.025;
+      k.ball([x,y,z],[0.22,0.032,0.19],jade,12,0,[0,0],light);
+      k.tube([[0,0.04,0],[x,0.075,z]],[0.014,0.008],light,light,4,0);
+      k.ball([x,y+0.085,z],0.065,fruit,10,7,[(i%5+0.5)/5,0],hex('#e28b42'));
+    }
+    k.ball([0,0.16,0],[0.09,0.08,0.09],hex('#f2f0bd'),10);
+  });
   make('fall', 125, (k) => { k.ball([0, 0.12, 0], [0.125, 0.135, 0.125], hex('#ffb155'), 14, 0, [0, 0], hex('#ee4f66')); k.tube([[0, 0.24, 0], [0.03, 0.31, 0]], [0.013, 0.009], BARK, BARK, 5); k.card([0.07, 0.29, 0], [0.05, 0.02, 0], [0, 0.02, 0.05], [0, 1, 0], hex('#7fb45a'), 'broad', 2, 0.5); });
   make('den', 127, (k, r) => { const s = hex('#a9855f'), g = hex('#8db85c'); k.ball([0, -0.1, -0.25], [1.5, 1.2, 1.35], g, 26, 6, [0, 0], s); k.ball([0, 0.2, 0.93], [0.68, 0.6, 0.32], hex('#33241f'), 18); for (let i = 0; i < 11; i++) { const a = (i / 10) * Math.PI; k.stone([Math.cos(a) * 0.76, 0.2 + Math.sin(a) * 0.68, 1.02], [0.16, 0.14, 0.15], hex(i % 2 ? '#c3b6a3' : '#aea196'), hex('#857a70'), r, { seg: 10, planes: 8 }); } k.crown([[-0.75, 0.82, -0.3, 0.3], [0.72, 0.8, -0.45, 0.32], [0, 1.02, -0.6, 0.34], [-0.2, 0.9, 0.35, 0.2]], 130, 0.12, hex('#417a3f'), hex('#a7ca62'), r, { tile: 'small', sq: 0.5, kind: 2 }); for (let i = 0; i < 9; i++) { const a = i * 2.4; k.ball([Math.cos(a) * 0.7, 1.02 - (i % 3) * 0.05, -0.3 + Math.sin(a) * 0.6], [0.045, 0.03, 0.045], hex(['#ffe08a', '#f7a8bd', '#fff6e8'][i % 3]), 7); } });
   make('meat', 129, (k) => { for (let i = 0; i < 5; i++) { const x = -0.34 + i * 0.17; k.tube([[x, 0, -0.26], [x * 0.9, 0.28, -0.2], [x * 0.85, 0.37, 0.03], [x * 0.95, 0.22, 0.24], [x, 0.03, 0.28]], [0.018, 0.03, 0.034, 0.028, 0.012], hex('#efe4d0'), hex('#fffaf0'), 7, 0); } k.ball([0, 0.08, 0], [0.42, 0.13, 0.25], hex('#c25d55'), 14, 0, [0, 0], hex('#8c3a3a')); });
