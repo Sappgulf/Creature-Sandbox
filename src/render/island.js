@@ -12,13 +12,13 @@ const clampRain=x=>Math.max(0,Math.min(9,x));
 const FN = (HN - 1) * 2 + 1; // the drawn land is twice as fine as the one the animals walk on
 export const MAPS = /* glsl */ `
 uniform sampler2D uLand, uField, uZone, uTint, uRefuge, uSnowpack; uniform float uWeatherLife, uST, uSpring, uAutumn, uSize;
-float hAt(vec2 p) { return texture2D(uLand, ((p + 64.0) * 2.0 + 0.5) / ${FN}.0).r; }
+float hAt(vec2 p) { return texture2D(uLand, ((p + uSize * 0.5) * 2.0 + 0.5) / (uSize * 2.0 + 1.0)).r; }
 vec3 nAt(vec2 p) { float e = 0.8; return normalize(vec3(hAt(p - vec2(e, 0.0)) - hAt(p + vec2(e, 0.0)), 2.0 * e, hAt(p - vec2(0.0, e)) - hAt(p + vec2(0.0, e)))); }
-vec4 fieldAt(vec2 p) { return texture2D(uField, (p + 64.0) / 128.0); }
-vec4 zoneAt(vec2 p) { return texture2D(uZone, (p + 64.0) / 128.0); }
+vec4 fieldAt(vec2 p) { return texture2D(uField, (p + uSize*0.5) / uSize); }
+vec4 zoneAt(vec2 p) { return texture2D(uZone, (p + uSize*0.5) / uSize); }
 float tempAt(vec4 f) { return f.a * 2.4 - 1.2 + uST; }
 float seasonalSnowAt(vec4 f, vec2 p) { float pt = sin(p.x * 0.41 + sin(p.y * 0.33) * 1.7) * sin(p.y * 0.37 + sin(p.x * 0.29) * 2.0); return smoothstep(-0.2, -0.46, tempAt(f) - 0.34 * smoothstep(0.05, 0.7, pt) * smoothstep(0.0, -0.3, f.a * 2.4 - 1.2) * smoothstep(0.45, 0.1, uST)); }
-float snowAt(vec4 f, vec2 p) { return uWeatherLife > 0.5 ? texture2D(uSnowpack,(p+64.0)/128.0).r : seasonalSnowAt(f,p); }
+float snowAt(vec4 f, vec2 p) { return uWeatherLife > 0.5 ? texture2D(uSnowpack,(p+uSize*0.5)/uSize).r : seasonalSnowAt(f,p); }
 `;
 const GROUND = /* glsl */ `
 // colours are written the way a painter sees them and squared for the light
@@ -26,7 +26,7 @@ vec3 grassCol(vec4 z, float n, float m) { float md = max(0.0, 1.0 - z.x - z.y - 
   c = mix(c, mix(c, vec3(0.78, 0.6, 0.3), 0.4), uAutumn * (1.0 - z.z) * (1.0 - z.w * 0.75)); c = mix(c, c * vec3(0.94, 1.07, 0.9), uSpring); return c * (0.9 + 0.2 * m); }
 vec3 soilCol(vec4 z, float n) { float md = max(0.0, 1.0 - z.x - z.y - z.z - z.w); return (md * vec3(0.6, 0.48, 0.35) + z.x * vec3(0.56, 0.52, 0.48) + z.y * vec3(0.47, 0.35, 0.25) + z.z * mix(vec3(0.93, 0.78, 0.54), vec3(0.88, 0.66, 0.42), n) + z.w * vec3(0.42, 0.37, 0.28)) * (0.88 + 0.24 * n); }
 `;
-const VT = /* glsl */ `${MAPS} attribute vec2 iT; varying vec3 vP; varying float vD; varying vec3 vN2; void main() { vec3 p = position; p.xz += iT; vec2 q = clamp(p.xz, vec2(-64.0), vec2(64.0)); p.y = hAt(q); vP = p; vN2 = nAt(q); vec4 m = viewMatrix * vec4(p, 1.0); vD = -m.z; gl_Position = projectionMatrix * m; }`;
+const VT = /* glsl */ `${MAPS} attribute vec2 iT; varying vec3 vP; varying float vD; varying vec3 vN2; void main() { vec3 p = position; p.xz += iT; vec2 q = clamp(p.xz, vec2(-uSize*0.5), vec2(uSize*0.5)); p.y = hAt(q); vP = p; vN2 = nAt(q); vec4 m = viewMatrix * vec4(p, 1.0); vD = -m.z; gl_Position = projectionMatrix * m; }`;
 const FT = /* glsl */ `${LIGHT}${MAPS}${GROUND}
 varying vec3 vP; varying float vD; varying vec3 vN2; uniform vec4 uBrush; uniform vec3 uBrushC; uniform float uView; uniform sampler2D uSplat;
 void main() {
@@ -53,7 +53,7 @@ void main() {
     L = mix(L, uSky * 0.58 + uSunC * sh * glint, pool * damp * 0.56);
   }
   if (h < 0.0) { float cs = texture2D(uNoise, p / 5.0 + uTime * 0.02).g * texture2D(uNoise, p / 4.1 - uTime * 0.017).b; L *= 1.0 + smoothstep(0.16, 0.42, cs) * 0.9 * smoothstep(-3.0, -0.2, h) * smoothstep(0.0, -0.25, h); }
-  if (uView > 0.5) { float t = tempAt(f) + (texture2D(uRefuge, (p + 64.0) / 128.0).r * 255.0 - 128.0) * (0.48 / 127.0), gr = f.r; vec3 o = uView < 1.5 ? (t < 0.0 ? mix(vec3(0.95, 0.95, 0.9), vec3(0.18, 0.42, 0.92), clamp(-t * 1.5, 0.0, 1.0)) : mix(vec3(0.95, 0.95, 0.9), vec3(0.95, 0.3, 0.12), clamp(t * 1.5, 0.0, 1.0))) : mix(vec3(0.75, 0.4, 0.2), vec3(0.2, 0.8, 0.3), smoothstep(0.02, 0.6, gr)); L = mix(L, o * o * (0.35 + dot(L, vec3(0.5))), 0.72); }
+  if (uView > 0.5) { float t = tempAt(f) + (texture2D(uRefuge, (p + uSize*0.5) / uSize).r * 255.0 - 128.0) * (0.48 / 127.0), gr = f.r; vec3 o = uView < 1.5 ? (t < 0.0 ? mix(vec3(0.95, 0.95, 0.9), vec3(0.18, 0.42, 0.92), clamp(-t * 1.5, 0.0, 1.0)) : mix(vec3(0.95, 0.95, 0.9), vec3(0.95, 0.3, 0.12), clamp(t * 1.5, 0.0, 1.0))) : mix(vec3(0.75, 0.4, 0.2), vec3(0.2, 0.8, 0.3), smoothstep(0.02, 0.6, gr)); L = mix(L, o * o * (0.35 + dot(L, vec3(0.5))), 0.72); }
   if (uBrush.w > 0.0) { float d = length(p - uBrush.xy), R = uBrush.z; float ring = smoothstep(0.13, 0.03, abs(d - R)) + smoothstep(R, 0.0, d) * 0.16; float dash = step(0.35, fract(atan(p.y - uBrush.y, p.x - uBrush.x) * 5.1 + uTime * 0.35)); L += uBrushC * (smoothstep(0.13, 0.03, abs(d - R)) * dash + smoothstep(R, 0.0, d) * 0.16) * uBrush.w; ring; }
   gl_FragColor = vec4(haze(L, vP, vD), 1.0);
 }`.replace('void main() {', 'float h_(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }\nvoid main() {');
@@ -70,7 +70,7 @@ float rainRing(vec2 p,float phaseOffset) {
 }
 void main() {
   vec2 p=vP.xz;
-  float inside=step(max(abs(p.x),abs(p.y)),63.9), edge=smoothstep(61.,63.9,max(abs(p.x),abs(p.y)));
+  float edgeMax=uSize*.5,inside=step(max(abs(p.x),abs(p.y)),edgeMax-.1),edge=smoothstep(edgeMax-3.,edgeMax-.1,max(abs(p.x),abs(p.y)));
   float h=mix(inside>.5?hAt(p):-5.,-5.,edge), depth=-h;if(depth<-.12)discard;
   float coast=1.-smoothstep(.55,2.92,depth), d=mix(5.,depth,coast), marsh=0.,lake=0.;
   // Offshore water has no biome texture, ice or local terrain shadow.
@@ -169,13 +169,36 @@ function blendByte(field, i, value, mix) {
 }
 export class Island {
   constructor(scene) {
-    this.bounds = Array.from({ length: 256 }, () => new THREE.Box3());
-    this.dry = new Uint32Array((FN + 1) ** 2);
-    this.sp = new THREE.Sphere(); this.scene = scene; const half = new Uint16Array(FN * FN); this.half = half; this.fine = new Float32Array(FN * FN); this.tmp = new Float32Array(FN * FN); const tex = (d, n, f, t) => { const x = new THREE.DataTexture(d, n, n, f, t); x.minFilter = x.magFilter = THREE.LinearFilter; x.needsUpdate = true; return x; };
-    U.uLand.value = tex(half, FN, THREE.RedFormat, THREE.HalfFloatType); this.rainPatch=new Uint8Array(GN*GN); U.uRainPatch.value=tex(this.rainPatch,GN,THREE.RedFormat,THREE.UnsignedByteType); this.snowpack = new Uint8Array(GN*GN); U.uSnowpack.value = tex(this.snowpack, GN, THREE.RedFormat, THREE.UnsignedByteType); this.field = new Uint8Array(GN * GN * 4); U.uField.value = tex(this.field, GN, THREE.RGBAFormat, THREE.UnsignedByteType); this.refuge = new Uint8Array(GN * GN).fill(128); U.uRefuge.value = tex(this.refuge, GN, THREE.RedFormat, THREE.UnsignedByteType); this.zone = new Uint8Array(GN * GN * 4); U.uZone.value = tex(this.zone, GN, THREE.RGBAFormat, THREE.UnsignedByteType);
+    this.sp=new THREE.Sphere();this.scene=scene;
     const g = new THREE.InstancedBufferGeometry(), pl = new THREE.PlaneGeometry(TILE, TILE, 16, 16).rotateX(-Math.PI / 2); g.setAttribute('position', pl.attributes.position); g.setIndex(pl.index); this.tiles = new THREE.InstancedBufferAttribute(new Float32Array(512), 2); this.tiles.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iT', this.tiles); this.ground = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: U, vertexShader: VT, fragmentShader: FT })); this.ground.frustumCulled = false; scene.add(this.ground);
-    this.sea = new THREE.Mesh(new THREE.CircleGeometry(700, 64).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms: U, vertexShader: VS, fragmentShader: FS, transparent: true, depthWrite: false })); this.sea.renderOrder = 5; scene.add(this.sea); this.version = -1; this.setGrass(100);
+    this.sea = new THREE.Mesh(new THREE.CircleGeometry(700, 64).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ uniforms: U, vertexShader: VS, fragmentShader: FS, transparent: true, depthWrite: false })); this.sea.renderOrder = 5; scene.add(this.sea); this.version = -1; this.resizeLand(SIZE); this.setGrass(100);
   }
+  resizeLand(size){
+    if(this.mapSize===size)return false;
+    const n=this.mapSize=size,half=this.mapHalf=n/2,GN=this.gn=n/GS,HN=this.hn=n+1,FN=this.fn=n*2+1,tiles=this.tileN=n/8;
+    U.uSize.value=n;U.uMapHalf.value=half;
+    this.bounds=Array.from({length:tiles*tiles},()=>new THREE.Box3());
+    this.dry=new Uint32Array((FN+1)**2);
+    this.half=new Uint16Array(FN*FN);this.fine=new Float32Array(FN*FN);this.tmp=new Float32Array(FN*FN);
+    this.rainPatch=new Uint8Array(GN*GN);this.snowpack=new Uint8Array(GN*GN);this.field=new Uint8Array(GN*GN*4);this.refuge=new Uint8Array(GN*GN).fill(128);this.zone=new Uint8Array(GN*GN*4);
+    const tex=(key,data,n,format,type)=>{
+      U[key].value?.dispose();const t=new THREE.DataTexture(data,n,n,format,type);t.minFilter=t.magFilter=THREE.LinearFilter;t.needsUpdate=true;U[key].value=t;
+    };
+    tex('uLand',this.half,FN,THREE.RedFormat,THREE.HalfFloatType);
+    tex('uRainPatch',this.rainPatch,GN,THREE.RedFormat,THREE.UnsignedByteType);
+    tex('uSnowpack',this.snowpack,GN,THREE.RedFormat,THREE.UnsignedByteType);
+    tex('uField',this.field,GN,THREE.RGBAFormat,THREE.UnsignedByteType);
+    tex('uRefuge',this.refuge,GN,THREE.RedFormat,THREE.UnsignedByteType);
+    tex('uZone',this.zone,GN,THREE.RGBAFormat,THREE.UnsignedByteType);
+    // Instance buffer capacity follows terrain, not the number of rendered tiles.
+    if(this.tiles.count!==tiles*tiles){
+      const old=this.ground.geometry,geo=new THREE.InstancedBufferGeometry();geo.setAttribute('position',old.getAttribute('position'));geo.setIndex(old.index);old.dispose();this.ground.geometry=geo;
+      this.tiles=new THREE.InstancedBufferAttribute(new Float32Array(tiles*tiles*2),2).setUsage(THREE.DynamicDrawUsage);
+      this.ground.geometry.setAttribute('iT',this.tiles);
+    }
+    this.ground.geometry.instanceCount=0;this.version=-1;this.viewLand=null;this.rainActive=false;this.rainKey=null;this.refugeActive=false;this.refugeWarm=this.refugeShade=null;U.uLocalRain.value=0;return true;
+  }
+  post(x){return Math.max(0,Math.min(this.fn-1,(x+this.mapHalf)*2));}
   /** n: how much grass, 100 = the full field. */
   setGrass(n) {
     this.viewLand = null;
@@ -214,14 +237,15 @@ export class Island {
     }
     T.clearUpdateRanges(); T.addUpdateRange(0, n * 2); T.needsUpdate = true; this.ground.geometry.instanceCount = n;
     if (!this.grass) return; const P = this.patch, w = CH * SPAN; let m = 0, far = 0;
-    const go = (ix, iz, l) => { const st = 2 ** l, sz = w * st, x = (ix * SPAN) + sz / 2, z = (iz * SPAN) + sz / 2, h = land.height(Math.max(-63.9, Math.min(63.9, x)), Math.max(-63.9, Math.min(63.9, z))), r = sz * 0.75 + 0.7; if (h < -0.35 * sz - 0.3) return; S.center.set(x, h, z); S.radius = r + sz * 0.3; if (!fr.intersectsSphere(S)) return; const d = Math.hypot(eye.x - x, eye.y - h, eye.z - z) - S.radius; if (l && d < this.d0 * 2 ** (l - 1)) { const q = CH * st / 2; go(ix, iz, l - 1); go(ix + q, iz, l - 1); go(ix, iz + q, l - 1); go(ix + q, iz + q, l - 1); return; } if (d > this.d0 * 8 || m + far >= 900 || !this.canGrow(x, z, sz)) return; if (l >= 2) this.farPatch.setXYZ(far++, ix, iz, st);
+    const go = (ix, iz, l) => { const st = 2 ** l, sz = w * st, x = (ix * SPAN) + sz / 2, z = (iz * SPAN) + sz / 2, h = land.height(Math.max(-this.mapHalf+.1, Math.min(this.mapHalf-.1, x)), Math.max(-this.mapHalf+.1, Math.min(this.mapHalf-.1, z))), r = sz * 0.75 + 0.7; if (h < -0.35 * sz - 0.3) return; S.center.set(x, h, z); S.radius = r + sz * 0.3; if (!fr.intersectsSphere(S)) return; const d = Math.hypot(eye.x - x, eye.y - h, eye.z - z) - S.radius; if (l && d < this.d0 * 2 ** (l - 1)) { const q = CH * st / 2; go(ix, iz, l - 1); go(ix + q, iz, l - 1); go(ix, iz + q, l - 1); go(ix + q, iz + q, l - 1); return; } if (d > this.d0 * 8 || m + far >= 900 || !this.canGrow(x, z, sz)) return; if (l >= 2) this.farPatch.setXYZ(far++, ix, iz, st);
       else P.setXYZ(m++, ix, iz, st); };
-    const R = Math.ceil(64 / (w * 8)); for (let j = -R; j < R; j++) for (let i = -R; i < R; i++) go(i * CH * 8, j * CH * 8, 3); P.clearUpdateRanges(); P.addUpdateRange(0, m * 3); P.needsUpdate = true; this.grass.geometry.instanceCount = m;
+    const R = Math.ceil(this.mapHalf / (w * 8)); for (let j = -R; j < R; j++) for (let i = -R; i < R; i++) go(i * CH * 8, j * CH * 8, 3); P.clearUpdateRanges(); P.addUpdateRange(0, m * 3); P.needsUpdate = true; this.grass.geometry.instanceCount = m;
     this.farPatch.clearUpdateRanges();
     if (far) { this.farPatch.addUpdateRange(0, far * 3); this.farPatch.needsUpdate = true; }
     this.farGrass.geometry.instanceCount = far;
   }
   sync(land, st, snap = false, items = [], clouds=[]) {
+    if(this.resizeLand(land.size))snap=true;const GN=this.gn,HALF=this.mapHalf;
     U.uLake.value.set(...land.lake); this.syncRain(clouds);
     if (land.version !== this.version || snap) { this.version = land.version; this.smooth(land.h); this.indexTerrain(); U.uLand.value.needsUpdate = true; for (let k = 0; k < GN * GN; k++) for (let q = 0; q < 4; q++) this.zone[k * 4 + q] = land.zone[k * 5 + q + 1] * 255; U.uZone.value.needsUpdate = true; }
     const F = this.field, m = snap ? 1 : 0.25;
@@ -272,6 +296,7 @@ export class Island {
   }
   // Rebuild alongside the height texture, including after sculpting or loading.
   syncRain(clouds){
+    const GN=this.gn,HALF=this.mapHalf;
     // Rasterize only the affected disk cells. No per-fragment cloud list.
     if(!clouds.length && !this.rainActive){U.uLocalRain.value=0;return;}
     // During the steady part of a shower and while paused, neither geometry
@@ -293,7 +318,7 @@ export class Island {
   }
   indexTerrain() {
     this.viewLand = null;
-    const H = this.fine, D = this.dry, stride = FN + 1;
+    const FN=this.fn,H = this.fine, D = this.dry, stride = FN + 1;
     // Summed area table of possible grass roots. Leave room for half-float rounding.
     for (let j = 0; j < FN; j++) {
       let row = 0;
@@ -303,11 +328,11 @@ export class Island {
       }
     }
     for (let k = 0; k < this.bounds.length; k++) {
-      const x = (k % 16 - 8) * TILE, z = ((k >> 4) - 8) * TILE;
-      const right = Math.ceil(post(x + TILE)), bottom = Math.ceil(post(z + TILE));
+      const x=(k%this.tileN-this.tileN/2)*TILE,z=(Math.floor(k/this.tileN)-this.tileN/2)*TILE;
+      const right = Math.ceil(this.post(x + TILE)), bottom = Math.ceil(this.post(z + TILE));
       let lo = Infinity, hi = -Infinity;
-      for (let j = Math.floor(post(z)); j <= bottom; j++) {
-        for (let i = Math.floor(post(x)); i <= right; i++) {
+      for (let j = Math.floor(this.post(z)); j <= bottom; j++) {
+        for (let i = Math.floor(this.post(x)); i <= right; i++) {
           const h = H[j * FN + i];
           lo = Math.min(lo, h); hi = Math.max(hi, h);
         }
@@ -319,10 +344,10 @@ export class Island {
   }
   canGrow(x, z, size) {
     // Even a fine patch can contain a rank-three root jittered by four cells.
-    const r = size / 2 + 4 * SPAN, D = this.dry;
-    const a = Math.floor(post(x - r)), b = Math.ceil(post(x + r)) + 1;
-    const top = Math.floor(post(z - r)) * (FN + 1), bottom = (Math.ceil(post(z + r)) + 1) * (FN + 1);
+    const FN=this.fn,r = size / 2 + 4 * SPAN, D = this.dry;
+    const a = Math.floor(this.post(x - r)), b = Math.ceil(this.post(x + r)) + 1;
+    const top = Math.floor(this.post(z - r)) * (FN + 1), bottom = (Math.ceil(this.post(z + r)) + 1) * (FN + 1);
     return D[bottom + b] - D[bottom + a] > D[top + b] - D[top + a];
   }
-  smooth(h) { const F = this.fine, T = this.tmp, N = FN, H = HN; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = i >> 1, b = j >> 1, c = Math.min(H - 1, a + (i & 1)), d = Math.min(H - 1, b + (j & 1)); F[j * N + i] = (h[b * H + a] + h[b * H + c] + h[d * H + a] + h[d * H + c]) / 4; } for (let k = 0; k < 2; k++) { for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const o = j * N + i; T[o] = i && i < N - 1 ? (F[o - 1] + 2 * F[o] + F[o + 1]) / 4 : F[o]; } for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const o = j * N + i; F[o] = j && j < N - 1 ? (T[o - N] + 2 * T[o] + T[o + N]) / 4 : T[o]; } } for (let i = 0; i < F.length; i++) this.half[i] = THREE.DataUtils.toHalfFloat(F[i]); }
+  smooth(h) { const F = this.fine, T = this.tmp, N = this.fn, H = this.hn; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = i >> 1, b = j >> 1, c = Math.min(H - 1, a + (i & 1)), d = Math.min(H - 1, b + (j & 1)); F[j * N + i] = (h[b * H + a] + h[b * H + c] + h[d * H + a] + h[d * H + c]) / 4; } for (let k = 0; k < 2; k++) { for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const o = j * N + i; T[o] = i && i < N - 1 ? (F[o - 1] + 2 * F[o] + F[o + 1]) / 4 : F[o]; } for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const o = j * N + i; F[o] = j && j < N - 1 ? (T[o - N] + 2 * T[o] + T[o + N]) / 4 : T[o]; } } for (let i = 0; i < F.length; i++) this.half[i] = THREE.DataUtils.toHalfFloat(F[i]); }
 }

@@ -104,6 +104,23 @@ export function furnishings(make, lod) {
     k.ball([0, 0.1, 0], [0.31, 0.04, 0.31], jade);
     for (let i = 0; i < 6; i++) k.ball([0.26 * Math.sin(i * 2.4), 0.31 + i * 0.034, 0.26 * Math.cos(i * 2.4)], 0.17, i % 2 ? gold : red, 10, 7, [0.11 + i * 0.15, 0]);
   });
+  make('trough',15,k=>{
+    // Three visible groups of fruit empty independently as the herd eats.
+    for(const x of [-.70,.70])board(k,x,.085,0,.20,.20,.77,wood);
+    board(k,0,.18,0,1.72,.13,.72,wood);
+    for(const z of [-.35,.35]){
+      board(k,0,.37,z,1.85,.34,.12,honey);
+      board(k,0,.54,z,1.94,.09,.18,jade);
+    }
+    for(const x of [-.89,.89]){
+      board(k,x,.37,0,.12,.34,.76,honey);
+      board(k,x,.54,0,.19,.09,.84,jade);
+      if(!lod)for(const z of [-.23,.23])k.ball([x+Math.sign(x)*.067,.40,z],.042,cream,6);
+    }
+    for(let j=0;j<12;j++){const column=j%3,row=Math.floor(j/3),x=(column-1)*.53+Math.sin(row*2.4)*.07,z=(row%2?-.14:.14),y=.30+Math.floor(row/2)*.17;
+      k.ball([x,y,z],.13,j%2?gold:red,10,7,[(j+.4)/12,0]);
+    }
+  });
   make('sunstone', 8, k => {
     const slate = hex('#6d6258'), amber = hex('#e9a553'), pale = hex('#ffe0a7');
     k.ball([0, 0.02, 0], [1.24, 0.135, 1.24], slate, 24);

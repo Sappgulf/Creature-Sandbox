@@ -183,6 +183,63 @@ export function flora(lod = 0) {
     for(let i=0;i<(lod?8:14);i++){const a=i*TAU/(lod?8:14),d=1.25+r.range(-0.06,0.12);k.ball([Math.cos(a)*d,0.20,Math.sin(a)*d*0.86],[0.18,0.13,0.17],i%2?shell:sand,8,10);}
     for(let i=0;i<4;i++){const a=i*2.4;k.tube([[Math.cos(a)*0.7,0.19,Math.sin(a)*0.6],[Math.cos(a)*0.7,0.42,Math.sin(a)*0.6],[Math.cos(a)*0.75,0.60,Math.sin(a)*0.65]],[0.055,0.045,0.025],shell,hex('#eb8758'),5);}
   });
+  // Large-world waymarks are legible as silhouettes even at the distant LOD.
+  make('glacier', 201, (k,r) => {
+    const a=hex('#c8f1f9'), b=hex('#578da9'), c=hex('#e8fbff');
+    k.stone([0,0.09,0],[1.72,0.23,1.4],a,b,r,{kind:12,seg:18});
+    for(let i=0;i<5;i++){const t=i*TAU/5,x=Math.cos(t)*.86,z=Math.sin(t)*.77,h=i===2?3.1:1.25+1.2*Math.sin(i*2.4)**2;
+      k.tube([[x,-.05,z],[x,h*.48,z],[x*.8,h*.88,z*.8],[x*.65,h,z*.65]],[.39,.34,.21,.012],b,a,5,14,.08);
+      k.tube([[x-.07,.10,z+.23],[x-.04,h*.6,z+.28],[x*.72,h*.94,z*.8]],[.035,.026,.012],a,c,4,11);
+    }
+    k.ball([0,.33,0],[.58,.09,.52],c,14,11);
+  });
+  make('redmesa', 203, (k,r) => {
+    const a=hex('#d68f52'),b=hex('#8a4638'),sun=hex('#ffe2a1');
+    k.stone([0,.04,0],[1.85,.29,1.46],a,b,r,{kind:10,layer:1});
+    for(const x of [-.95,.95]) for(let i=0;i<4;i++) k.stone([x,0.35+i*.56,0],[.53-i*.065,.37,.58-i*.055],a,b,r,{kind:10,layer:1,seg:16});
+    k.stone([0,2.38,0],[1.36,.32,.53],a,b,r,{kind:10,layer:1});
+    k.ball([0,2.45,.51],[.37,.37,.085],sun,16,11);
+    if(!lod)for(let i=0;i<8;i++){const t=i*TAU/8;k.tube([[Math.cos(t)*.43,2.45+Math.sin(t)*.43,.51],[Math.cos(t)*.57,2.45+Math.sin(t)*.57,.51]],[.025,.014],sun,sun,4,14);}
+  });
+  make('delta',205,(k,r)=>{
+    const a=hex('#8bafa1'),b=hex('#435e56'),gold=hex('#e6ca84'),leaf=hex('#73a46b');
+    k.stone([0,.035,0],[1.65,.32,1.4],a,b,r,{kind:6,seg:18});
+    k.ball([0,.26,0],[1.05,.035,.78],hex('#5dbeb8'),22,13);
+    for(let i=0;i<6;i++){const t=i*TAU/6,x=Math.cos(t)*1.28,z=Math.sin(t)*1.08,h=.62+.38*Math.sin(i*3.0)**2;
+      k.stone([x,h*.50,z],[.28,h*.58,.31],a,b,r,{kind:6,seg:12});
+      k.ball([x,h+.06,z],[.16,.12,.16],gold,9,11);
+      if(!lod)for(let j=0;j<3;j++)k.frond([x,.14,z],t+j*.68,.48,.075,.74,.12,b,leaf,j/3,{n:4,kind:2,tile:'frond'});
+    }
+  });
+  make('flowerhill',207,(k,r)=>{
+    // A flowering tree shaped like an airy parasol above a small ring of stones.
+    const pink=hex('#e888a5'),white=hex('#ffe8d8'),green=hex('#76b985');
+    k.trunk(2.8,.30,.06,BARK,BARK2,r,{bend:.1});
+    const blobs=[];
+    for(let i=0;i<7;i++){const t=i*TAU/7,x=Math.cos(t)*1.05,z=Math.sin(t)*1.05,h=2.2+.3*Math.cos(i*2.4);k.tube([[0,1.25,0],[x*.55,1.8,z*.55],[x,h,z]],[.14,.075,.02],BARK,BARK2,6);blobs.push([x,h+.3,z,.65]);}
+    blobs.push([0,2.75,0,.9]);k.crown(blobs,430,.24,pink,white,r,{kind:2,tile:'small',sq:.77});
+    for(let i=0;i<9;i++){const t=i*TAU/9,x=Math.cos(t)*1.58,z=Math.sin(t)*1.54;k.stone([x,.07,z],[.24,.15,.21],hex('#b7b0a7'),green,r,{seg:10});if(!lod)for(let j=0;j<5;j++)k.petal([x,.18,z],j*TAU/5,.17,.075,.025,pink,white);}
+  });
+  make('cedar',209,(k,r)=>{
+    const a=hex('#5a7855'),b=hex('#a9bc81'),bark=hex('#6f503a');
+    k.trunk(5.2,.49,.035,bark,BARK2,r,{bend:.045,flare:1.1});
+    for(let j=0;j<6;j++){const y=1.95+j*.52,R=1.8-j*.22;
+      for(let i=0;i<(lod?4:7);i++){const t=i*TAU/(lod?4:7)+j*.6,x=Math.cos(t)*R,z=Math.sin(t)*R;
+        k.tube([[0,y,0],[x*.55,y+.09,z*.55],[x,y-.08,z]],[.12,.064,.012],bark,BARK2,5);
+        k.crown([[x*.75,y+.09,z*.75,R*.35]],lod?38:62,.18,a,b,r,{kind:2,tile:'small',sq:.38});
+      }
+    }
+    k.ball([0,.73,.56],[.24,.37,.08],hex('#382b23'),12);
+    k.ball([0,1.0,.62],[.085,.095,.06],hex('#f0d47b'),8,11);
+  });
+  make('morel',211,(k,r)=>{
+    const stem=hex('#e9d7ae'),cap=hex('#b2844e'),pore=hex('#694c31'),rim=hex('#e6ba7a');
+    for(let j=0;j<6;j++){const t=j*2.4,d=.15+(.15*(j%3)),x=Math.cos(t)*d,z=Math.sin(t)*d,h=.29+.15*r.next(),f=(j+.45)/6;
+      k.ball([x,h*.3,z],[.062,h*.31,.065],stem,8,7,[f,0]);
+      k.ball([x,h*.83,z],[.116,h*.46,.115],cap,12,7,[f,0],rim);
+      if(!lod)for(let i=0;i<12;i++){const a=i*2.4,y=(i%4-1.5)*.20,rr=.115*Math.sqrt(1-y*y);k.ball([x+Math.cos(a)*rr,h*.83+y*h*.43,z+Math.sin(a)*rr],[.033,.038,.033],pore,5,7,[f,0]);}
+    }
+  });
   make('bush', 119, (k, r) => { k.crown([[0, 0.34, 0, 0.44], [0.36, 0.26, 0.18, 0.31], [-0.32, 0.25, 0.2, 0.3], [0.05, 0.25, -0.36, 0.3]], 170, 0.115, hex('#2f6b3f'), hex('#8fbe5a'), r, { sq: 0.88, tile: 'small', up: 0.3, kind: 2 }); for (let i = 0; i < 24; i++) { const a = i * 2.4, y = 0.2 + ((i * 7) % 10) * 0.05, R = 0.62 * Math.sqrt(Math.max(0.1, 1 - ((y - 0.3) / 0.46) ** 2)) - 0.035; k.ball([Math.cos(a) * R, y, Math.sin(a) * R], 0.047, hex('#f0496a'), 9, 7, [((i % 6) + 0.5) / 6, 0], hex('#a81a48')); } });
   make('root', 121, (k, r) => { for (let i = 0; i < 9; i++) k.frond([0, 0.05, 0], i * 0.698 + r.range(-0.1, 0.1), r.range(0.42, 0.64), 0.12, 0.4, 0.28, hex('#4a8a5c'), hex('#a9d38a'), i / 9, { n: 4, tile: 'frond', kind: 2 }); for (let i = 0; i < 5; i++) { const a = i * 1.257 + 0.4; k.ball([Math.cos(a) * 0.19, 0.06, Math.sin(a) * 0.19], [0.125, 0.135, 0.125], hex('#c78ee0'), 12, 7, [(i + 0.4) / 5, 0], hex('#f6e4ec')); } });
   make('reed', 123, (k, r) => { for (let i = 0; i < (lod ? 10 : 24); i++) { const a = r.next() * TAU, d = Math.sqrt(r.next()) * 0.5, x = Math.cos(a) * d, z = Math.sin(a) * d, h = r.range(0.9, 1.75), t = r.range(-0.24, 0.24), c = mix(hex('#5f9550'), hex('#b7cc72'), r.next()); k.tube([[x, -0.5, z], [x + t * 0.25, h * 0.5, z], [x + t, h, z + t * 0.5]], [0.02, 0.017, 0.004], mul(c, 0.7), c, 4, 4); if (i % 4 === 0) { k.tube([[x + t * 0.45, h * 0.7, z + t * 0.2], [x + t * 0.8, h * 0.9, z + t * 0.38]], [0.042, 0.038], hex('#7e4a2e'), hex('#a5663f'), 8, 7); } } for (let i = 0; i < 6; i++) k.ball([Math.cos(i * 1.05) * 0.3, 0.1, Math.sin(i * 1.05) * 0.3], 0.05, hex('#ffe08a'), 7, 7, [(i + 0.5) / 6, 0], hex('#e7a93c')); });

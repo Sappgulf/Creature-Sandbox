@@ -44,7 +44,7 @@ void main() {
   gl_FragColor = vec4(haze(L, vP, vD), a);
 }`;
 U.uLeaf = { value: null };
-const TALL = new Set(['blossom', 'oak', 'beech', 'birch', 'pine', 'willow', 'palm', 'cactus', 'acacia', 'mangrove', 'snag', 'tree', 'crag', 'mesa', 'arch', 'oldoak']);
+const TALL = new Set(['blossom', 'oak', 'beech', 'birch', 'pine', 'willow', 'palm', 'cactus', 'acacia', 'mangrove', 'snag', 'tree', 'crag', 'mesa', 'arch', 'oldoak','glacier','redmesa','delta','flowerhill','cedar']);
 const TINY = new Set(['pebble', 'tuft', 'daisy', 'bells', 'shell', 'star', 'lily', 'shroom', 'heather', 'fern0', 'ice', 'lupine', 'rush']);
 const CAP = { pebble: 700, tuft: 420, fern0: 340, daisy: 260, heather: 300, bush: 200, tree: 150 };
 
@@ -75,18 +75,35 @@ export class Scenery {
   set(m, l, cap) { const a = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4), b = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4); a.setUsage(THREE.DynamicDrawUsage); b.setUsage(THREE.DynamicDrawUsage); const geo = (m) => { const g = new THREE.InstancedBufferGeometry(), A = (n, d, s) => g.setAttribute(n, new THREE.BufferAttribute(d, s)); A('position', m.pos, 3); A('normal', m.nor, 3); A('aCol', m.col, 3); A('aExt', m.ext, 4); g.setIndex(new THREE.BufferAttribute(m.index, 1)); g.setAttribute('iPos', a); g.setAttribute('iMisc', b); g.setAttribute('iHide', hd); g.instanceCount = 0; return g; }; const hd = new THREE.InstancedBufferAttribute(new Float32Array(cap), 1); hd.setUsage(THREE.DynamicDrawUsage); const a2 = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4), b2 = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4); a2.setUsage(THREE.DynamicDrawUsage); b2.setUsage(THREE.DynamicDrawUsage); const g = geo(m), h = geo(l); h.setAttribute('iPos', a2); h.setAttribute('iMisc', b2); h.deleteAttribute('iHide'); const s = new THREE.Mesh(g, this.mat), d = new THREE.Mesh(h, this.dep); s.frustumCulled = d.frustumCulled = false; s.visible = d.visible = false; this.scene.add(s); this.casters.add(d); return { ...extent(m.pos), g, h, a, b, a2, b2, hd, cap, n: 0, m: 0, s, d }; }
   /** Small things on the ground, for looks only: they follow the land, not the rules. */
   scatter(w, full = 1) {
-    const r = new Rng(w.seed ^ 0x77), L = w.land, z = new Float32Array(5); this.bits = []; const put = (k, x, y, s) => w.marks.some((m) => (m.x - x) ** 2 + (m.z - y) ** 2 < (m.r + 0.7) ** 2) ? 0 : this.bits.push([k, x, y, r.next() * 6.28, s * r.range(0.75, 1.3), r.next()]);
-    for (let i = 0; i < 9000 * full && this.bits.length < 2100 * full; i++) { const x = r.range(-63, 63), y = r.range(-63, 63), h = L.height(x, y); L.zoneAt(x, y, z); const q = r.next();
+    const r = new Rng(w.seed ^ 0x77), L = w.land, z = new Float32Array(5),span=L.frontier?L.half-1:63,factor=L.frontier?3.6:1; this.bits = []; const put = (k, x, y, s) => w.marks.some((m) => (m.x - x) ** 2 + (m.z - y) ** 2 < (m.r + 0.7) ** 2) ? 0 : this.bits.push([k, x, y, r.next() * 6.28, s * r.range(0.75, 1.3), r.next()]);
+    for (let i = 0; i < 9000 * full * factor && this.bits.length < 2100 * full * factor; i++) { const x = r.range(-span, span), y = r.range(-span, span), h = L.height(x, y); L.zoneAt(x, y, z); const q = r.next();
       if (h < 0) { if (h > -0.7 && h < -0.12 && z[4] > 0.45 && q < 0.8) put('lily', x, y, 1); continue; } if (h < 0.1 || h > 7.4 || Math.abs(L.height(x + 0.8, y) - L.height(x - 0.8, y)) + Math.abs(L.height(x, y + 0.8) - L.height(x, y - 0.8)) > 1.1) continue;
       if (h < 0.42 && z[4] < 0.5) { if (q < 0.7) put(q < 0.3 ? 'pebble' : q < 0.44 ? 'shell' : q < 0.5 ? 'star' : q < 0.55 ? 'drift' : 'tuft', x, y, 1); continue; }
       let a = q; for (const [zi, list] of [[0, [['daisy', 0.24], ['bells', 0.04], ['pebble', 0.03]]], [1, [['heather', 0.15], ['juniper', 0.09], ['mound', 0.1], ['pebble', 0.1], ['ice', L.height(x, y) > 3 ? 0.05 : 0.015]]], [2, [['fern0', 0.3], ['shroom', 0.08], ['bells', 0.12], ['pebble', 0.03]]], [3, [['tuft', 0.18], ['scrub', 0.15], ['agave', 0.09], ['pebble', 0.14]]], [4, [['giant', 0.16], ['fern0', 0.12], ['bells', 0.04], ['shroom', 0.03]]]]) { if (z[zi] < 0.4) continue; let hit = false; for (const [k, p] of list) { a -= p * z[zi]; if (a < 0) { put(k, x, y, 1); hit = true; break; } } if (hit) break; } }
     // Add groups at the meadow edge and shallow banks without moving older decorations.
-    for (let i = 0; i < 3000 * full; i++) {
-      const x = r.range(-55, 55), y = r.range(-55, 55), h = L.height(x, y);
+    for (let i = 0; i < 3000 * full*factor; i++) {
+      const x = r.range(-(L.frontier?L.half-5:55),L.frontier?L.half-5:55), y = r.range(-(L.frontier?L.half-5:55),L.frontier?L.half-5:55), h = L.height(x, y);
       if (h > -0.22 && h < 0.18 && L.zoneOf(x, y) === 4) put('rush', x, y, 1);
       if (h < 0.6 || h > 2.8 || L.zoneOf(x, y) !== 0 || r.next() > 0.09) continue;
       for (let j = 0; j < 3; j++) put('lupine', x + r.range(-0.8, 0.8), y + r.range(-0.8, 0.8), 1);
     }
+  }
+  // Bucket the immutable ground-scatter positions. Querying near a herd
+  // inspects only the local buckets, and keeps original draw/batch-cap order.
+  bitCandidates(x,z,R) {
+    const cell=16, key=(i,j)=>i*64+j;
+    if(this.bitSource!==this.bits){
+      this.bitSource=this.bits;this.bitGrid=new Map();this.bitMask=new Uint32Array(Math.ceil(this.bits.length/32));
+      this.bits.forEach((b,i)=>{const k=key(Math.floor(b[1]/cell),Math.floor(b[2]/cell)),a=this.bitGrid.get(k);if(a)a.push(i);else this.bitGrid.set(k,[i]);});
+    }
+    const out=[],inside=i=>{const b=this.bits[i];return Math.abs(b[1]-x)<=R&&Math.abs(b[2]-z)<=R;};
+    if(R>=85){for(let i=0;i<this.bits.length;i++)if(inside(i))out.push(i);return out;}
+    const mask=this.bitMask;mask.fill(0);
+    for(let i=Math.floor((x-R)/cell);i<=Math.floor((x+R)/cell);i++)for(let j=Math.floor((z-R)/cell);j<=Math.floor((z+R)/cell);j++){
+      const a=this.bitGrid.get(key(i,j));if(a)for(const n of a)if(inside(n))mask[n>>>5]|=1<<(n&31);
+    }
+    for(let i=0;i<mask.length;i++){let b=mask[i];while(b){out.push((i<<5)+31-Math.clz32(b&-b));b&=b-1;}}
+    return out;
   }
   needsView(eye, frustum) {
     if (!this.culling || eye.distanceToSquared(this.eye) > PAN * PAN) return true;
@@ -128,7 +145,7 @@ export class Scenery {
   floorScatter(w){
     if(this.trimBits===this.bits&&this.trimYard===w.yard&&this.trimVersion===w.land.version)return;
     this.trimBits=this.bits;this.trimYard=w.yard;this.trimVersion=w.land.version;
-    const hide=this.trimScatter=new Set(),size={cottage:[1.84,1.84],rug:[1.45,1.03],bed:[1.1,.98],sunstone:[1.25,1.25],shade:[1.07,1.07],barrel:[.55,.55],bowl:[.57,.57]};
+    const hide=this.trimScatter=new Set(),size={cottage:[1.84,1.84],rug:[1.45,1.03],bed:[1.1,.98],sunstone:[1.25,1.25],shade:[1.07,1.07],barrel:[.55,.55],bowl:[.57,.57],trough:[.95,.52]};
     const covers=w.props.filter(p=>Object.hasOwn(size,p.k)&&w.land.height(p.x,p.z)>0).map(p=>[p.x,p.z,...size[p.k],Math.cos(p.a),Math.sin(p.a)]);
     if(!covers.length)return;
     for(let i=0;i<this.bits.length;i++){
@@ -144,7 +161,7 @@ export class Scenery {
     for (const p of w.props) {
       const h = L.height(p.x, p.z);
       if (p.k === 'lily' ? h >= 0 : h < 0) continue;
-      this.put(p.k, p.x, p.k === 'lily' ? 0 : h - 0.025, p.z, p.a, GARDEN.includes(p.k) ? 1.15 : 1, p.food ?? 1, (p.id * 0.618) % 1, cold(p.x, p.z), p);
+      this.put(p.k, p.x, p.k === 'lily' ? 0 : h - 0.025, p.z, p.a, GARDEN.includes(p.k) ? 1.15 : 1, p.k==='trough'?(p.food??3)/3:p.food ?? 1, (p.id * 0.618) % 1, cold(p.x, p.z), p);
       if (p.k === 'barrel') { const water=p.water??0; this.put('barrelGauge',p.x,h+0.24+0.48*water,p.z,p.a,1,1,0,0,p); if(water>0.015)this.put('barrelWater',p.x,h+0.25+0.55*water,p.z,p.a,1,1,0,0,p); }
       if ((p.k === 'cottage' || p.k === 'shade') && (dist > 10 || (focus.x - p.x) ** 2 + (focus.z - p.z) ** 2 > 16)) {
         this.put(p.k === 'shade' ? 'shadeRoof' : 'cottageRoof', p.x, h - 0.025, p.z, p.a, 1, 1, 0, cold(p.x, p.z), p);
@@ -154,10 +171,9 @@ export class Scenery {
     for (const m of w.marks) this.put(m.k, m.x, Math.max(m.k === 'spiral' ? -0.35 : -9, L.height(m.x, m.z)) - 0.04, m.z, m.a, 1, 1, 0.5, m.k === 'spring' ? 0 : cold(m.x, m.z), m.k === 'oldoak' || m.k === 'arch' ? m : null);
     for (const p of w.plants) { const g = p.age < 1 ? p.age * p.age * (3 - 2 * p.age) : 1, pop = p.age < 1 ? 1 + 0.12 * Math.sin(p.age * 9) : 1, s = p.kind === 'tree' ? p.h / 1.98 : p.s; this.put(p.kind === 'tree' ? (p.look ??= FRUIT[L.zoneOf(p.x, p.z)][p.id % FRUIT[L.zoneOf(p.x, p.z)].length]) : p.kind, p.x, p.kind === 'waterleaf' ? 0.035 : L.height(p.x, p.z) - (p.kind === 'reed' ? 0 : 0.03), p.z, p.a, s * (0.08 + 0.92 * g) * pop, Math.min(1, p.food / PLANTS[p.kind].max), (p.a * 0.31) % 1, cold(p.x, p.z), p); }
     const R = dist * 1.35 + 14; this.floorScatter(w);
-    if (dist < 70) for (let i=0;i<this.bits.length;i++) {
+    if (dist < 70) for (const i of this.bitCandidates(focus.x,focus.z,R)) {
       if(this.trimScatter.has(i))continue;const b=this.bits[i];
       const x = b[1], z = b[2];
-      if (Math.abs(x - focus.x) > R || Math.abs(z - focus.z) > R) continue;
       const h = L.height(x, z);
       // Recheck the waterline after the player raises or lowers the land.
       if (b[0] === 'rush') {

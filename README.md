@@ -1,6 +1,6 @@
 # Creature Sandbox
 
-Raise a family of creatures on a small island and see what they become.
+Raise a family of creatures across a living island and see what they become.
 
 Play it at [austinmadeit.com/demos/creature-sandbox](https://austinmadeit.com/demos/creature-sandbox/).
 
@@ -46,11 +46,12 @@ Look for red squirrels among the meadow lupines and painted turtles by the marsh
 
 ## Build a larger island
 
-Start a new **Open island** to get the wider coastline. Continue keeps your existing map. Pinch, scroll or press minus to pull back for a wider view.
+Start a new **Open island** to explore **Frontier**, the default 256 × 256 m map. Its five outer regions, from Glasspeak Ridge to Cedarreach Woods, have their own geography, food and landmarks. Visit them through the **Island Atlas**, or pan there directly. Frontier supports up to 180 animals and 240 placeable items. Choose Archipelago or Main island for the original 128 × 128 m maps. Continue keeps the map and herd you already have. Pinch, scroll or press minus to pull back for a wider view.
 
 - Choose **Aster** and **Briar** at the start or bring them in with **Invite**. Keep well-fed adult grazers from different families close together for a chance at mixed young. Look under **Family** to see their ancestry. Nearby parents can groom their young, and youngsters can follow Dad if Mom is away.
-- **Plant** offers pumpkins that appeal to young grazers, ripe fruit for an immediate snack and reeds for shallow water.
-- **Items** lets you place up to 96 things on an Open Island. Choose **Move**, tap the base, then tap the destination. **Remove** only affects items you placed.
-  - **Home** includes a warm cottage, a bed for quicker naps, a woven rug, a fruit bowl and a ball. Zoom in over the cottage to lift the roof. Tap an existing bowl with **Fruit bowl** to refill it for grazers. Well-fed pets can chase the ball.
+- **Mossback** is a short-legged woodland forager that seeks roots and morels; **Cliffhorn** is a tall, woolly grazer with spiral horns and the reach to eat high fruit. Their individual inherited traits determine their abilities.
+- **Plant** offers weather-sensitive morels, pumpkins that appeal to young grazers, ripe fruit for an immediate snack and reeds for shallow water.
+- **Items** lets you place up to 240 things on Frontier, or 96 on the original maps. Choose **Move**, tap the base, then tap the destination. **Remove** only affects items you placed.
+  - **Home** includes a warm cottage, a bed for quicker naps, a woven rug, a fruit bowl, a three-portion trail trough and a ball. Zoom in over the cottage to lift the roof. Tap a bowl or trough again with its matching tool to refill it for grazers. Well-fed pets can chase the ball.
   - Use the two **Fence** directions to build a pen. Rails snap to a three-metre grid. Choose **Gate** and tap a rail's midpoint to open or close it. Leave an opening near food and beds so pets can reach them through a single gate.
   - **Garden** includes all eight original outdoor items, from cherry trees and lanterns to water lilies.

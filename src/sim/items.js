@@ -1,11 +1,12 @@
 // Keep the v3 props array as the single source of truth. Only active items
 // participate in AI queries, so a garden of 96 flowers costs no extra scans.
 export const GARDEN = ['blossom', 'lantern', 'lupine', 'shroom', 'willow', 'rock', 'lily', 'pine'];
-export const HOME = ['cottage', 'bed', 'rug', 'bowl', 'ball', 'sunstone', 'shade', 'barrel', 'fence', 'fenceZ', 'gate'];
+export const HOME = ['cottage', 'bed', 'rug', 'bowl', 'trough', 'ball', 'sunstone', 'shade', 'barrel', 'fence', 'fenceZ', 'gate'];
 export function indexItems(items, land) {
   const yard = { fence: [], gate: [], cottage: [], bed: [], ball: [], bowl: [], sunstone: [], shade: [], barrel: [] };
   for (const p of items) {
-    if (Object.hasOwn(yard, p.k) && land.height(p.x, p.z) >= 0) yard[p.k].push(p);
+    const k=p.k==='trough'?'bowl':p.k;
+    if (Object.hasOwn(yard, k) && land.height(p.x, p.z) >= 0) yard[k].push(p);
   }
   return yard;
 }
@@ -14,7 +15,7 @@ const rail = p => p.k === 'fence' || p.k === 'gate';
 const square = (p, x, z) => (p.x - x) ** 2 + (p.z - z) ** 2;
 export function editItem(w, x, z, { action, move }) {
   const no = why => ({ ok: false, why });
-  if (!Number.isFinite(x + z) || Math.max(Math.abs(x), Math.abs(z)) > 62) return no('Stay near the island.');
+  if (!Number.isFinite(x + z) || Math.max(Math.abs(x), Math.abs(z)) > w.land.bound) return no('Stay near the island.');
   const items = w.props, target = action === 'move' && items.find(p => p.id === move);
   if (action === 'remove' || action === 'gate' || (action === 'move' && !target)) {
     let closest, best = 2.25;
@@ -34,7 +35,7 @@ export function editItem(w, x, z, { action, move }) {
   if (!GARDEN.includes(k) && !HOME.includes(k)) return no('Choose an item.');
   const id = (items.at(-1)?.id ?? 0) + 1;
   const a = target?.a ?? (action === 'fenceZ' ? Math.PI / 2 : GARDEN.includes(k) ? id * 2.4 : 0);
-  const ground = (x, z) => Math.max(Math.abs(x), Math.abs(z)) <= 62 && w.land.height(x, z) > 0.18;
+  const ground = (x, z) => Math.max(Math.abs(x), Math.abs(z)) <= w.land.bound && w.land.height(x, z) > 0.18;
   if (k === 'fence' || k === 'gate') {
     // Both orientations share posts on the same three-metre lattice.
     const dx = a ? 0 : 1.5, dz = a ? 1.5 : 0;
@@ -50,15 +51,15 @@ export function editItem(w, x, z, { action, move }) {
   for (const p of items) {
     if (p === target) continue;
     const d = square(p, x, z);
-    if (!target && k === 'bowl' && p.k === k && d < 0.64) { p.food = 1; return { ok: true, filled: true }; }
+    if (!target && ['bowl','trough'].includes(k) && p.k === k && d < 0.64) { p.food = k==='trough'?3:1; return { ok: true, filled: true }; }
     if (p.k === k && k === 'cottage' && d < 20) return no('Leave room for the roof.');
     if (d < 0.64 && (k === p.k || ![k, p.k].some(kind => kind === 'rug' || kind === 'cottage'))) return no('Leave a little more room.');
   }
   if (target) Object.assign(target, { x, z });
   else {
-    if (items.length >= 96) return no('Remove an item to make room.');
+    if (items.length >= (w.land.frontier?240:96)) return no('Remove an item to make room.');
     const item = { id, k, x, z, a };
-    if (k === 'bowl') item.food = 1;
+    if (k === 'bowl' || k === 'trough') item.food = k==='trough'?3:1;
     if (k === 'barrel') item.water = 0;
     items.push(item);
   }

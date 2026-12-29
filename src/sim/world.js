@@ -10,9 +10,9 @@ import { recordCare } from './care.js';
 import { Story } from './story.js';
 import { weatherSoil, plantWeather, WATER_FOOD, NOVEL_FOOD, nextWetness, weatherChill, shelterAt, needsDryShelter, safeForagePath, novelPreference, stepBarrels, creatureWeather } from './weather.js';
 
-export const STEP = 0.1, DAY = 90, SEASON = 90, YEAR = SEASON * 4, GROWN = 66, LIFE = 430, CROWD = 100;
+export const STEP = 0.1, DAY = 90, SEASON = 90, YEAR = SEASON * 4, GROWN = 66, LIFE = 430, CROWD = 100, FRONTIER_CROWD = 180;
 export const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];
-export const PLANTS = { pumpkin: { max: 8, r: 0.4 }, bush: { max: 6, r: 0.55 }, tree: { max: 9, r: 0.45 }, root: { max: 5, r: 0.3 }, reed: { max: 5, r: 0.4 }, pear: { max: 6, r: 0.6 }, snowberry: { max: 6, r: 0.55 }, waterleaf: { max: 5, r: 0.45 }, fall: { max: 1, r: 0.2 } };
+export const PLANTS = { pumpkin: { max: 8, r: 0.4 }, bush: { max: 6, r: 0.55 }, tree: { max: 9, r: 0.45 }, root: { max: 5, r: 0.3 }, reed: { max: 5, r: 0.4 }, pear: { max: 6, r: 0.6 }, snowberry: { max: 6, r: 0.55 }, waterleaf: { max: 5, r: 0.45 }, morel: { max: 6, r: 0.38 }, fall: { max: 1, r: 0.2 } };
 
 /** Starter families. Each looks like itself, and most carry something hidden. */
 export const KITS = {
@@ -23,6 +23,8 @@ export const KITS = {
   reed: { name: 'Reed family', base: { size: 0.36, legs: 0.34, neck: 0.34, girth: 0.5, snout: 0.45, ears: 0.3, tail: 0.62, coat: 0.34, eyes: 0.5, webs: 0.74, hue: 0.84, shade: 0.3, marks: 0.8, grain: 0.5, horns: 0.3, nerve: 0.5, social: 0.6, diet: 0.08, ear: 'round', tailShape: 'fan', coatMark: 'stripe', horn: 'none' }, hidden: { ear: 'tuft', horn: 'crest', magic: 'moss' } },
   aster: { name: 'Aster family', base: { size: 0.32, legs: 0.39, neck: 0.3, girth: 0.5, snout: 0.21, ears: 0.88, tail: 0.67, coat: 0.48, eyes: 0.8, webs: 0.17, hue: 0.52, shade: 0.17, marks: 0.88, grain: 0.68, horns: 0.46, nerve: 0.32, social: 0.83, diet: 0.06, ear: 'tall', tailShape: 'curl', coatMark: 'speckle', horn: 'uni' }, hidden: { magic: 'star' } },
   briar: { name: 'Briar family', base: { size: 0.54, legs: 0.6, neck: 0.42, girth: 0.46, snout: 0.37, ears: 0.5, tail: 0.72, coat: 0.41, eyes: 0.6, webs: 0.29, hue: 0.91, shade: 0.27, marks: 0.88, grain: 0.45, horns: 0.78, nerve: 0.71, social: 0.6, diet: 0.07, ear: 'tuft', tailShape: 'fan', coatMark: 'ring', horn: 'antler' }, hidden: { magic: 'moss' } },
+  mossback: { name: 'Mossback family', base: { size: 0.45, legs: 0.23, neck: 0.18, girth: 0.68, snout: 0.86, ears: 0.34, tail: 0.51, coat: 0.52, eyes: 0.48, webs: 0.24, hue: 0.96, shade: 0.35, marks: 0.8, grain: 0.65, horns: 0.25, nerve: 0.38, social: 0.72, diet: 0.05, ear: 'tuft', tailShape: 'brush', coatMark: 'saddle', horn: 'nubs' }, hidden: { magic: 'moss' } },
+  cliffhorn: { name: 'Cliffhorn family', base: { size: 0.61, legs: 0.87, neck: 0.68, girth: 0.33, snout: 0.32, ears: 0.32, tail: 0.45, coat: 0.6, eyes: 0.74, webs: 0.08, hue: 0.10, shade: 0.23, marks: 0.80, grain: 0.48, horns: 0.86, nerve: 0.68, social: 0.56, diet: 0.06, ear: 'point', tailShape: 'nub', coatMark: 'stripe', horn: 'spiral' }, hidden: { horn: 'antler', magic: 'pearl' } },
   hunter: { name: 'Hunter pack', base: { size: 0.6, legs: 0.55, neck: 0.18, girth: 0.42, snout: 0.7, ears: 0.55, tail: 0.75, coat: 0.45, eyes: 0.6, webs: 0.2, hue: 0.62, shade: 0.55, marks: 0.7, grain: 0.6, horns: 0, nerve: 0.8, social: 0.6, diet: 0.93, ear: 'point', tailShape: 'brush', coatMark: 'stripe', horn: 'none' }, hidden: { ear: 'tuft', magic: 'ember' } },
 };
 
@@ -54,7 +56,7 @@ export class World {
   constructor(o = {}) {
     this.socialPlay = false;
     this.seed = (o.seed ?? 4243) >>> 0; this.o = o; this.rng = new Rng(this.seed ^ 0x9e3779b9); this.t = 0; this.tick = 0; this.start = o.start ?? 0.04; this.nextId = 1; this.creatures = []; this.plants = []; this.dens = []; this.props = []; this.meat = []; this.clouds = []; this.tree = new Map(); this.events = []; this.used = new Set(); this.byId = new Map(); this.trees = []; this.marks = []; this.calls = [];
-    this.land = new Land(this.seed, o.land); this.yard = indexItems(this.props, this.land); this.weather = { kind: 'clear', left: 40, k: 0 }; this.count = { born: 0, died: 0, hunted: 0, gen: 0 }; this.story = new Story(this); this.grid = new Map(); this.night = 0; this.fertile = o.fertile ?? 1; this.due = 0; this.kinds = [];
+    this.land = new Land(this.seed, o.land); this.gridOrigin=this.land.half+16;this.yard = indexItems(this.props, this.land); this.weather = { kind: 'clear', left: 40, k: 0 }; this.count = { born: 0, died: 0, hunted: 0, gen: 0 }; this.story = new Story(this); this.grid = new Map(); this.night = 0; this.fertile = o.fertile ?? 1; this.due = 0; this.kinds = [];
     if (!o.bare) this.dress(o); this.season(); if (o.weatherLife) this.enableWeather(); this.index();
     for (const [kit, n, at] of o.families ?? [['meadow', 8], ['stilt', 7], ['frost', 6], ['hunter', 3]]) this.arrive(kit, n, at);
     this.events.length = 0;
@@ -71,9 +73,19 @@ export class World {
         spots.push([isle.x, isle.z]);
         for (let k = 0; k < 6; k++) spots.push([isle.x + Math.cos(k * 1.047) * 2, isle.z + Math.sin(k * 1.047) * 2]);
       }
+      for (const region of L.regions) {
+        let best=null,score=-Infinity;
+        for(let j=0;j<360;j++){
+          const a=r.next()*TAU,d=Math.sqrt(r.next())*region.r*.7,x=region.x+Math.cos(a)*d,z=region.z+Math.sin(a)*d,h=L.height(x,z);
+          if(h<.38||h>6.6||Math.max(Math.abs(x),Math.abs(z))<65||spots.some(s=>hyp(x-s[0],z-s[1])<5))continue;
+          const q=2-d*.07-flat(x,z)*1.4;
+          if(q>score){score=q;best=[x,z];}
+        }
+        if(best){this.marks.push({k:region.k,x:best[0],z:best[1],a:r.next()*TAU,r:2.1});spots.push(best);for(let j=0;j<6;j++)spots.push([best[0]+Math.cos(j*1.047)*2,best[1]+Math.sin(j*1.047)*2]);}
+      }
       const sp = this.marks.find((m) => m.k === 'spring'); if (sp) for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) { const d = hyp(i, j) / 2.6; if (d < 1) L.warp[L.cell(sp.x + i * GS, sp.z + j * GS)] += 0.42 * (1 - d * d); } }
-    const plenty = o.plenty ?? 1;
-    for (let i = 0; i < 2600 && this.plants.length < (o.land?.wide ? 245 : 190); i++) { const x = r.range(-60, 60), z = r.range(-60, 60), h = L.height(x, z); L.zoneAt(x, z, w); const q = r.next();
+    const plenty = o.plenty ?? 1,span=L.frontier?L.half-4:60,factor=L.frontier?4:1;
+    for (let i = 0; i < 2600*factor && this.plants.length < (L.frontier?760:o.land?.wide ? 245 : 190); i++) { const x = r.range(-span, span), z = r.range(-span, span), h = L.height(x, z); L.zoneAt(x, z, w); const q = r.next();
       if (h > -0.75 && h < -0.12 && q < 0.6 * w[4] + 0.05) { if (ok(x, z, 2.4)) this.plant('reed', x, z, r); continue; }
       if (h < 0.4 || h > 6) continue;
       if (q < (0.055 * w[0] + 0.05 * w[2] + 0.045 * w[1] + 0.026 * w[3] + 0.05 * w[4]) * plenty) { if (ok(x, z, 3.2)) this.plant('bush', x, z, r); }
@@ -89,15 +101,27 @@ export class World {
         }
       }
     }
+    for(const region of L.regions){
+      const kind=region.k==='glacier'?'snowberry':region.k==='redmesa'?'pear':region.k==='delta'?'waterleaf':region.k==='cedar'?'morel':'bush';
+      let n=0;
+      for(let j=0;j<220&&n<7;j++){
+        const a=r.next()*TAU,d=r.range(4,region.r*.68),x=region.x+Math.cos(a)*d,z=region.z+Math.sin(a)*d,h=L.height(x,z);
+        if(kind==='waterleaf'?h<-.12&&h>-.95:h>.45&&h<6.3)if(ok(x,z,2.1)){this.plant(kind,x,z,r);n++;}
+      }
+    }
     // scenery with no food on it still gives cover and gets walked around
-    for (let i = 0; i < 6400 && this.trees.length < (o.land?.wide ? 440 : 360); i++) { const x = r.range(-60, 60), z = r.range(-60, 60), h = L.height(x, z); if (h < 0.35 || h > 7 || Math.abs(L.height(x + 0.8, z) - L.height(x - 0.8, z)) + Math.abs(L.height(x, z + 0.8) - L.height(x, z - 0.8)) > 1.5) continue; L.zoneAt(x, z, w); const q = r.next(); let k = null;
+    for (let i = 0; i < 6400*factor && this.trees.length < (L.frontier?1450:o.land?.wide ? 440 : 360); i++) { const x = r.range(-span, span), z = r.range(-span, span), h = L.height(x, z); if (h < 0.35 || h > 7 || Math.abs(L.height(x + 0.8, z) - L.height(x - 0.8, z)) + Math.abs(L.height(x, z + 0.8) - L.height(x, z - 0.8)) > 1.5) continue; L.zoneAt(x, z, w); const q = r.next(); let k = null;
       let a = q; for (const [zi, list] of [[2, [['oak', 0.15], ['beech', 0.17], ['birch', 0.12], ['log', 0.02], ['stump', 0.02], ['rock', 0.01]]], [1, [['pine', 0.25], ['snag', 0.02], ['crag', 0.028], ['rock', 0.02]]], [3, [['cactus', 0.05], ['palm', 0.028], ['acacia', 0.026], ['mesa', 0.018], ['rock', 0.012]]], [4, [['willow', 0.045], ['mangrove', 0.05], ['log', 0.012]]], [0, [['oak', 0.012], ['birch', 0.005], ['rock', 0.014]]]]) { if (w[zi] < 0.42) continue; for (const [n, p] of list) { a -= p * w[zi]; if (a < 0) { k = n; break; } } if (k) break; }
       if (k && ok(x, z, { rock: 2.5, crag: 3.4, mesa: 3.6, log: 2.6, stump: 2 }[k] ?? 2.6)) this.trees.push({ k, x, z, s: r.range(0.75, 1.25), a: r.next() * TAU, r: { rock: 0.72, crag: 1.15, mesa: 1.2, log: 0.8, stump: 0.32, snag: 0.25 }[k] ?? 0.34 }); }
   }
   plant(kind, x, z, r = this.rng) { const d = PLANTS[kind], p = { id: this.nextId++, kind, x, z, food: d.max * (kind === 'fall' ? 1 : r.range(0.5, 1)), h: kind === 'tree' ? r.range(...(this.o.treeH ?? [1.6, 2.8])) : 0.4, a: r.next() * TAU, s: r.range(0.85, 1.15), age: 1, made: this.t }; this.plants.push(p); this.pg = null; return p; }
-  find(zone, r = this.rng, rad = 40) { const L = this.land; for (let i = 0; i < 400; i++) { const x = r.range(-rad, rad), z = r.range(-rad, rad); if (L.height(x, z) > 0.45 && L.height(x, z) < 5 && (zone == null || L.zoneOf(x, z) === zone || i > 300)) return [x, z]; } return [0, 0]; }
+  find(zone, r = this.rng, rad = 40) { const L = this.land;
+    if(L.frontier && zone!=null && zone!==0){const q=L.regions.find(p=>p.zone===zone);if(q){for(let i=0;i<300;i++){const a=r.next()*TAU,d=Math.sqrt(r.next())*q.r*.64,x=q.x+Math.cos(a)*d,z=q.z+Math.sin(a)*d,h=L.height(x,z);if(h>.45&&h<5.8&&L.zoneOf(x,z)===zone)return [x,z];}}rad=L.half-5;}
+    for (let i = 0; i < 400; i++) { const x = r.range(-rad, rad), z = r.range(-rad, rad); if (L.height(x, z) > 0.45 && L.height(x, z) < 5 && (zone == null || L.zoneOf(x, z) === zone || i > 300)) return [x, z]; } return [0, 0]; }
+  frontierRoom(){return Math.max(0,FRONTIER_CROWD-this.creatures.length-this.creatures.reduce((n,c)=>n+(c.preg?.kids.length??0),0));}
   arrive(kit, n, at) {
-    const K = KITS[kit], zone = { meadow: 0, stilt: 0, frost: 1, dune: 3, reed: 4, aster: 0, briar: 2, hunter: 2 }[kit], [x, z] = at ?? this.find(zone, this.rng, kit === 'meadow' || kit === 'stilt' ? 18 : 40), out = [], line = this.nextId;
+    if(this.land.frontier){n=Math.min(n,this.frontierRoom());if(n<=0)return [];}
+    const K = KITS[kit], zone = { meadow: 0, stilt: 0, frost: 1, dune: 3, reed: 4, aster: 0, briar: 2, mossback: 2, cliffhorn: 1, hunter: 2 }[kit], [x, z] = at ?? this.find(zone, this.rng, kit === 'meadow' || kit === 'stilt' ? 18 : 40), out = [], line = this.nextId;
     for (let i = 0; i < n; i++) { const g = founder(this.rng, K.base, this.rng.chance(0.4) ? K.hidden : {}, 0.055), a = this.rng.next() * TAU, d = Math.sqrt(this.rng.next()) * 4.5; let px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d; if (this.land.height(px, pz) < 0.2) { px = x; pz = z; } out.push(this.make(g, px, pz, { age: GROWN + this.rng.range(0, 110), sex: i % 2, line, kit, energy: 0.8 })); }
     this.events.push({ t: this.t, type: 'arrive', kit, x, z, n, id: out[0]?.id }); return out;
   }
@@ -107,6 +131,7 @@ export class World {
   }
   note(c, text) { const r = this.tree.get(c.id); if (r) { r.log.push([Math.round(this.t), text]); if (r.log.length > 24) r.log.splice(1, 1); } }
 
+  edge(margin=2){return this.land.half-margin;}
   // ------------------------------------------------------------ time and climate
   season() {
     const y = ((this.t / YEAR + this.start) % 1 + 1) % 1; this.year = Math.floor(this.t / YEAR + this.start); this.yp = y; this.si = Math.floor(y * 4); this.sT = 0.37 * Math.cos(TAU * (y - 0.375)) + (this.o.warmer ?? 0); const d = (this.t / DAY + 0.12) % 1; this.dp = d; this.night = smooth(0.62, 0.74, d) * (1 - smooth(0.92, 1, d)); }
@@ -114,8 +139,8 @@ export class World {
     this.weatherLife = true;
     if (this.land.snowpack) return;
     const L = this.land;
-    L.snowpack = new Float32Array(GN * GN);
-    for (let k = 0; k < GN * GN; k++) if (L.cellHeight(k) > 0.16) L.snowpack[k] = smooth(-0.24, -0.5, L.baseT(k) + this.sT);
+    L.snowpack = new Float32Array(L.gn * L.gn);
+    for (let k = 0; k < L.gn * L.gn; k++) if (L.cellHeight(k) > 0.16) L.snowpack[k] = smooth(-0.24, -0.5, L.baseT(k) + this.sT);
   }
   /** The air at a place, -1 (bitter) to 1 (scorching). */
   ambient(x, z) { return this.land.baseT(this.land.cell(x, z)) + this.sT - 0.07 * this.night - (this.weather.kind === 'rain' ? 0.07 * this.weather.k : 0) - (this.weather.kind === 'snow' ? 0.1 * this.weather.k : 0) + (this.weather.kind === 'heat' ? 0.16 * this.weather.k : 0); }
@@ -132,7 +157,7 @@ export class World {
     this.t += STEP; this.tick++; this.season(); const r = this.rng, L = this.land;
     const W = this.weather; W.left -= STEP; W.k = clamp(W.k + (W.left > 4 ? 0.05 : -0.04)); if (W.left <= 0) { const q = r.next(), s = this.si; W.kind = W.kind !== 'clear' ? 'clear' : this.o.dry ? (q < 0.7 ? 'heat' : 'clear') : s === 3 ? (q < 0.6 ? 'snow' : 'clear') : s === 1 ? (q < 0.3 ? 'rain' : q < 0.55 ? 'heat' : 'clear') : q < 0.55 ? 'rain' : q < 0.75 ? 'wind' : 'clear'; W.left = W.kind === 'clear' ? r.range(30, 60) : r.range(18, 34); W.k = 0; }
     // grass: a sixteenth of the island each step
-    const grow = [1.45, 1, 0.65, 0.16][this.si] * (this.o.dry ? 0.3 : 1) * (W.kind === 'rain' ? 1 + 1.3 * W.k : W.kind === 'heat' ? 0.5 : 1); for (let k = this.tick % 16; k < GN * GN; k += 16) { if (this.weatherLife) weatherSoil(L, k, W, this.sT, STEP * 16); const c = L.cap(k), g = L.grass[k]; L.grass[k] = c <= 0 ? Math.max(0, g - 0.05) : clamp(g + (0.0046 * g * (1 - g / c) + 0.0002 * c) * grow * (this.weatherLife ? 1 - 0.7 * L.snowpack[k] : 1) * STEP * 16, 0, c); L.trod[k] *= 0.985; if (L.bare[k] > 0) L.bare[k] = Math.max(0, L.bare[k] - 0.0004); }
+    const grow = [1.45, 1, 0.65, 0.16][this.si] * (this.o.dry ? 0.3 : 1) * (W.kind === 'rain' ? 1 + 1.3 * W.k : W.kind === 'heat' ? 0.5 : 1); const growStride=L.frontier?32:16; for (let k = this.tick % growStride; k < L.gn * L.gn; k += growStride) { if (this.weatherLife) weatherSoil(L, k, W, this.sT, STEP * growStride); const c = L.cap(k), g = L.grass[k]; L.grass[k] = c <= 0 ? Math.max(0, g - 0.05) : clamp(g + (0.0046 * g * (1 - g / c) + 0.0002 * c) * grow * (this.weatherLife ? 1 - 0.7 * L.snowpack[k] : 1) * STEP * growStride, 0, c); L.trod[k] *= L.frontier?0.985**2:0.985; if (L.bare[k] > 0) L.bare[k] = Math.max(0, L.bare[k] - (L.frontier?.0008:.0004)); }
     for (const c of this.clouds) { c.left -= STEP; const R = c.r; for (let z = c.z - R; z <= c.z + R; z += GS) for (let x = c.x - R; x <= c.x + R; x += GS) if (hyp(x - c.x, z - c.z) < R) { const k = L.cell(x, z), cap = L.cap(k); L.wet[k] = Math.min(1, L.wet[k] + 0.0035); if (cap > 0) L.grass[k] = Math.min(cap, L.grass[k] + 0.0075); L.bare[k] = Math.max(0, L.bare[k] - 0.004); } for (const p of this.plants) if (p.kind !== 'fall' && near2(p, c) < R * R) p.food = Math.min(PLANTS[p.kind].max, p.food + 0.02); } this.clouds = this.clouds.filter((c) => c.left > 0);
     if (this.weatherLife && this.yard.barrel.length) stepBarrels(this, STEP);
     this.calls = this.calls.filter((c) => (c.left -= STEP) > 0);
@@ -152,9 +177,9 @@ export class World {
   /** On a wild island, animals that die out can swim ashore again. */
   /** On a kind island (the journey) a small family lands when the grazers are nearly gone. */
   rescue() { if (!this.o.kind || this.tick % 100 || this.creatures.length - this.packs >= 4) return; const [x, z] = this.find(0, this.rng, 18); this.arrive('meadow', 5, [x, z]); for (const c of this.creatures) if (c.p.hunter) c.energy = 1; }
-  visitors() { this.rescue(); if (this.packs > 0 || this.creatures.length < 26) { this.quiet = this.t; return; } if (this.t - (this.quiet ?? 0) > 110) { this.quiet = this.t; for (let i = 0; i < 60; i++) { const a = this.rng.next() * TAU, x = Math.cos(a) * 44, z = Math.sin(a) * 44; if (this.land.height(x, z) > 0.3) { this.arrive('hunter', 3, [x, z]); return; } } } }
-  index() { const g = this.grid; g.clear(); for (const c of this.creatures) { const k = ((c.x + 80) >> 3) * 64 + ((c.z + 80) >> 3); const a = g.get(k); if (a) a.push(c); else g.set(k, [c]); }  }
-  around(x, z, R, f) { const a = Math.max(0, (x - R + 80) >> 3), b = (x + R + 80) >> 3, c = Math.max(0, (z - R + 80) >> 3), d = (z + R + 80) >> 3, q = R * R; for (let i = a; i <= b; i++) for (let j = c; j <= d; j++) { const l = this.grid.get(i * 64 + j); if (l) for (const o of l) if (!o.gone && (o.x - x) ** 2 + (o.z - z) ** 2 < q) f(o); } }
+  visitors() { this.rescue(); if (this.packs > 0 || this.creatures.length < 26) { this.quiet = this.t; return; } if (this.t - (this.quiet ?? 0) > 110) { this.quiet = this.t; for (let i = 0; i < 60; i++) { const a = this.rng.next() * TAU, x = Math.cos(a) * (this.land.frontier?80:44), z = Math.sin(a) * (this.land.frontier?80:44); if (this.land.height(x, z) > 0.3) { this.arrive('hunter', 3, [x, z]); return; } } } }
+  index() { const g = this.grid; g.clear(); for (const c of this.creatures) { const k = ((c.x + this.gridOrigin) >> 3) * 64 + ((c.z + this.gridOrigin) >> 3); const a = g.get(k); if (a) a.push(c); else g.set(k, [c]); }  }
+  around(x, z, R, f) { const a = Math.max(0, (x - R + this.gridOrigin) >> 3), b = (x + R + this.gridOrigin) >> 3, c = Math.max(0, (z - R + this.gridOrigin) >> 3), d = (z + R + this.gridOrigin) >> 3, q = R * R; for (let i = a; i <= b; i++) for (let j = c; j <= d; j++) { const l = this.grid.get(i * 64 + j); if (l) for (const o of l) if (!o.gone && (o.x - x) ** 2 + (o.z - z) ** 2 < q) f(o); } }
 
   live(c) {
     const p = c.p, L = this.land, r = this.rng, dt = STEP; c.px = c.x; c.pz = c.z; c.ph = c.h; c.age += dt; c.at += dt; if (c.gone) return; if (c.dying != null) { c.dying -= dt; c.v = 0; if (c.dying <= 0) c.gone = true; return; }
@@ -259,12 +284,12 @@ export class World {
       }
       let best = null, bd = 16; for (const d of this.dens) { const q = hyp(d.x - c.x, d.z - c.z); if (q < bd) { bd = q; best = d; } } if (best && bd > best.r) return this.go(c, 'walk', { x: best.x + Math.sin(c.id * 2.4) * 1.1, z: best.z + Math.cos(c.id * 2.4) * 1.1, near: 0.5 }, 'heading for the shelter'); let kin = null, kd = 9; if (!best) this.around(c.x, c.z, 9, (o) => { if (o !== c && o.p.hunter === p.hunter && o.act === 'sleep') { const q = Math.sqrt(near2(o, c)); if (q < kd) { kd = q; kin = o; } } }); if (kin && kd > 1.1 * (kin.p.scale + p.scale) * 0.7 && p.social > 0.3 && c.at < 8) return this.go(c, 'walk', { id: kin.id, near: 1.0 }, 'going to curl up by ' + kin.name); return this.go(c, 'sleep', null, 'asleep'); }
     // too hot or cold: look for a better place
-    if ((c.cold > 0.12 || c.hot > 0.12) && c.energy > 0.25 && r.chance(0.6)) { const now = this.comfort(c, this.temp(c.x, c.z)), s0 = now[0] + now[1]; let bx = 0, bz = 0, bs = s0 - 0.04; for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU + r.next(), d = i % 2 ? 9 : 16, x = c.x + Math.cos(a) * d, z = c.z + Math.sin(a) * d; if (Math.abs(x) > 58 || Math.abs(z) > 58 || L.height(x, z) < 0.2 || this.weatherLife && !safeForagePath(L,c,x,z)) continue; const q = this.comfort(c, this.temp(x, z)), s = q[0] + q[1]; if (s < bs) { bs = s; bx = x; bz = z; } } if (bs < s0 - 0.04) return this.go(c, 'walk', { x: bx, z: bz, near: 1.5 }, c.cold > c.hot ? 'looking for somewhere warmer' : 'looking for somewhere cooler'); }
+    if ((c.cold > 0.12 || c.hot > 0.12) && c.energy > 0.25 && r.chance(0.6)) { const now = this.comfort(c, this.temp(c.x, c.z)), s0 = now[0] + now[1]; let bx = 0, bz = 0, bs = s0 - 0.04; for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU + r.next(), d = i % 2 ? 9 : 16, x = c.x + Math.cos(a) * d, z = c.z + Math.sin(a) * d; if (Math.abs(x) > this.edge(6) || Math.abs(z) > this.edge(6) || L.height(x, z) < 0.2 || this.weatherLife && !safeForagePath(L,c,x,z)) continue; const q = this.comfort(c, this.temp(x, z)), s = q[0] + q[1]; if (s < bs) { bs = s; bx = x; bz = z; } } if (bs < s0 - 0.04) return this.go(c, 'walk', { x: bx, z: bz, near: 1.5 }, c.cold > c.hot ? 'looking for somewhere warmer' : 'looking for somewhere cooler'); }
     if (!p.hunter && c.energy < (c.goal?.bowl ? 0.96 : 0.66)) {
       const bowl = nearest(this, 'bowl', c, 9);
       if (bowl) return near2(c, bowl) > 1.44
-        ? this.go(c, 'walk', { x: bowl.x, z: bowl.z, near: 0.8 }, 'heading for the fruit bowl')
-        : this.go(c, 'eat', { bowl }, 'eating from the fruit bowl');
+        ? this.go(c, 'walk', { x: bowl.x, z: bowl.z, near: 0.8 }, bowl.k === 'trough' ? 'heading for the trail trough' : 'heading for the fruit bowl')
+        : this.go(c, 'eat', { bowl }, bowl.k === 'trough' ? 'eating from the trail trough' : 'eating from the fruit bowl');
       if (this.yard.gate.length && this.yard.bowl.length) {
         const gate = viaGate(this, c, 'bowl', 12);
         if (gate) return this.go(c, 'walk', gate, 'going through the gate for fruit');
@@ -330,19 +355,19 @@ export class World {
     }
     // stay with the group, or wander
     let sx = 0, sz = 0, n = 0; this.around(c.x, c.z, 15, (o) => { if (o !== c && o.p.hunter === p.hunter) { const w = o.line === c.line ? 2 : o.kg === c.kg ? 1 : 0.12; sx += o.x * w; sz += o.z * w; n += w; } }); if (n) { sx /= n; sz /= n; const d = hyp(sx - c.x, sz - c.z); if (d > 3.2 + 5.5 * (1 - p.social) && r.chance(0.3 + 0.6 * p.social)) return this.go(c, 'walk', { x: sx + r.range(-2, 2), z: sz + r.range(-2, 2), near: 1 }, 'keeping up with the others'); }
-    const q = r.next(); if (q < 0.34) return this.go(c, q < 0.12 ? 'rest' : q < 0.2 ? 'groom' : q < 0.27 ? 'sit' : 'idle', null, 'taking it easy'); const ideal = 0.28 - 0.67 * p.warmth, fit = (x, z) => Math.abs(L.baseT(L.cell(x, z)) - ideal), here = fit(c.x, c.z); if (here > 0.16 && r.chance(0.5)) { let b = here - 0.08, to = null; for (let i = 0; i < 7; i++) { const a = r.range(-Math.PI, Math.PI), d = r.range(8, 34), x = clamp(c.x + Math.sin(a) * d, -56, 56), z = clamp(c.z + Math.cos(a) * d, -56, 56); if (L.height(x, z) < 0.3) continue; const f = fit(x, z); if (f < b) { b = f; to = [x, z]; } } if (to) return this.go(c, 'walk', { x: to[0], z: to[1], near: 2 }, ideal < 0.1 ? 'looking for cooler ground' : 'looking for warmer ground'); } const a = c.h + r.range(-1.3, 1.3), d = r.range(3, 9) * (0.6 + p.nerve); this.go(c, 'walk', { x: clamp(c.x + Math.sin(a) * d, -58, 58), z: clamp(c.z + Math.cos(a) * d, -58, 58), near: 0.8, roam: true }, 'wandering');
+    const q = r.next(); if (q < 0.34) return this.go(c, q < 0.12 ? 'rest' : q < 0.2 ? 'groom' : q < 0.27 ? 'sit' : 'idle', null, 'taking it easy'); const ideal = 0.28 - 0.67 * p.warmth, fit = (x, z) => Math.abs(L.baseT(L.cell(x, z)) - ideal), here = fit(c.x, c.z); if (here > 0.16 && r.chance(0.5)) { let b = here - 0.08, to = null; for (let i = 0; i < 7; i++) { const a = r.range(-Math.PI, Math.PI), d = r.range(8, 34), x = clamp(c.x + Math.sin(a) * d, -this.edge(8), this.edge(8)), z = clamp(c.z + Math.cos(a) * d, -this.edge(8), this.edge(8)); if (L.height(x, z) < 0.3) continue; const f = fit(x, z); if (f < b) { b = f; to = [x, z]; } } if (to) return this.go(c, 'walk', { x: to[0], z: to[1], near: 2 }, ideal < 0.1 ? 'looking for cooler ground' : 'looking for warmer ground'); } const a = c.h + r.range(-1.3, 1.3), d = r.range(3, 9) * (0.6 + p.nerve); this.go(c, 'walk', { x: clamp(c.x + Math.sin(a) * d, -this.edge(6), this.edge(6)), z: clamp(c.z + Math.cos(a) * d, -this.edge(6), this.edge(6)), near: 0.8, roam: true }, 'wandering');
   }
-  shore(c) { const L = this.land; for (let d = 1.5; d < 60; d += 2) { let best = null, bh = 0.12; for (let i = 0; i < 14; i++) { const a = (i / 14) * TAU + d, x = c.x + Math.cos(a) * d, z = c.z + Math.sin(a) * d; if (Math.abs(x) > 60 || Math.abs(z) > 60) continue; const h = L.height(x, z); if (h > bh) { bh = h; best = [x, z]; } } if (best) return best; } return null; }
+  shore(c) { const L = this.land; for (let d = 1.5; d < this.edge(4); d += 2) { let best = null, bh = 0.12; for (let i = 0; i < 14; i++) { const a = (i / 14) * TAU + d, x = c.x + Math.cos(a) * d, z = c.z + Math.sin(a) * d; if (Math.abs(x) > this.edge(4) || Math.abs(z) > this.edge(4)) continue; const h = L.height(x, z); if (h > bh) { bh = h; best = [x, z]; } } if (best) return best; } return null; }
   // Coarse static buckets preserve tie order and avoid inspecting every plant for every animal.
   foodCandidates(c, R) {
     if (!this.pg || this.pgRef !== this.plants || this.pgn !== this.plants.length) {
       this.pg = new Map(); this.pgQuery = new Map(); this.pgRef = this.plants; this.pgn = this.plants.length;
       for (let i=0;i<this.plants.length;i++) {
-        const p=this.plants[i], key=(Math.floor((p.x+80)/8))*64+Math.floor((p.z+80)/8), row=this.pg.get(key);
+        const p=this.plants[i], key=(Math.floor((p.x+this.gridOrigin)/8))*64+Math.floor((p.z+this.gridOrigin)/8), row=this.pg.get(key);
         if(row) row.push(i); else this.pg.set(key,[i]);
       }
     }
-    const loX=Math.floor((c.x-R+80)/8), hiX=Math.floor((c.x+R+80)/8), loZ=Math.floor((c.z-R+80)/8), hiZ=Math.floor((c.z+R+80)/8);
+    const loX=Math.floor((c.x-R+this.gridOrigin)/8), hiX=Math.floor((c.x+R+this.gridOrigin)/8), loZ=Math.floor((c.z-R+this.gridOrigin)/8), hiZ=Math.floor((c.z+R+this.gridOrigin)/8);
     const key = ((loX+8)*64+(hiX+8))*4096+(loZ+8)*64+(hiZ+8);
     const prior=this.pgQuery.get(key); if(prior) return prior;
     const found=[];
@@ -357,21 +382,21 @@ export class World {
     for (const f of this.foodCandidates(c,R)) { const dx = f.x - c.x, dz = f.z - c.z, d2 = dx * dx + dz * dz; if (d2 > R * R || f.food < 0.8 && f.kind !== 'fall' || f.age < 1 || c.bad[f.id] > this.t || (this.yard.fence.length && blocked(this.yard, c, f))) continue; let v = 0; if (NOVEL_FOOD.has(f.kind)) { v = novelPreference(p,f.kind); if (!v) continue; } else if (f.kind === 'pumpkin') v = baby ? 1.65 : 1.18; else if (f.kind === 'bush') v = 1.0; else if (f.kind === 'fall') v = 1.1; else if (f.kind === 'tree') { if (p.reach * sc < f.h) continue; v = 1.75; } else if (f.kind === 'root') { if (p.dig < 0.3 || baby) continue; v = 0.75 + p.dig * 0.8; } else { if (p.swim < 0.42 && p.legLen * p.scale < 0.55) continue; v = 1.25; } if (this.weatherLife && !safeForagePath(L,c,f.x,f.z)) continue; const s = v * like(f.x, f.z) * Math.min(1, f.food / 2) / (3 + Math.sqrt(d2)); if (s > bs) { bs = s; best = f; } }
     // grass, here or a little way off; snow hides most of it
     let gx = c.x, gz = c.z, gs = 0; for (let i = 0; i < 9; i++) { let x = c.x, z = c.z, d = 0; if (i) { const a = c.h + (i % 2 ? 1 : -1) * (i * 0.34) + r.range(-0.2, 0.2); d = 2.4 + r.next() * R * 0.8; x += Math.sin(a) * d; z += Math.cos(a) * d; } if (this.weatherLife && i && !safeForagePath(L,c,x,z)) continue; const k = L.cell(x, z), s = Math.max(0, L.grass[k] * (1 - 0.8 * this.snow(x, z) * (1 - p.dig * 0.55)) - 0.05) * like(x, z) * (i === 0 ? 1.25 : 1) / (3 + d) * 0.95; if (s > gs) { gs = s; gx = x; gz = z; } }
-    if (!best && gs < 0.012) { if (r.chance(0.75)) { const a = r.next() * TAU, d = r.range(9, 20), x = clamp(c.x + Math.cos(a) * d, -56, 56), z = clamp(c.z + Math.sin(a) * d, -56, 56); if (L.height(x, z) > 0.2 && (!this.weatherLife || safeForagePath(L,c,x,z))) { this.go(c, 'walk', { x, z, near: 1.5 }, 'searching for food'); return true; } } return false; }
-    if (bs > gs) { const near = best.kind === 'tree' ? 0.95 : best.kind === 'fall' ? 0.4 : 0.85; if (hyp(best.x - c.x, best.z - c.z) < near + 0.35 + 0.3 * p.scale) this.go(c, best.kind === 'tree' ? 'reach' : best.kind === 'root' ? 'dig' : 'eat', { plant: best }, best.kind === 'tree' ? 'reaching for high fruit' : best.kind === 'root' ? 'digging for roots' : best.kind === 'pumpkin' ? 'eating pumpkin' : best.kind === 'pear' ? 'eating prickly pear' : best.kind === 'snowberry' ? 'eating snowberries' : best.kind === 'waterleaf' ? 'feeding on waterleaf' : best.kind === 'reed' ? 'eating reeds' : best.kind === 'fall' ? 'eating fallen fruit' : 'eating berries'); else this.go(c, c.energy < 0.25 ? 'trot' : 'walk', { x: best.x, z: best.z, near: near + 0.2 * p.scale, plant: best }, 'walking to food'); return true; }
+    if (!best && gs < 0.012) { if (r.chance(0.75)) { const a = r.next() * TAU, d = r.range(9, 20), x = clamp(c.x + Math.cos(a) * d, -this.edge(8), this.edge(8)), z = clamp(c.z + Math.sin(a) * d, -this.edge(8), this.edge(8)); if (L.height(x, z) > 0.2 && (!this.weatherLife || safeForagePath(L,c,x,z))) { this.go(c, 'walk', { x, z, near: 1.5 }, 'searching for food'); return true; } } return false; }
+    if (bs > gs) { const near = best.kind === 'tree' ? 0.95 : best.kind === 'fall' ? 0.4 : 0.85; if (hyp(best.x - c.x, best.z - c.z) < near + 0.35 + 0.3 * p.scale) this.go(c, best.kind === 'tree' ? 'reach' : best.kind === 'root' ? 'dig' : 'eat', { plant: best }, best.kind === 'tree' ? 'reaching for high fruit' : best.kind === 'root' ? 'digging for roots' : best.kind === 'pumpkin' ? 'eating pumpkin' : best.kind === 'pear' ? 'eating prickly pear' : best.kind === 'snowberry' ? 'eating snowberries' : best.kind === 'morel' ? 'foraging morels' : best.kind === 'waterleaf' ? 'feeding on waterleaf' : best.kind === 'reed' ? 'eating reeds' : best.kind === 'fall' ? 'eating fallen fruit' : 'eating berries'); else this.go(c, c.energy < 0.25 ? 'trot' : 'walk', { x: best.x, z: best.z, near: near + 0.2 * p.scale, plant: best }, 'walking to food'); return true; }
     if (gx === c.x && gz === c.z) this.go(c, 'graze', null, 'grazing'); else this.go(c, 'walk', { x: gx, z: gz, near: 0.5, grass: 1 }, 'walking to better grass'); return true;
   }
   seekMeat(c) { let b = null, bd = 22 * 22; for (const m of this.meat) { const d = near2(m, c); if (d < bd && m.food > 0) { bd = d; b = m; } } if (!b) return false; if (bd < (1 + 0.4 * c.p.scale) ** 2) this.go(c, 'eat', { meat: b }, 'eating a kill'); else this.go(c, 'trot', { x: b.x, z: b.z, near: 0.8, meat: b }, 'going to a kill'); return true; }
   seekPrey(c) {
     if (this.seekMeat(c)) return true; const p = c.p; if (c.act === 'chase' && c.tired < 1) return true; if (c.tired > 0.3) { if (c.energy < 0.5 && this.seekFood2(c)) return true; this.go(c, 'rest', null, 'getting breath back'); return true; }
     let best = null, bs = 0; const R = 7 + p.sight * 1.7; this.around(c.x, c.z, R, (o) => { if (o === c || o.p.hunter || o.dying != null || o.held || c.bad[o.id] > this.t) return; const d = Math.sqrt(near2(o, c)), hid = this.hidden(o), seen = R * (1 - 0.72 * hid); if (d > seen || (this.yard.fence.length && blocked(this.yard, c, o))) return; let den = false; for (const q of this.dens) if (hyp(q.x - o.x, q.z - o.z) < q.r + 0.6) den = true; if (den) return; const g = clamp(o.age / GROWN), s = (1.2 - 0.75 * o.p.guard * g + (g < 0.8 ? 0.2 : 0) + (o.hp < 0.6 ? 0.35 : 0) - o.p.speed * 0.13) / (5 + d); if (s > bs) { bs = s; best = o; } });
-    if (!best) { if (c.energy < 0.4 && this.seekFood2(c)) return true; const r = this.rng, a = c.h + r.range(-0.8, 0.8), d = r.range(8, 16); this.go(c, 'walk', { x: clamp(c.x + Math.sin(a) * d, -56, 56), z: clamp(c.z + Math.cos(a) * d, -56, 56), near: 2 }, 'looking for prey'); return true; }
+    if (!best) { if (c.energy < 0.4 && this.seekFood2(c)) return true; const r = this.rng, a = c.h + r.range(-0.8, 0.8), d = r.range(8, 16); this.go(c, 'walk', { x: clamp(c.x + Math.sin(a) * d, -this.edge(8), this.edge(8)), z: clamp(c.z + Math.cos(a) * d, -this.edge(8), this.edge(8)), near: 2 }, 'looking for prey'); return true; }
     const d = Math.sqrt(near2(best, c)); this.go(c, d < 5.2 || best.act === 'flee' ? 'chase' : 'stalk', { prey: best.id }, (d < 5.2 ? 'chasing ' : 'creeping up on ') + best.name); return true;
   }
   seekFood2(c) { return this.rng.chance(0.5) ? this.seekFood(c) : false; }
   mate(c) {
     const p = c.p; if (p.hunter && this.creatures.length - this.packs < (this.packs + 1) * 8) return null; // hunters only raise young while there is plenty to eat
-       let best = null, bs = 0; const full = this.creatures.length + this.due, crowd = c.p.hunter ? 0 : Math.max(clamp((full - 66) / (CROWD - 66)), clamp(((c.kin ?? 0) - 26) / 34)); if (this.rng.next() < crowd ** 0.6 || full >= CROWD || this.fertile <= 0) return null;
+       let best = null, bs = 0; const full = this.creatures.length + this.due, limit=this.land.frontier?FRONTIER_CROWD:CROWD, soft=this.land.frontier?124:66, crowd = c.p.hunter ? 0 : Math.max(clamp((full - soft) / (limit - soft)), clamp(((c.kin ?? 0) - 26) / 34)); if (this.rng.next() < crowd ** 0.6 || full >= limit || this.fertile <= 0) return null;
     this.around(c.x, c.z, 24, (o) => { if (o.sex === c.sex || (this.yard.fence.length && blocked(this.yard, c, o)) || o.age < GROWN || o.age > o.life * 0.86 || o.cool > 0 || o.preg || o.energy < 0.5 || o.dying != null || o.held || o.act === 'flee' || o.act === 'sleep' || (o.act === 'court' && o.goal?.id !== c.id)) return; const few = p.hunter ? this.packs < 9 : this.creatures.length < 14; if (!few && (o.mom && (o.mom === c.mom || o.mom === c.id) || c.mom === o.id || o.dad && (o.dad === c.dad || o.dad === c.id) || c.dad === o.id)) return; const a = apart(o.g, c.g);
       // Close, unrelated grazers can cross family boundaries in the sandbox.
       const cross = this.socialPlay && !p.hunter && !o.p.hunter && c.line !== o.line &&
@@ -407,7 +432,7 @@ export class World {
           b.food -= bite; c.energy = Math.min(1, c.energy + bite); c.fed.bush += bite; if (bite > 0) recordCare(this, 'bowl', c.id);
           break;
         }
-        const f = g?.plant, m = g?.meat, s = f ?? m; if (!s || (this.yard.fence.length && blocked(this.yard, c, s)) || s.food <= 0.02 || (f && !this.plants.includes(f)) || c.energy >= 0.99) { c.goal = null; c.next = 0; c.act = 'idle'; break; } this.face(c, s.x, s.z, 5); if (c.at < 0.5) break; const rate = (f ? { pumpkin: 0.46, bush: 0.5, fall: 0.6, tree: 0.62, root: 0.32 + 0.3 * p.dig, reed: 0.5, pear: 0.52, snowberry: 0.51, waterleaf: 0.58 }[f.kind] : 0.8) * dt, take = Math.min(s.food, rate); s.food -= take; const val = f ? { pumpkin: 0.21, bush: 0.15, fall: 0.17, tree: 0.17, root: 0.19, reed: 0.15, pear: 0.2, snowberry: 0.18, waterleaf: 0.19 }[f.kind] : 0.13; c.energy = Math.min(1, c.energy + (take * val) / (0.55 + 0.45 * p.scale)); const kind = f ? (f.kind === 'fall' ? 'bush' : f.kind) : 'meat'; const was = c.fed[kind] ?? 0; c.fed[kind] = was + take * val; if (Math.floor(was * 4) !== Math.floor(c.fed[kind] * 4)) this.story.ate(c, kind); break; }
+        const f = g?.plant, m = g?.meat, s = f ?? m; if (!s || (this.yard.fence.length && blocked(this.yard, c, s)) || s.food <= 0.02 || (f && !this.plants.includes(f)) || c.energy >= 0.99) { c.goal = null; c.next = 0; c.act = 'idle'; break; } this.face(c, s.x, s.z, 5); if (c.at < 0.5) break; const rate = (f ? { pumpkin: 0.46, bush: 0.5, fall: 0.6, tree: 0.62, root: 0.32 + 0.3 * p.dig, reed: 0.5, pear: 0.52, snowberry: 0.51, waterleaf: 0.58, morel: 0.52 }[f.kind] : 0.8) * dt, take = Math.min(s.food, rate); s.food -= take; const val = f ? { pumpkin: 0.21, bush: 0.15, fall: 0.17, tree: 0.17, root: 0.19, reed: 0.15, pear: 0.2, snowberry: 0.18, waterleaf: 0.19, morel: 0.18 }[f.kind] : 0.13; c.energy = Math.min(1, c.energy + (take * val) / (0.55 + 0.45 * p.scale)); const kind = f ? (f.kind === 'fall' ? 'bush' : f.kind) : 'meat'; const was = c.fed[kind] ?? 0; c.fed[kind] = was + take * val; if (Math.floor(was * 4) !== Math.floor(c.fed[kind] * 4)) this.story.ate(c, kind); break; }
       case 'nurse': { const m = this.byId.get(g?.id); if (!m || near2(m, c) > 6) { c.next = 0; break; } this.face(c, m.x, m.z, 6); if (m.v < 0.2 && m.energy > 0.15) { m.next = Math.max(m.next, 0.4); c.energy = Math.min(1, c.energy + 0.075 * dt); m.energy -= 0.026 * dt * (0.5 + 0.5 * p.scale); c.fed.milk += 0.075 * dt; } if (c.energy > 0.95) c.next = 0; break; }
       case 'flee': { const o = this.byId.get(g?.foe); if (!o || near2(o, c) > 200) { c.act = 'alert'; c.at = 0; break; } let ax = c.x - o.x, az = c.z - o.z; const l = hyp(ax, az) || 1; ax /= l; az /= l; const j = Math.sin(this.t * 2.3 + c.id) * 0.6; tx = c.x + (ax * Math.cos(j) - az * Math.sin(j)) * 6 - c.x * 0.03; tz = c.z + (ax * Math.sin(j) + az * Math.cos(j)) * 6 - c.z * 0.03; want = run * (1 - 0.25 * c.tired); c.tired = Math.min(1, c.tired + dt * 0.16); break; }
       case 'alert': { const o = this.byId.get(g?.foe); if (o) this.face(c, o.x, o.z, 4); if (c.at > 3) c.next = 0; break; }
@@ -442,7 +467,7 @@ export class World {
             this.face(c, ball.x, ball.z, 5);
             if (c.at % 1.5 < 0.45) {
               const next = { x: ball.x + Math.sin(c.h) * 3 * dt, z: ball.z + Math.cos(c.h) * 3 * dt };
-              if (Math.max(Math.abs(next.x), Math.abs(next.z)) < 62 && L.height(next.x, next.z) > 0.18 && !blocked(this.yard, ball, next)) {
+              if (Math.max(Math.abs(next.x), Math.abs(next.z)) < this.edge(2) && L.height(next.x, next.z) > 0.18 && !blocked(this.yard, ball, next)) {
                 ball.x = next.x; ball.z = next.z; ball.a += dt * 6; recordCare(this, 'ball', c.id);
               }
             }
@@ -484,7 +509,7 @@ export class World {
         }
       });
       if (mx || mz) {
-        const nx = clamp(c.x + clamp(mx, -0.09, 0.09), -62, 62), nz = clamp(c.z + clamp(mz, -0.09, 0.09), -62, 62);
+        const nx = clamp(c.x + clamp(mx, -0.09, 0.09), -this.edge(2), this.edge(2)), nz = clamp(c.z + clamp(mz, -0.09, 0.09), -this.edge(2), this.edge(2));
         if (L.height(nx, nz) > Math.min(h0, 0) - 0.2) { c.x = nx; c.z = nz; }
       }
     }
@@ -494,17 +519,17 @@ export class World {
       const da = wrap(a - c.h), rate = (want > walk * 1.5 ? 5.5 : 3.6) * dt; c.h = wrap(c.h + clamp(da, -rate, rate)); if (Math.abs(da) > 1.2) want *= 0.35;
     } else want = 0;
     if (c.swim) want *= (ashore ? 0.45 : 0.25) + 0.6 * p.swim; want *= 1 - 0.35 * this.snow(c.x, c.z) * (1 - p.legs) * (p.webs > 0.5 ? 0.4 : 1);
-    c.v += clamp(want - c.v, -9 * dt, 6 * dt); if (c.v > 0.01) { let nx = c.x + Math.sin(c.h) * c.v * dt, nz = c.z + Math.cos(c.h) * c.v * dt; const h1 = L.height(nx, nz); if (!can && !ashore && h1 < -0.28 && h1 < h0) { c.v *= 0.3; nx = c.x; nz = c.z; c.h += 0.5; } c.x = clamp(nx, -62, 62); c.z = clamp(nz, -62, 62); this.bump(c); }
+    c.v += clamp(want - c.v, -9 * dt, 6 * dt); if (c.v > 0.01) { let nx = c.x + Math.sin(c.h) * c.v * dt, nz = c.z + Math.cos(c.h) * c.v * dt; const h1 = L.height(nx, nz); if (!can && !ashore && h1 < -0.28 && h1 < h0) { c.v *= 0.3; nx = c.x; nz = c.z; c.h += 0.5; } c.x = clamp(nx, -this.edge(2), this.edge(2)); c.z = clamp(nz, -this.edge(2), this.edge(2)); this.bump(c); }
     if (this.yard.fence.length) slide(this.yard, c, oldX, oldZ);
   }
   dry(c, a, d, can) { const L = this.land; if (can) return L.height(c.x + Math.sin(a) * d, c.z + Math.cos(a) * d) > (c.p.swim > 0.4 ? -2.9 : -0.55); return L.height(c.x + Math.sin(a) * d, c.z + Math.cos(a) * d) > -0.16 && L.height(c.x + Math.sin(a) * d * 0.5, c.z + Math.cos(a) * d * 0.5) > -0.2; }
-  bump(c) { if (!this.tg) { this.tg = new Map(); const put = (t, r) => { const k = ((t.x + 80) >> 2) * 128 + ((t.z + 80) >> 2); const a = this.tg.get(k); if (a) a.push([t.x, t.z, r]); else this.tg.set(k, [[t.x, t.z, r]]); }; for (const t of this.trees) put(t, t.r * t.s); for (const m of this.marks) if (m.k === 'ring') for (let i = 0; i < 7; i++) put({ x: m.x + Math.cos(m.a + i * 0.897) * 2.3, z: m.z + Math.sin(m.a + i * 0.897) * 2.3 }, 0.4); else if (m.k === 'arch') for (const q of [-1, 1]) put({ x: m.x + Math.cos(m.a) * 1.75 * q, z: m.z - Math.sin(m.a) * 1.75 * q }, 0.7); else if (m.k !== 'spring') put(m, m.r * 0.85); for (const p of this.plants) if (p.kind === 'tree') put(p, 0.4); } const i = (c.x + 80) >> 2, j = (c.z + 80) >> 2; for (let a = i - 1; a <= i + 1; a++) for (let b = j - 1; b <= j + 1; b++) { const l = this.tg.get(a * 128 + b); if (l) for (const t of l) { const dx = c.x - t[0], dz = c.z - t[1], R = t[2] + 0.28 * c.p.scale, d2 = dx * dx + dz * dz; if (d2 < R * R && d2 > 1e-6) { const d = Math.sqrt(d2); c.x = t[0] + (dx / d) * R; c.z = t[1] + (dz / d) * R; } } } }
+  bump(c) { if (!this.tg) { this.tg = new Map(); const put = (t, r) => { const k = ((t.x + this.gridOrigin) >> 2) * 128 + ((t.z + this.gridOrigin) >> 2); const a = this.tg.get(k); if (a) a.push([t.x, t.z, r]); else this.tg.set(k, [[t.x, t.z, r]]); }; for (const t of this.trees) put(t, t.r * t.s); for (const m of this.marks) if (m.k === 'ring') for (let i = 0; i < 7; i++) put({ x: m.x + Math.cos(m.a + i * 0.897) * 2.3, z: m.z + Math.sin(m.a + i * 0.897) * 2.3 }, 0.4); else if (m.k === 'arch') for (const q of [-1, 1]) put({ x: m.x + Math.cos(m.a) * 1.75 * q, z: m.z - Math.sin(m.a) * 1.75 * q }, 0.7); else if (m.k !== 'spring') put(m, m.r * 0.85); for (const p of this.plants) if (p.kind === 'tree') put(p, 0.4); } const i = (c.x + this.gridOrigin) >> 2, j = (c.z + this.gridOrigin) >> 2; for (let a = i - 1; a <= i + 1; a++) for (let b = j - 1; b <= j + 1; b++) { const l = this.tg.get(a * 128 + b); if (l) for (const t of l) { const dx = c.x - t[0], dz = c.z - t[1], R = t[2] + 0.28 * c.p.scale, d2 = dx * dx + dz * dz; if (d2 < R * R && d2 > 1e-6) { const d = Math.sqrt(d2); c.x = t[0] + (dx / d) * R; c.z = t[1] + (dz / d) * R; } } } }
   face(c, x, z, k) { const d = wrap(Math.atan2(x - c.x, z - c.z) - c.h), m = k * STEP; c.h = wrap(c.h + clamp(d, -m, m)); }
   pounce(c, o) {
     if (blocked(this.yard, c, o)) { c.bad[o.id] = this.t + 10; this.go(c, 'rest', null); return; }
     const g = clamp(o.age / GROWN), odds = clamp(0.72 + 0.5 * c.p.bite - 0.6 * o.p.guard * g - (o.tired < 0.3 ? 0.1 : 0) + (g < 0.7 ? 0.1 : 0), 0.12, 0.92); c.at = 0; if (this.rng.chance(odds)) { this.meat.push({ id: this.nextId++, x: o.x, z: o.z, food: 2.2 + 4.2 * o.p.scale * lerp(0.4, 1, g), left: 1, a: this.rng.next() * TAU }); this.count.hunted++; this.story.caught(o, c); this.die(o, 'hunted', c); c.act = 'eat'; c.goal = { meat: this.meat[this.meat.length - 1] }; c.next = 1.5; }
     else { c.tired = 1; c.bad[o.id] = this.t + 30; c.act = 'rest'; c.next = 3; o.hp = Math.max(0.25, o.hp - 0.3); this.events.push({ t: this.t, type: 'fought', id: o.id, foe: c.id }); this.note(o, 'Fought off ' + c.name); this.story.fled(o, c); } }
-  pair(f, m) { const r = this.rng, n = 1 + (r.chance(0.55) ? 1 : 0) + (r.chance(0.18 - 0.1 * f.p.size) ? 1 : 0), kids = []; for (let i = 0; i < n; i++) kids.push(child(r, f.g, m.g, Math.max(f.spark, m.spark))); f.spark = m.spark = 0; f.preg = { t: 11 + 4 * f.p.size, kids, dad: m.id }; f.cool = 46 / this.fertile; m.cool = 24 / this.fertile; this.events.push({ t: this.t, type: 'pair', id: f.id, dad: m.id }); }
+  pair(f, m) { const r = this.rng;let n = 1 + (r.chance(0.55) ? 1 : 0) + (r.chance(0.18 - 0.1 * f.p.size) ? 1 : 0);if(this.land.frontier){n=Math.min(n,this.frontierRoom());if(!n)return;}const kids = []; for (let i = 0; i < n; i++) kids.push(child(r, f.g, m.g, Math.max(f.spark, m.spark))); f.spark = m.spark = 0; f.preg = { t: 11 + 4 * f.p.size, kids, dad: m.id }; f.cool = 46 / this.fertile; m.cool = 24 / this.fertile; this.events.push({ t: this.t, type: 'pair', id: f.id, dad: m.id }); }
   birth(f) {
     const { kids, dad } = f.preg, d = this.tree.get(dad), out = []; f.preg = null; f.act = 'birth'; f.at = 0; f.next = 3; f.goal = null; f.v = 0;
     const parents = [this.tree.get(f.id)?.kit, d?.kit];
@@ -528,32 +553,33 @@ export class World {
   // ------------------------------------------------------------ your hands
   use(tool, x, z, o = {}) {
     const L = this.land, h = L.height(x, z), dry = h > 0.18; const no = (why) => ({ ok: false, why });
+    if(L.frontier&&(!Number.isFinite(x+z)||Math.max(Math.abs(x),Math.abs(z))>this.edge(2)))return no('Stay within the Frontier map.');
     switch (tool) {
       case 'item': case 'prop': return editItem(this, x, z, o);
-      case 'pear': case 'snowberry': case 'waterleaf': case 'fall': case 'reed': case 'pumpkin':
+      case 'morel': case 'pear': case 'snowberry': case 'waterleaf': case 'fall': case 'reed': case 'pumpkin':
       case 'bush': case 'tree': case 'root': {
         if (WATER_FOOD.has(tool) ? h > -0.1 || h < (tool === 'waterleaf' ? -1.1 : -0.7) : !dry) return no(WATER_FOOD.has(tool) ? 'Choose shallow water.' : 'That needs dry ground.');
         if (tool === 'fall' && this.plants.filter(p => p.kind === 'fall').length >= 40) return no('Let them finish the fruit first.'); if (this.plants.some((p) => p.kind !== 'fall' && (p.x - x) ** 2 + (p.z - z) ** 2 < 2.2)) return no('Something already grows there.'); const p = this.plant(tool, x, z); p.age = tool === 'fall' ? 1 : 0; p.food = PLANTS[tool].max; this.tg = null; return { ok: true, id: p.id }; }
       case 'rain': {
         if(this.weatherLife){
-          if(!Number.isFinite(x+z)||Math.max(Math.abs(x),Math.abs(z))>62)return no('Keep the shower near the island.');
+          if(!Number.isFinite(x+z)||Math.max(Math.abs(x),Math.abs(z))>this.edge(2))return no('Keep the shower near the island.');
           const old=this.clouds.find(c=>(c.x-x)**2+(c.z-z)**2<1.7**2);
           if(old){old.left=9;return {ok:true};}
           if(this.clouds.length>=24)return no('Let the rain pass before starting another shower.');
         }
         this.clouds.push({ x, z, r: 9, left: 9 }); return { ok: true };
       }
-      case 'warm': case 'cool': for (let j = 0; j < GN; j++) for (let i = 0; i < GN; i++) { const q = hyp(i * GS - HALF + 1 - x, j * GS - HALF + 1 - z) / 10; if (q < 1) { const k = j * GN + i; L.warp[k] = clamp(L.warp[k] + (tool === 'warm' ? 0.11 : -0.11) * (1 - q * q), -0.75, 0.75); } } L.version++; return { ok: true };
+      case 'warm': case 'cool': { const GN=L.gn,HALF=L.half;for(let j=Math.max(0,Math.floor((z+HALF-11)/GS));j<=Math.min(GN-1,Math.ceil((z+HALF+9)/GS));j++)for(let i=Math.max(0,Math.floor((x+HALF-11)/GS));i<=Math.min(GN-1,Math.ceil((x+HALF+9)/GS));i++){ const q = hyp(i * GS - HALF + 1 - x, j * GS - HALF + 1 - z) / 10; if (q < 1) { const k = j * GN + i; L.warp[k] = clamp(L.warp[k] + (tool === 'warm' ? 0.11 : -0.11) * (1 - q * q), -0.75, 0.75); } } if(!L.frontier)L.version++; return { ok: true }; }
       case 'raise': case 'dig': L.shape(x, z, 4.2, tool === 'raise' ? 0.55 : -0.62); if (this.props.length) this.yard = indexItems(this.props, L); for (const p of [...this.plants]) if (hyp(p.x - x, p.z - z) < 5 && (!WATER_FOOD.has(p.kind) && L.height(p.x,p.z)<-0.1 || p.kind==='waterleaf' && L.height(p.x,p.z)>=0.05)) this.plants.splice(this.plants.indexOf(p),1); this.trees = this.trees.filter((t) => hyp(t.x - x, t.z - z) > 5 || L.height(t.x, t.z) > 0); this.tg = null; return { ok: true };
       case 'den': if (!dry) return no('That needs dry ground.'); if (this.dens.some((d) => hyp(d.x - x, d.z - z) < 4)) return no('There is a shelter here already.'); this.dens.push({ id: this.nextId++, x, z, r: 2.1, a: this.rng.next() * TAU }); return { ok: true };
       case 'spark': { const c = this.nearest(x, z, 3); if (!c) return no('Tap a creature to give it a spark.'); c.spark = 1; this.note(c, 'You gave them a spark'); return { ok: true, id: c.id }; }
       case 'pet': { const c = this.byId.get(o.id); if (!c || c.dying != null) return no('They are gone.'); this.go(c, 'nuzzle', null, 'enjoying the attention'); c.at = 0; c.next = 1.8; c.fear = 0; c.energy = Math.min(1, c.energy + 0.03); return { ok: true }; }
       case 'call': this.calls.push({ x, z, r: 26, left: 9 }); for (const c of this.creatures) if (hyp(c.x - x, c.z - z) < 26 && c.act !== 'flee') { c.next = Math.min(c.next, 0.1 + (c.id % 7) * 0.12); if (c.act === 'sleep' && c.sleepy < 0.5) c.act = 'idle'; } return { ok: true };
-      case 'arrive': if (!dry) return no('They need dry ground to land on.'); if (this.creatures.length > CROWD - 8) return no('The island is full right now.'); return { ok: true, ids: this.arrive(o.kit, o.n ?? (o.kit === 'hunter' ? 2 : 4), [x, z]).map((c) => c.id) };
+      case 'arrive': if (!dry) return no('They need dry ground to land on.'); if (L.frontier ? this.frontierRoom()<(o.n??(o.kit==='hunter'?2:4)) : this.creatures.length > CROWD - 8) return no('The island is full right now.'); return { ok: true, ids: this.arrive(o.kit, o.n ?? (o.kit === 'hunter' ? 2 : 4), [x, z]).map((c) => c.id) };
     } return no('Nothing happens.');
   }
   nearest(x, z, R) { let b = null, bd = R * R; for (const c of this.creatures) { const d = (c.x - x) ** 2 + (c.z - z) ** 2; if (d < bd && c.dying == null) { bd = d; b = c; } } return b; }
-  hold(id, x, z) { const c = this.byId.get(id); if (!c || c.dying != null) return false; if (!c.held) { c.held = true; c.act = 'held'; } c.x = c.px = clamp(x, -60, 60); c.z = c.pz = clamp(z, -60, 60); return true; }
+  hold(id, x, z) { const c = this.byId.get(id); if (!c || c.dying != null) return false; if (!c.held) { c.held = true; c.act = 'held'; } c.x = c.px = clamp(x, -this.edge(4), this.edge(4)); c.z = c.pz = clamp(z, -this.edge(4), this.edge(4)); return true; }
   drop(id) { const c = this.byId.get(id); if (!c) return; c.held = false; c.act = 'idle'; c.next = 0.6; c.goal = null; c.bad = {}; }
   /** Plain numbers for tests, goals and the comparison page. */
   census() { const a = this.creatures.filter((c) => c.dying == null), h = a.filter((c) => c.p.hunter).length; return { n: a.length, hunters: h, grazers: a.length - h, young: a.filter((c) => c.age < GROWN).length, energy: a.reduce((s, c) => s + c.energy, 0) }; }

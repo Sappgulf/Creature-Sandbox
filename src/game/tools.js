@@ -6,6 +6,7 @@ const items = {
   bed: ['Pet bed', 'bed', 'Pets recover faster when they sleep here.'],
   rug: ['Rug', 'rug', 'A woven mat for a porch or picnic.'],
   bowl: ['Fruit bowl', 'bowl', 'Feeds grazers. Tap the bowl again to refill.'],
+  trough: ['Trail trough', 'bowl', 'Holds three bowls of fruit for remote herds. Tap to refill.'],
   ball: ['Ball', 'ball', 'Well-fed pets chase and nudge the ball.'],
   sunstone: ['Warming stone', 'warm', 'Gives nearby animals gentle warmth. Place on cold land.'],
   barrel: ['Rain barrel', 'rain', 'Collects real rain and slowly waters dry soil nearby.'],
@@ -29,6 +30,7 @@ export const TOOLS = [
     { id: 'root', name: 'Roots', icon: 'root', cost: 2, tip: 'Long snouts dig them up, even under snow.' },
     { id: 'pear', name: 'Prickly pear', icon: 'bush', tip: 'Heat-tolerant fruit favored by warm-climate grazers.' },
     { id: 'snowberry', name: 'Snowberry', icon: 'bush', tip: 'Berries that recover in colder, moist soil.' },
+    { id: 'morel', name: 'Morels', icon: 'bush', tip: 'Forest mushrooms that thrive in damp soil. Long-snouted grazers seek them.' },
     { id: 'waterleaf', name: 'Waterleaf', icon: 'wave', tip: 'Floating leaves and fruit for strong swimmers. Plant in water.' }] },
   { id: 'items', name: 'Items', icon: 'house', subs: [...HOME, ...GARDEN, 'move', 'remove'].map(action => ({
     id: 'item', action, name: items[action][0], icon: items[action][1],
@@ -46,6 +48,6 @@ export const TOOLS = [
   { id: 'den', name: 'Shelter', icon: 'den', cost: 6, tip: 'Hunters cannot see inside, and sleepers stay warm.' },
   { id: 'spark', name: 'Spark', icon: 'spark', cost: 5, tip: 'Tap an animal. Its next young will change more than usual.' },
   { id: 'call', name: 'Call', icon: 'call', cost: 0, r: 26, tip: 'Everyone nearby comes to this spot.' },
-  { id: 'arrive', name: 'Invite', icon: 'arrive', cost: 12, tip: 'Bring a new family ashore.', subs: Object.entries(KITS).map(([id, k]) => ({ id: 'arrive', kit: id, name: k.name, icon: id === 'hunter' ? 'fang' : 'paw', cost: 12, face: k.base, tip: { meadow: 'Sturdy grazers. They carry a hidden star coat.', stilt: 'Tall and slim. Some carry a glow.', frost: 'Woolly and low. At home in snow.', dune: 'Small, quick and big-eared. They like it hot.', reed: 'Web-footed swimmers from the marsh.', aster: 'Rose-colored grazers with tall ears and curled tails.', briar: 'Forest grazers with antlers and fan tails.', hunter: 'Meat eaters. The herd will change because of them.' }[id] })) },
+  { id: 'arrive', name: 'Invite', icon: 'arrive', cost: 12, tip: 'Bring a new family ashore.', subs: Object.entries(KITS).map(([id, k]) => ({ id: 'arrive', kit: id, name: k.name, icon: id === 'hunter' ? 'fang' : 'paw', cost: 12, face: k.base, tip: { meadow: 'Sturdy grazers. They carry a hidden star coat.', stilt: 'Tall and slim. Some carry a glow.', frost: 'Woolly and low. At home in snow.', dune: 'Small, quick and big-eared. They like it hot.', reed: 'Web-footed swimmers from the marsh.', aster: 'Rose-colored grazers with tall ears and curled tails.', briar: 'Forest grazers with antlers and fan tails.', mossback: 'Low woodland foragers with long snouts. They seek roots and morels.', cliffhorn: 'Tall, woolly ridge grazers with spiral horns. They reach high fruit.', hunter: 'Meat eaters. The herd will change because of them.' }[id] })) },
 ];
 export const byTool = Object.fromEntries(TOOLS.map((t) => [t.id, t]));

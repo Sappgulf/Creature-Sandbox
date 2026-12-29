@@ -5,7 +5,7 @@ import * as THREE from 'three';
 export const U = {
   uWinter: { value: 0 }, uSpring: { value: 0 }, uAutumn: { value: 0 },
   uTime: { value: 0 }, uSun: { value: new THREE.Vector3(0.5, 0.75, 0.35).normalize() }, uSunC: { value: new THREE.Color(1, 1, 1) }, uSky: { value: new THREE.Color() }, uGnd: { value: new THREE.Color() }, uFog: { value: new THREE.Color() }, uFogR: { value: new THREE.Vector2(60, 220) },
-  uShadow: { value: null }, uShadowM: { value: new THREE.Matrix4() }, uShadowPx: { value: 1 / 2048 }, uNoise: { value: null }, uCloud: { value: 0.35 }, uWind: { value: 1 }, uMist: { value: 0 }, uWet: { value: 0 }, uRain:{value:0}, uLocalRain:{value:0}, uRainPatch:{value:null}, uNight: { value: 0 },
+  uShadow: { value: null }, uShadowM: { value: new THREE.Matrix4() }, uShadowPx: { value: 1 / 2048 }, uNoise: { value: null }, uCloud: { value: 0.35 }, uWind: { value: 1 }, uMist: { value: 0 }, uWet: { value: 0 }, uRain:{value:0}, uLocalRain:{value:0}, uRainPatch:{value:null}, uMapHalf:{value:64}, uNight: { value: 0 },
   uLand: { value: null }, uField: { value: null }, uTint: { value: null }, uSeason: { value: 0 }, uSize: { value: 128 }, uFocus: { value: new THREE.Vector3() },
 };
 
@@ -20,7 +20,7 @@ export function noiseTexture(n = 128) {
 
 export const LIGHT = /* glsl */ `
 precision highp sampler2DShadow;
-uniform float uTime, uShadowPx, uCloud, uMist, uWet, uRain, uLocalRain, uNight, uWind; uniform vec3 uSun, uSunC, uSky, uGnd, uFog; uniform vec2 uFogR; uniform sampler2DShadow uShadow; uniform mat4 uShadowM; uniform sampler2D uNoise,uRainPatch;
+uniform float uTime, uShadowPx, uCloud, uMist, uWet, uRain, uLocalRain, uMapHalf, uNight, uWind; uniform vec3 uSun, uSunC, uSky, uGnd, uFog; uniform vec2 uFogR; uniform sampler2DShadow uShadow; uniform mat4 uShadowM; uniform sampler2D uNoise,uRainPatch;
 float shadeAt(vec3 p, vec3 n, float bias) {
   vec4 s = uShadowM * vec4(p + n * bias, 1.0); vec3 q = s.xyz / s.w; vec2 ed = abs(q.xy - 0.5); float out1 = smoothstep(0.44, 0.5, max(ed.x, ed.y)); if (out1 >= 1.0 || q.z > 1.0) return 1.0; q.z -= 0.0006;
   float a = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 6.2832; mat2 m = mat2(cos(a), sin(a), -sin(a), cos(a)) * (uShadowPx * 2.1); float r = 0.0;
@@ -30,7 +30,7 @@ float shadeAt(vec3 p, vec3 n, float bias) {
   r += texture(uShadow, vec3(q.xy + m * vec2(0.18, 0.12), q.z)); r += texture(uShadow, vec3(q.xy + m * vec2(-0.62, 0.38), q.z)); r += texture(uShadow, vec3(q.xy + m * vec2(0.45, -0.7), q.z)); r += texture(uShadow, vec3(q.xy + m * vec2(0.7, 0.66), q.z)); r += texture(uShadow, vec3(q.xy + m * vec2(-0.35, -0.9), q.z));
   return mix(r * 0.2, 1.0, out1);
 }
-float cloudAt(vec2 p) { float c = texture2D(uNoise, p / 150.0 + vec2(uTime * 0.0032, uTime * 0.0014)).a; float local=uLocalRain>0.5 && max(abs(p.x),abs(p.y))<64.0 ? texture2D(uRainPatch,(p+64.0)/128.0).r:0.0; return (1.0 - uCloud * smoothstep(0.42, 0.72, c))*(1.0-.40*local); }
+float cloudAt(vec2 p) { float c = texture2D(uNoise, p / 150.0 + vec2(uTime * 0.0032, uTime * 0.0014)).a; float local=uLocalRain>0.5 && max(abs(p.x),abs(p.y))<uMapHalf ? texture2D(uRainPatch,(p+uMapHalf)/(uMapHalf*2.0)).r:0.0; return (1.0 - uCloud * smoothstep(0.42, 0.72, c))*(1.0-.40*local); }
 vec3 lit(vec3 alb, vec3 n, vec3 v, vec3 p, float ao, float soft, float sh) {
   float nl = dot(n, uSun), w = clamp((nl + soft) / (1.0 + soft), 0.0, 1.0); sh *= cloudAt(p.xz);
   vec3 sun = uSunC * w * mix(sh, 1.0, 0.0); sun *= mix(vec3(1.0), vec3(1.18, 0.98, 0.86), (1.0 - w) * soft);

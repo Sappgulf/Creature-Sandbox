@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { U, LIGHT } from './light.js';
 import { BONES } from '../art/body.js';
-export const NB = BONES.length, GENE = NB * 3, ROW = GENE + 14, MAXC = 176;
+export const NB = BONES.length, GENE = NB * 3, ROW = GENE + 14, MAXC = 192;
 
 export const poseData = new Float32Array(ROW * MAXC * 4);
 export const poseTex = new THREE.DataTexture(poseData, ROW, MAXC, THREE.RGBAFormat, THREE.FloatType); poseTex.minFilter = poseTex.magFilter = THREE.NearestFilter;
