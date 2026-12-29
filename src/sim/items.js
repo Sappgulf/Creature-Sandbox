@@ -28,7 +28,7 @@ export function editItem(w, x, z, { action, move }) {
     if (action === 'gate') closest.k = closest.k === 'gate' ? 'fence' : 'gate';
     else items.splice(items.indexOf(closest), 1);
     w.yard = indexItems(items, w.land);
-    return { ok: true };
+    return action === 'gate' ? { ok: true, gate: closest.k } : { ok: true };
   }
   const k = target?.k ?? (action === 'fenceZ' ? 'fence' : action);
   if (!GARDEN.includes(k) && !HOME.includes(k)) return no('Choose an item.');

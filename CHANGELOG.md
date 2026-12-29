@@ -120,3 +120,17 @@
 - **Root Causes:** Movement ignored rails and grass grew through furnishings.
 - **Fixes:** Added Items with Home and Garden collections, snapping rails, toggleable gates, a cutaway cottage, pet beds, rugs, refillable fruit bowls and ball play. Creatures seek nearby food and rest through one visible gateway. Kept v3 saves. Trimmed rendered grass and reused visibility buffers until terrain, quality or camera changes.
 - **Verification:** 44 tests passed, both builds succeeded and journey and goal logs matched 2358c7a, including the existing 23-second line loss. Chrome exercised placement, gate conversion, moving a lantern, zooming inside and switching collections at 1050×680 and emulated 390×740. Seed 4243 at a fixed camera over 4,500 calls per setting reduced terrain buffer updates from 4,500 to 1. Median CPU time per Island.view call fell from 0.033 ms on Light and 0.050 ms on Full to below 0.001 ms each, with unchanged grass counts. This measures visibility work only.
+
+### 2026-12-28 — Input and pet fixes — Planned
+
+- **Issues:** Interrupted gestures, repeating shortcuts and stale ball play.
+- **Root Causes:** Lost focus left pointer state active. Play timers disappeared on reload.
+- **Fixes:** Clear interrupted gestures, limit toggles and check play range and saved cooldowns.
+- **Verification:** Exercise browser inputs, replay journeys and goals, run tests and both builds.
+
+### 2026-12-28 — Input and pet fixes — Implemented
+
+- **Issues:** Brushes could keep painting, shortcut toggles repeated and pets chased relocated toys.
+- **Root Causes:** Stale brush hits, keyboard repeat and missing distance and save checks.
+- **Fixes:** Stop interrupted gestures, clear missed brush hits, prevent repeating toggles, confirm gate state and preserve play cooldowns and range limits.
+- **Verification:** Both new pet tests failed before the fixes and passed afterward. All 46 tests and both builds passed. Chrome checked held Space, interrupted painting, item placement and portrait menus. Journey and goal logs matched 5acf1ef including the existing line loss.

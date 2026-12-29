@@ -122,3 +122,22 @@ test('a flooded fence stops blocking until the ground is raised again', () => {
   for (let i = 0; i < 5; i++) w.use('raise', 1.5, 0);
   assert.equal(w.yard.fence.length, 1);
 });
+
+test('ball play cooldown survives save and reload', () => {
+  const { w, c, place } = garden();
+  place('ball', 0, 0.75);
+  w.decide(c, true);
+  const copy = unpack(pack(w));
+  const pet = copy.creatures[0];
+  copy.decide(pet, true);
+  assert.notEqual(pet.act, 'play');
+});
+
+test('moving the ball far away ends the current game', () => {
+  const { w, c, place } = garden();
+  place('ball', 0, 0.75);
+  w.decide(c, true);
+  place('move', 20, 0, place('move', 0, 0.75).move);
+  w.act(c, true, 1);
+  assert.equal(c.act, 'rest');
+});

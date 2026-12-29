@@ -73,6 +73,7 @@ export class Game {
     if (t.id === 'item') {
       this.moving = r.move ?? null;
       if (r.filled) this.ui.toast('Fruit bowl refilled.');
+      if (r.gate) this.ui.toast(r.gate === 'gate' ? 'Gate opened.' : 'Gate closed.');
       this.ui.tray();
       if (this.moving) { this.sound.play('tap'); return true; }
     }
@@ -107,14 +108,22 @@ export class Game {
       const dx = x - st.x, dy = y - st.y; st.x = x; st.y = y; st.moved += Math.abs(dx) + Math.abs(dy);
       if (st.mode === 'turn') { S.want.yaw -= dx * 0.006; this.tiltBy = clamp(this.tiltBy + dy * 0.004, -0.7, 0.9); S.want.tilt = this.autoTilt(); return; } if (st.mode === 'press' && st.first && this.tool !== 'hand' && this.cur().drag) { if (st.moved > 7) this.stroke(); } else if (st.mode === 'press' && st.moved > (st.touch ? 10 : 5)) { clearTimeout(st.timer); st.mode = st.id && !st.touch ? 'press2' : 'pan'; if (st.mode === 'press2') this.lift(st); else S.follow = 0; }
       if (st.mode === 'pan' && st.grab) { this.vel = slide(x - dx, y - dy, x, y, st.grab.y); st.vt = performance.now(); }
-      if (st.mode === 'carry') st.over = [x, y]; if (st.mode === 'paint') { const at = S.pick(x, y); if (at) st.at = at; }
+      if (st.mode === 'carry') st.over = [x, y]; if (st.mode === 'paint') st.at = S.pick(x, y);
     });
     const up = (e) => {
-      if (!P.has(e.pointerId)) return; P.delete(e.pointerId); clearTimeout(st.timer); if (st.mode === 'pinch') { if (P.size === 0) st.mode = ''; else if (P.size === 1) { const [q] = [...P.values()], at = S.pick(...q); Object.assign(st, { mode: 'pan', x: q[0], y: q[1], id: 0, moved: 99, grab: at ? { y: Math.max(0, this.w.land.height(at.x, at.z)) } : null }); if (S.follow) st.grab = null; } else pinch = two(); return; } if (st.mode === 'pan' && performance.now() - (st.vt ?? 0) < 60 && !this.set.calm) this.fling = [clamp(this.vel[0] * 9, -20, 20), clamp(this.vel[1] * 9, -20, 20)];
+      if (!P.has(e.pointerId)) return; P.delete(e.pointerId); clearTimeout(st.timer); if (st.mode === 'pinch') { if (P.size === 0) st.mode = ''; else if (P.size === 1) { const [q] = [...P.values()], at = S.pick(...q); Object.assign(st, { mode: 'pan', x: q[0], y: q[1], id: 0, moved: 99, grab: at ? { y: Math.max(0, this.w.land.height(at.x, at.z)) } : null }); if (S.follow) st.grab = null; } else pinch = two(); return; } if (e.type === 'pointerup' && st.mode === 'pan' && performance.now() - (st.vt ?? 0) < 60 && !this.set.calm) this.fling = [clamp(this.vel[0] * 9, -20, 20), clamp(this.vel[1] * 9, -20, 20)];
       if (st.mode === 'carry') this.letGo(); else if ((st.mode === 'press' || st.mode === 'press2') && e.type === 'pointerup' && this.mode !== 'title') this.click(st.x0, st.y0, st.touch); st.mode = '';
-    }; c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up); this.st = st;
+    }; c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up); c.addEventListener('lostpointercapture', up); this.st = st;
     c.addEventListener('wheel', (e) => { e.preventDefault(); if (this.mode === 'title') return; const before = S.want.dist, k = e.ctrlKey ? 0.012 : 0.0016; S.want.dist = clamp(S.want.dist * Math.exp(clamp(e.deltaY * (e.deltaMode ? 18 : 1), -160, 160) * k), 3.6, this.zoomLimit()); S.want.tilt = this.autoTilt(); if (!S.follow) this.toward(S.pick(e.clientX, e.clientY), before); }, { passive: false });
-    addEventListener('keydown', (e) => { if (e.target.matches?.('input, textarea') || e.metaKey || e.ctrlKey || e.altKey) return; const k = e.key.toLowerCase(); if ((k === ' ' || k === 'enter') && e.target.closest?.('button, a')) return; if (this.ui.key(k, e)) { e.preventDefault(); return; } if (this.mode === 'title' || this.ui.modal) return; const A = { ' ': () => this.pause(), 1: () => this.speed(1), 2: () => this.speed(3), 3: () => this.speed(8), f: () => { if (this.sel) { this.stage.follow = this.stage.follow ? 0 : this.sel; this.ui.refresh(); } }, p: () => this.photo(), h: () => this.ui.hide(), n: () => this.nextOne(1), b: () => this.nextOne(-1) }[k]; if (A) { e.preventDefault(); A(); return; } this.keys.add(k); }); addEventListener('keyup', (e) => { if (e.key === 'Meta') this.keys.clear(); this.keys.delete(e.key.toLowerCase()); }); addEventListener('blur', () => this.keys.clear());
+    addEventListener('keydown', (e) => { if (e.target.matches?.('input, textarea') || e.metaKey || e.ctrlKey || e.altKey) return; const k = e.key.toLowerCase(); if ((k === ' ' || k === 'enter') && e.target.closest?.('button, a')) return; if (this.ui.key(k, e)) { e.preventDefault(); return; } if (this.mode === 'title' || this.ui.modal) return; const A = { ' ': () => this.pause(), 1: () => this.speed(1), 2: () => this.speed(3), 3: () => this.speed(8), f: () => { if (this.sel) { this.stage.follow = this.stage.follow ? 0 : this.sel; this.ui.refresh(); } }, p: () => this.photo(), h: () => this.ui.hide(), n: () => this.nextOne(1), b: () => this.nextOne(-1) }[k]; if (A) { e.preventDefault(); if (!e.repeat || k === 'n' || k === 'b') A(); return; } this.keys.add(k); }); addEventListener('keyup', (e) => { if (e.key === 'Meta') this.keys.clear(); this.keys.delete(e.key.toLowerCase()); }); addEventListener('blur', () => {
+      this.keys.clear();
+      clearTimeout(st.timer);
+      P.clear();
+      this.fling = null;
+      if (st.mode === 'carry') this.letGo();
+      st.mode = '';
+      this.hover = false;
+    });
   }
   toward(p, before) { if (!p) return; const S = this.stage, k = 1 - S.want.dist / before; if (Math.abs(p.x) > 70 || Math.abs(p.z) > 70) return; S.want.x = clamp(S.want.x + (p.x - S.want.x) * k, -60, 60); S.want.z = clamp(S.want.z + (p.z - S.want.z) * k, -60, 60); }
   paint(st, at) { if (at) st.at = at; const now = performance.now(); if (!st.at || now < st.next) return; st.next = now + this.cur().drag * 1000; this.use(st.at.x, st.at.z, st.did); st.did = true; }

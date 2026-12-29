@@ -339,7 +339,7 @@ export class World {
       case 'play': {
         if (g?.ball) {
           const ball = g.ball;
-          if (c.at > 6 || !this.yard.ball.includes(ball) || blocked(this.yard, c, ball)) {
+          if (c.at > 6 || near2(c, ball) > 36 || !this.yard.ball.includes(ball) || blocked(this.yard, c, ball)) {
             this.go(c, 'rest', null, 'catching a breath'); c.next = 0; break;
           }
           if (near2(ball, c) > 1) { tx = ball.x; tz = ball.z; want = walk; near = 0.6; }

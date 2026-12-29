@@ -8,7 +8,7 @@ import { clamp } from '../core/math.js';
 const b64 = (a) => { const u = new Uint8Array(a.buffer, a.byteOffset, a.byteLength); let s = ''; for (let i = 0; i < u.length; i += 0x8000) s += String.fromCharCode(...u.subarray(i, i + 0x8000)); return btoa(s); };
 const un = (s, T) => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new T(u.buffer); };
 const small = (a, k) => { const o = new Uint8Array(a.length); for (let i = 0; i < a.length; i++) o[i] = Math.round(clamp(a[i]) * k); return o; };
-const KEEP = ['id', 'name', 'sex', 'x', 'z', 'h', 'age', 'life', 'energy', 'hp', 'mom', 'dad', 'gen', 'line', 'kids', 'cool', 'sleepy', 'spark', 'fav', 'fed'];
+const KEEP = ['id', 'name', 'sex', 'x', 'z', 'h', 'age', 'life', 'energy', 'hp', 'mom', 'dad', 'gen', 'line', 'kids', 'cool', 'playAgain', 'sleepy', 'spark', 'fav', 'fed'];
 const r2 = (v) => (typeof v === 'number' ? Math.round(v * 1000) / 1000 : v);
 
 export function pack(w) {
