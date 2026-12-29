@@ -118,3 +118,83 @@ button.chip:hover, button.chip:focus-visible { background: var(--paper); }
 .item-pages button { padding: 7px 19px; border-radius: 16px; font-size: 13px; font-weight: 800; }
 .item-pages [aria-pressed=true] { background: #346456; color: white; }
 .short .item-pages button { padding-block: 4px; }
+
+/* A mission remains one small, deliberate tap target. Full instructions
+   and hints live in a sheet, not on top of the animals. */
+#ui .task { background: none; box-shadow: none; padding: 0; width: max-content; max-width: min(206px, 100%); margin-top: 7px; }
+#ui .task[hidden] { display: none; }
+.mission-chip { display: flex; align-items: center; gap: 9px; text-align: left; height: 44px; width: 206px; max-width: 100%; padding: 6px 9px; background: var(--cream); border-radius: 14px; box-shadow: var(--shadow); }
+.mission-icon { color: #81593d; display: grid; place-items: center; flex: none; }
+.mission-main { flex: 1; display: grid; gap: 4px; min-width: 0; }
+.mission-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13px; font-weight: 800; }
+.mission-track { height: 3px; border-radius: 5px; background: #e9d8bf; overflow: hidden; }
+.mission-track i { display: block; height: 100%; width: 0; background: #688e3f; transition: width .3s; }
+.mission-pct { color: #76553b; font-size: 12px; font-weight: 800; flex: none; }
+.task.won .mission-chip { background: #eaf5dd; }
+.mission-detail { padding: 14px; border: 1px solid #dfceb4; background: #fffaf1; border-radius: 16px; margin-bottom: 12px; }
+.mission-detail .row { justify-content: space-between; gap: 10px; }
+.mission-detail .row > b { line-height: 1.35; }
+.mission-detail .small { margin: 7px 0 0; }
+.mission-hint { color: #70513d; background: #f3e3c9; border-radius: 12px; padding: 10px 12px; margin: 8px 0; }
+.mission-actions { flex-wrap: wrap; margin-top: 14px; }
+#ui.small .task { margin-top: 8px; max-width: min(180px, 100%); }
+.small .mission-chip { gap: 6px; padding-inline: 8px; }
+#ui.short .task { margin-top: 6px; }
+
+.care-projects { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.care-project { background: #f8edd9; border-radius: 14px; padding: 11px; }
+.care-project-top { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; font-size: 14px; }
+.care-project-top .ic { color: #9a603c; }
+.care-project-top strong { margin-left: auto; color: #4f7538; }
+.care-project p { line-height: 1.3; margin: 3px 0; }
+.care-list { display: grid; gap: 6px; }
+.care-row { display: flex; align-items: center; gap: 8px; border-radius: 14px; background: #f4e7d1; padding: 6px 8px; min-height: 50px; }
+.care-station-icon { display: grid; place-items: center; color: #986846; flex: none; }
+.care-station-label { flex: 1; min-width: 0; }
+.care-station-label b, .care-station-label small { display: block; }
+.care-row .soft { padding: 0 10px; min-height: 44px; flex: none; }
+@media (max-width: 430px) { .care-projects { grid-template-columns: 1fr; } .care-project { padding: 8px 11px; } .care-project .meter { height: 5px; margin-top: 4px; } }
+
+/* Keep the counters out of the speed controls even with four counters
+   and a narrow viewport. Give actual touch actions comfortable hit areas. */
+.small .tl .chips { max-width: min(150px, calc(100vw - 224px - var(--sl) - var(--sr))); }
+.small .tl .chips .chip { flex-shrink: 0; }
+.small .round, .short .round { width: 44px; height: 44px; }
+.small .mini, .short .mini { width: 44px; height: 44px; }
+.small .tabs button, .short .tabs button { min-height: 44px; }
+.short .opt { min-height: 44px; }
+.small .item-pages button, .short .item-pages button { min-height: 44px; }
+.care-panes { margin: 0; }
+.care-stations { display: grid; gap: 8px; }
+.care-stations .tabs { margin: 0; }
+.care-projects[hidden], .care-stations[hidden] { display: none; }
+.tip-help { display: none; }
+.small .tip-copy, .short .tip-copy { display: none; }
+.small .tip-help, .short .tip-help { display: inline-flex; align-items: center; justify-content: flex-start; gap: 6px; color: inherit; min-height: 44px; font-size: 13px; font-weight: 800; }
+.small .tip, .short .tip { padding: 0 4px 0 10px; gap: 6px; }
+@media (max-width: 510px) {
+  .small .opts.items, .small .opts.food, .small .opts.arrive { display: flex; gap: 4px; width: max-content; max-width: calc(100vw - 12px); }
+  .small .opts.items .opt, .small .opts.food .opt, .small .opts.arrive .opt { flex: 0 0 66px; min-height: 48px; width: 66px; }
+  .small .opts.items .opt span, .small .opts.food .opt span { font-size: 11px; }
+}
+/* On a shallow landscape display keep collection, carousel and help on
+   one row. This leaves the centre of the world free for placement. */
+.short .sub { flex-direction: row; justify-content: center; width: calc(100vw - 20px - var(--sl) - var(--sr)); min-width: 0; }
+.short .sub:not([hidden]) > .opts { min-width: 0; flex-shrink: 1; }
+.short .sub .item-pages { flex: none; }
+.short .sub .item-pages button { padding-inline: 11px; }
+.short .sub .tip { flex: none; max-width: 42%; }
+.short .sub .tip-help span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 140px; }
+.short .panel.mission-sheet .in { gap: 6px; margin-top: 5px; padding-top: 2px; }
+.short .mission-sheet .mission-detail { padding: 7px 11px; margin: 0; }
+.short .mission-sheet .mission-detail .meter { height: 4px; margin-top: 4px; }
+.short .mission-sheet .mission-detail .small { margin-top: 3px; }
+.short .mission-sheet .mission-actions { margin: 3px 0 0; gap: 6px; background: var(--cream); position: sticky; bottom: -6px; }
+.short .mission-sheet .mission-actions button { min-height: 44px; font-size: 13px; padding-inline: 13px; }
+.short .mission-sheet .mission-hint { margin: 3px 0; padding: 6px 8px; }
+.short .panel.care-sheet .in { gap: 6px; margin-top: 5px; }
+.short .panel.care-sheet .in > .row.mid:last-child { position: static; }
+.short .care-sheet .care-stations { gap: 5px; }
+.short .care-sheet .care-row { padding-block: 3px; }
+.short .care-sheet .care-project { padding: 8px; }
+.short .care-sheet .care-project p { font-size: 12px; }

@@ -7,6 +7,21 @@ export const NB = BONES.length, GENE = NB * 3, ROW = GENE + 14, MAXC = 176;
 export const poseData = new Float32Array(ROW * MAXC * 4);
 export const poseTex = new THREE.DataTexture(poseData, ROW, MAXC, THREE.RGBAFormat, THREE.FloatType); poseTex.minFilter = poseTex.magFilter = THREE.NearestFilter;
 
+// Keep dirty rows until Three confirms an upload. A small close-up can send
+// a few whole RGBA rows; a crowded view still uses one efficient full upload.
+const dirty = new Uint8Array(MAXC);
+let dirtyCount = 0, initialUpload = true;
+export function markPoseRow(row) { if (!dirty[row]) { dirty[row] = 1; dirtyCount++; } }
+poseTex.onUpdate = () => { dirty.fill(0); dirtyCount = 0; initialUpload = false; };
+export function flushPoseRows() {
+  if (!dirtyCount) return 0;
+  poseTex.clearUpdateRanges();
+  const partial = !initialUpload && dirtyCount <= 8;
+  if (partial) for (let i = 0; i < MAXC; i++) if (dirty[i]) poseTex.addUpdateRange(i * ROW * 4, ROW * 4);
+  poseTex.needsUpdate = true;
+  return (partial ? dirtyCount : MAXC) * ROW * 16;
+}
+
 // what one animal looks like, sent once for each animal drawn
 const GENES = /* glsl */ `uniform vec4 uG[13];
 #define g0 uG[0]

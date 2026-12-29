@@ -23,16 +23,23 @@ export function furnishings(make, lod) {
   const jade = hex('#278d84'), red = hex('#c54234'), gold = hex('#ffc34b');
   for (const style of ['fence', 'gate']) make(style, 1, k => {
     for (const side of [-1, 1]) {
-      const x = side * 1.45;
+      const x = side * 1.5;
       board(k, x, 0.45, 0, 0.2, 1.65, 0.21, wood);
       board(k, x, 1.16, 0, 0.25, 0.16, 0.25, cream);
-      k.ball([x, 1.3, 0], [0.16, 0.15, 0.16], style === 'gate' ? jade : honey, 8);
+      k.ball([x, 1.3, 0], [0.16, 0.15, 0.16], honey, 8);
       if (style === 'gate') {
-        board(k, side * 1.19, 0.67, 0, 0.4, 0.68, 0.13, jade);
-        k.ball([side * 1.08, 0.7, 0.07], 0.08, gold, 8);
+        // The open leaves actually point away from the opening, not across it.
+        for (const y of [0.43, 0.88]) board(k, x, y, -0.47, 0.16, 0.16, 1.05, jade);
+        board(k, x, 0.65, -0.93, 0.16, 1.03, 0.18, cream);
+        k.ball([x, 1.06, -0.95], 0.085, gold, 8);
+        if (!lod) for (const y of [0.44, 0.9]) board(k, x, y, 0.03, 0.25, 0.11, 0.16, wood);
       }
     }
-    if (style === 'fence') for (const y of [0.43, 0.92]) board(k, 0, y, 0, 2.83, 0.2, 0.14, honey);
+    if (style === 'fence') {
+      for (const y of [0.43, 0.92]) board(k, 0, y, 0, 2.83, 0.2, 0.14, honey);
+      if (!lod) for (const x of [-1.35, 1.35]) for (const y of [0.43, 0.92])
+        k.ball([x, y, 0.09], 0.055, wood, 6);
+    }
   });
   make('cottage', 2, k => {
     for (let i = -4; i <= 4; i++) board(k, i * 0.39, -0.14, 0, 0.385, 0.36, 3.52, i % 2 ? wood : hex('#b2693d'));
@@ -88,7 +95,12 @@ export function furnishings(make, lod) {
     for (let i = -3; i <= 3; i++) board(k, 0, 0.12, i * 0.17, 1.4 - Math.abs(i) * 0.36, 0.02, 0.17, cream);
   });
   make('bowl', 6, k => {
-    k.tube([[0, 0, 0], [0, 0.3, 0], [0, 0.38, 0], [0, 0.38, 0], [0, 0.1, 0]], [0.34, 0.51, 0.53, 0.43, 0.26], jade, cream, 16, 14);
+    k.tube([[0, 0, 0], [0, 0.08, 0], [0, 0.3, 0], [0, 0.38, 0], [0, 0.38, 0], [0, 0.1, 0]], [0.34, 0.38, 0.51, 0.53, 0.43, 0.26], jade, cream, 16, 14);
+    k.tube([[0, 0.34, 0], [0, 0.38, 0], [0, 0.41, 0], [0, 0.38, 0]], [0.52, 0.55, 0.52, 0.45], cream, gold, 16, 14);
+    if (!lod) for (let i = 0; i < 8; i++) {
+      const a = i * Math.PI / 4;
+      k.ball([0.467 * Math.sin(a), 0.22, 0.467 * Math.cos(a)], [0.035, 0.055, 0.035], cream, 6);
+    }
     k.ball([0, 0.1, 0], [0.31, 0.04, 0.31], jade);
     for (let i = 0; i < 6; i++) k.ball([0.26 * Math.sin(i * 2.4), 0.31 + i * 0.034, 0.26 * Math.cos(i * 2.4)], 0.17, i % 2 ? gold : red, 10, 7, [0.11 + i * 0.15, 0]);
   });

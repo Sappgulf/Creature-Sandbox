@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { paint } from '../art/paint.js';
 import { Mesher } from '../art/mesher.js';
 import { Rig } from './rig.js';
-import { skinMat, furMats, depthMat, own, MAXC, poseTex } from './skin.js';
+import { skinMat, furMats, depthMat, own, MAXC, flushPoseRows } from './skin.js';
 
 export function geometry(m, row) {
   const g = new THREE.BufferGeometry(), A = (n, a, s, nm) => g.setAttribute(n, new THREE.BufferAttribute(a, s, nm));
@@ -28,6 +28,6 @@ export class Herd {
     const L = this.list ??= []; L.length = 0; for (const b of this.all.values()) { b.skin.visible = b.seen; if (b.seen) L.push(b); else b.fur.visible = false; } L.sort((a, b) => b.px - a.px); const q = this.furOn, cut = q > 1 ? [210, 100, 44] : [330, 170, 80], room = q > 1 ? [9, 26, 70] : [4, 12, 30];
     for (let n = 0; n < L.length; n++) { const b = L[n]; let i = 0; while (i < 3 && (b.px < cut[i] || n >= room[i])) i++; const f = q && i < 3 && b.rig.p.coat > 0.06; b.fur.visible = !!f; if (f && b.fi !== i) { b.fi = i; b.fur.geometry = b.fg[i]; b.fur.material = furMats[i]; } const lod = Math.min(2, b.px > cut[0] && n < 14 ? 0 : b.px > cut[1] ? 1 : 2); if (lod !== b.lod) { b.lod = lod; b.skin.geometry = b.geo[lod]; } }
   }
-  upload() { poseTex.needsUpdate = true; }
+  upload() { flushPoseRows(); }
   clear() { this.coming.clear(); for (const id of [...this.all.keys()]) this.remove(id); }
 }

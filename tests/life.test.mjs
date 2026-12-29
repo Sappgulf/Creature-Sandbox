@@ -151,3 +151,19 @@ test('a selected animal tracks its ball, then returns its attention after play',
   a.act = 'idle'; a.goal = null; eye.x = 2;
   assert.ok(pose() > 0, 'it can look at the viewer again after play ends');
 });
+
+test('pose texture sends only changed rows in small scenes, unions pending rows, and batches crowds', async () => {
+  const { markPoseRow, flushPoseRows, poseTex, ROW, MAXC } = await import('../src/render/skin.js');
+  // First upload must initialize the complete texture.
+  markPoseRow(3); assert.equal(flushPoseRows(), ROW * MAXC * 16);
+  poseTex.onUpdate(); const version = poseTex.version;
+  assert.equal(flushPoseRows(), 0); assert.equal(poseTex.version, version);
+  markPoseRow(7); markPoseRow(7); assert.equal(flushPoseRows(), ROW * 16);
+  markPoseRow(94); assert.equal(flushPoseRows(), ROW * 2 * 16);
+  assert.deepEqual(poseTex.updateRanges.map(r => [r.start, r.count]), [[7 * ROW * 4, ROW * 4], [94 * ROW * 4, ROW * 4]]);
+  poseTex.onUpdate(); poseTex.clearUpdateRanges();
+  for (let i = 0; i < 20; i++) markPoseRow(i);
+  assert.equal(flushPoseRows(), ROW * MAXC * 16);
+  assert.equal(poseTex.updateRanges.length, 0);
+  poseTex.onUpdate();
+});

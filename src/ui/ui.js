@@ -7,6 +7,7 @@ import { STEPS } from '../game/journey.js';
 import { SIGHTS } from '../game/sights.js';
 import { store } from '../game/store.js';
 import { GOALS, WISHES } from '../sim/goals.js';
+import { careProjects, stationRows } from '../sim/care.js';
 import { Q, D, DK, LABEL, NAMES, HUES, hueName, express, founder } from '../sim/genes.js';
 import { GROWN, lineage, KITS, SEASON, YEAR, SEASONS } from '../sim/world.js';
 import { Rng } from '../core/rng.js';
@@ -22,13 +23,26 @@ export class UI {
   }
   fit(w, hh) { const short = hh < 480, C = this.root.classList; this.short = short; this.small = short || w < 700; this.beside = this.small || w < 1400; C.toggle('small', this.small && !short); C.toggle('short', short); C.toggle('tablet', w < 1100 && !this.small); C.toggle('tall', hh > w); this.aside(); }
   /** Tell the camera how much of the screen the animal card covers. */
-  aside() { const S = this.g.stage, E = this.el.card, s = S.shift; s[0] = s[1] = 0; if (!this.cid || !this.beside || this.g.mode === 'title') return; if (this.small && !this.short) { const top = 104, low = S.h - E.offsetHeight - 6; s[1] = Math.round(S.h / 2 - (top + Math.max(top + 60, low)) / 2); } else s[0] = Math.round((E.offsetWidth + 14) / 2); }
+  aside() {
+    const S = this.g.stage, E = this.el.card, s = S.shift; s[0] = s[1] = 0;
+    if (this.g.mode === 'title') return;
+    if (this.cid && this.beside) {
+      if (this.small && !this.short) { const top = 104, low = S.h - E.offsetHeight - 6; s[1] = Math.round(S.h / 2 - (top + Math.max(top + 60, low)) / 2); }
+      else s[0] = Math.round((E.offsetWidth + 14) / 2);
+    } else if (!this.cid && this.g.tool !== 'hand' && S.h && this.el.bottom) {
+      // Centre the editing camera in the actual uncovered island, not
+      // beneath the item strip or the tool help.
+      const low = this.el.bottom.getBoundingClientRect().top, top = this.short ? 54 : this.small ? 100 : 76;
+      if (low > 0) s[1] = Math.round(Math.max(0, S.h / 2 - (top + Math.max(top + 44, low - 12)) / 2));
+    }
+  }
+
   build() {
     const g = this.g, E = this.el; E.dial = this.dial(); E.chips = h('div.chips'); E.task = h('div.task'); E.feed = h('div.feed', { role: 'log', 'aria-live': 'polite' }); E.tray = h('div.tray', { role: 'toolbar', 'aria-label': 'Tools' }); E.sub = h('div.sub'); E.card = h('div.card', { role: 'region', 'aria-label': 'Animal' }); E.speed = h('div.speed', { role: 'group', 'aria-label': 'Time' });
     E.n = h('b', null, '0'); E.hn = h('b', null, '0'); E.gn = h('b', null, '0'); E.hc = h('b', null, '0'); E.heart = h('div.chip.hearts', { title: 'Hearts. Births, new traits and finished tasks earn them. Tools cost them.' }, icon('heart', 18, true), E.hc); E.hunt = h('div.chip', { title: 'Hunters' }, icon('fang', 17), E.hn);
     E.chips.append(E.heart, h('button.chip', { type: 'button', title: 'Your herd', 'aria-haspopup': 'dialog', on: { click: () => this.herd() } }, icon('paw', 17, false), E.n), E.hunt, h('div.chip', { title: 'Generation' }, icon('branch', 17), E.gn));
     for (const [r, ic, t] of [[0, 'pause', 'Pause'], [1, 'play', 'Normal speed'], [3, 'fast', 'Fast'], [8, 'faster', 'Very fast']]) E.speed.append(h('button', { type: 'button', data: { r }, 'aria-label': t, title: t, on: { click: () => g.speed(r) } }, icon(ic, 19, true)));
-    E.hud.append(h('div.tl', null, h('div.row', null, E.dial, E.chips), E.task), h('div.tr', null, E.speed, h('div.row', null, btn('round', 'camera', 'Take a picture', () => g.photo(), { bare: 1, title: 'Take a picture' }), btn('round', 'menu', 'Menu', () => this.menu(), { bare: 1, title: 'Menu' }))), E.feed, E.bottom = h('div.bottom', null, E.sub, E.tray), E.card); new ResizeObserver(() => this.root.style.setProperty('--bh', E.bottom.offsetHeight + 'px')).observe(E.bottom); this.root.addEventListener('click', (e) => { if (e.detail > 0 && !this.modal) e.target.closest('.hud button')?.blur(); });
+    E.hud.append(h('div.tl', null, h('div.row', null, E.dial, E.chips), E.task), h('div.tr', null, E.speed, h('div.row', null, btn('round', 'camera', 'Take a picture', () => g.photo(), { bare: 1, title: 'Take a picture' }), btn('round', 'menu', 'Menu', () => this.menu(), { bare: 1, title: 'Menu' }))), E.feed, E.bottom = h('div.bottom', null, E.sub, E.tray), E.card); new ResizeObserver(() => { this.root.style.setProperty('--bh', E.bottom.offsetHeight + 'px'); this.aside(); }).observe(E.bottom); this.root.addEventListener('click', (e) => { if (e.detail > 0 && !this.modal) e.target.closest('.hud button')?.blur(); });
   }
   show(m) { const E = this.el; this.close(true); E.hud.hidden = m !== 'play'; E.title.hidden = m !== 'title'; E.labels.replaceChildren(); this.tags.clear(); for (const p of this.pops) p.e.remove(); this.pops = []; if (m === 'title') this.titleScreen(); else { E.feed.replaceChildren(); this.card(0); this.g.tool = 'hand'; this.g.sub = null; this.g.stage.overlay(0); this.hinted = null; this.tray(); this.task(); this.count(true); this.refresh(); } }
   hide() { this.root.classList.toggle('bare'); if (this.root.classList.contains('bare')) this.toast(this.g.coarse ? 'Tap the island to bring the buttons back.' : 'Press H, or click the island, to bring the buttons back.'); }
@@ -60,12 +74,53 @@ export class UI {
 
   // ------------------------------------------------------------ the task
   task(fresh) {
-    const g = this.g, E = this.el.task, s = g.step; this.bar = h('i'); this.sub = h('span'); if (g.mode === 'goal') { const G = g.goal; fill(E, h('div.head', null, h('span.badge', null, icon(G.icon, 20)), h('div', null, h('b', null, G.name), h('p', null, G.ask))), h('div.meter', null, this.bar), h('div.foot', null, this.sub, btn('link', 'info', 'Hint', () => this.hintFor(G)))); this.hintN = 0; }
-    else if (s) { const ask = typeof s.ask === 'function' ? s.ask(g.j.s) : s.ask; fill(E, h('div.head', null, h('span.badge', null, icon(s.icon, 20)), h('div', null, h('b', null, s.title), h('p', null, ask))), h('div.meter', null, this.bar), h('div.foot', null, this.sub, h('span.gift', { title: 'Reward' }, icon('heart', 14, true), s.gift))); if (s.tip) this.sub.textContent = s.tip; if (fresh) { E.classList.remove('new'); void E.offsetWidth; E.classList.add('new'); } }
-    else { E.replaceChildren(); } E.hidden = !(g.mode === 'goal' || s); E.classList.remove('won');
+    const g = this.g, E = this.el.task, s = g.mode === 'journey' ? g.step : g.mode === 'goal' ? g.goal : null;
+    E.replaceChildren(); E.classList.remove('won', 'new'); this.mission = null;
+    if (!s) { E.hidden = true; return; }
+    const title = s.title ?? s.name, ask = typeof s.ask === 'function' ? s.ask(g.j.s) : s.ask;
+    this.mission = { title, ask, icon: s.icon, gift: s.gift, hints: s.hints, text: s.tip ?? '', k: 0 };
+    this.hintN = 0; this.bar = h('i'); this.sub = h('span.mission-pct', null, '0%');
+    const label = this.missionLabel = h('span.mission-name', null, title);
+    const button = this.missionButton = h('button.mission-chip', { type: 'button', 'aria-haspopup': 'dialog',
+      'aria-label': 'Mission: ' + title + ', 0 percent', on: { click: () => this.missionDetails() } },
+      h('span.mission-icon', null, icon(s.icon, 18)), h('span.mission-main', null, label, h('span.mission-track', null, this.bar)), this.sub);
+    E.append(button);
+    E.hidden = !!g.set.hideMission;
+    if (fresh) { void E.offsetWidth; E.classList.add('new'); }
   }
-  progress(r) { if (!this.bar) return; this.bar.style.width = Math.round(clamp(r.k ?? 0) * 100) + '%'; if (r.text && this.sub.textContent !== r.text) this.sub.textContent = r.text; }
-  done(s) { const E = this.el.task; this.progress({ k: 1 }); E.classList.add('won'); this.sub.textContent = 'Done!'; void s; }
+  progress(r) {
+    if (!this.mission) return;
+    const k = r.k == null ? this.mission.k : clamp(r.k), percent = Math.round(k * 100);
+    this.mission.k = k;
+    if (r.text) this.mission.text = r.text;
+    this.bar.style.width = percent + '%';
+    if (this.sub.textContent !== percent + '%') this.sub.textContent = percent + '%';
+    const aria = 'Mission: ' + this.mission.title + ', ' + percent + ' percent';
+    if (this.missionButton.getAttribute('aria-label') !== aria) this.missionButton.setAttribute('aria-label', aria);
+  }
+  done(s) {
+    this.progress({ k: 1, text: 'Done!' });
+    this.el.task.classList.add('won'); this.sub.textContent = 'Done';
+    void s;
+  }
+  missionDetails() {
+    const m = this.mission, g = this.g;
+    if (!m) return;
+    const percent = Math.round(m.k * 100), hint = h('p.mission-hint', { 'aria-live': 'polite', hidden: true });
+    const visible = btn('soft', 'eye', g.set.hideMission ? 'Show mission on HUD' : 'Hide mission from HUD', () => {
+      g.set.hideMission = !g.set.hideMission;
+      this.el.task.hidden = !!g.set.hideMission;
+      visible.querySelector('span').textContent = g.set.hideMission ? 'Show mission on HUD' : 'Hide mission from HUD';
+      visible.setAttribute('aria-label', visible.querySelector('span').textContent); g.keep();
+    });
+    this.open_(m.title, m.ask, [
+      h('div.mission-detail', null, h('div.row', null, h('b', null, m.text || 'In progress'), h('strong', null, percent + '%')),
+        h('div.meter', { role: 'progressbar', 'aria-label': 'Mission progress', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': percent }, h('i', { style: { width: percent + '%' } })),
+        m.gift != null && h('p.small', null, 'Reward: ', m.gift + ' hearts')),
+      m.hints?.length && h('div', null, btn('soft', 'info', 'Hint', () => { hint.hidden = false; hint.textContent = m.hints[this.hintN++ % m.hints.length]; }), hint),
+      h('div.row.mid.mission-actions', null, visible, btn('big', 'play', 'Back to island', () => this.close(), { solid: 1 }))
+    ], 'mission-sheet');
+  }
   hintFor(G) { this.toast(G.hints[this.hintN++ % G.hints.length], 7000); }
   hint(tool) { this.hinted = tool; this.tray(); }
   opened(ids) { if (ids[0] === 'all') return; const n = ids.map((x) => { const [a, b] = x.split(':'); return b ? byTool[a].subs.find((q) => q.id === b) : byTool[a]; }).filter(Boolean); if (n.length) this.say({ icon: n[0].icon, text: `New: ${list(n.map((q) => q.name.toLowerCase()))}.`, sub: n[0].tip, big: true, long: true }); }
@@ -74,7 +129,7 @@ export class UI {
   // ------------------------------------------------------------ tools
   tray() {
     const g = this.g, E = this.el, T = byTool[g.tool]; E.tray.replaceChildren(); TOOLS.forEach((t) => { if (!g.allowed(t.id)) return; const left = g.mode === 'goal' && !t.subs && t.id !== 'hand' ? g.left(t.id) : null, b = h('button.tool', { type: 'button', 'aria-label': t.name, 'aria-pressed': String(g.tool === t.id), title: t.name, on: { click: () => { if (this.hinted === t.id) this.hinted = null; g.pick(g.tool === t.id && t.id !== 'hand' ? 'hand' : t.id); } } }, icon(t.icon, 25), h('span', null, t.name), left != null && h('em', null, left)); b.classList.toggle('on', g.tool === t.id); b.classList.toggle('hint', this.hinted === t.id); E.tray.append(b); });
-    E.sub.replaceChildren(); if (g.tool === 'hand') { E.sub.hidden = true; return; } E.sub.hidden = false; const cur = g.cur();
+    E.sub.replaceChildren(); if (g.tool === 'hand') { E.sub.hidden = true; this.aside(); return; } E.sub.hidden = false; const cur = g.cur();
     if (T.id === 'items') {
       this.itemPage = cur.page ?? this.itemPage ?? 'Home';
       E.sub.append(h('div.item-pages', { role: 'group', 'aria-label': 'Item collections' },
@@ -86,7 +141,13 @@ export class UI {
     const subs = T.subs?.filter(q => (!q.page || q.page === this.itemPage) && g.allowed(T.id, q.id) && (g.mode === 'open' || !['aster', 'briar'].includes(q.kit))); if (subs && subs.length > 1) E.sub.append(h('div.opts.' + T.id, { role: 'group', 'aria-label': T.name + ' choices' }, subs.map((q) => { const key = q.action ?? q.kit ?? q.id, left = g.mode === 'goal' ? g.left(q.id) : null, b = h('button.opt', { type: 'button', title: q.tip, 'aria-pressed': String(q === cur), on: { click: () => g.pick(T.id, key) } }, q.kit ? this.port.get('kit' + q.kit, kitBody(q.kit), 46) : icon(q.icon, 20), h('span', null, q.name.replace(' family', '')), left != null && !q.kit && h('em', null, left)); b.classList.toggle('on', q === cur); return b; })));
     const selected = E.sub.querySelector('.opt.on');
     if (selected) selected.parentElement.scrollLeft = selected.offsetLeft - selected.parentElement.offsetLeft - 12;
-    const cost = g.cost(cur); E.sub.append(h('div.tip', null, h('span', null, g.moving ? 'Tap the new spot. Choose another tool to cancel.' : cur.tip), cost > 0 && h('span.cost', null, icon('heart', 13, true), cost), btn('mini', 'close', 'Put it away', () => g.pick('hand'), { bare: 1, size: 16 })));
+    const cost = g.cost(cur), instruction = g.moving ? 'Tap the new spot. Choose another tool to cancel.' : cur.tip;
+    E.sub.append(h('div.tip', null, h('span.tip-copy', null, instruction),
+      h('button.tip-help', { type: 'button', 'aria-label': 'How to use ' + cur.name, on: { click: () => this.open_(cur.name, instruction, [btn('big', 'play', 'Back to island', () => this.close(), { solid: 1 })]) }},
+        icon('info', 17), h('span', null, g.moving ? 'Tap new spot' : cur.name + ' help')),
+      cost > 0 && h('span.cost', null, icon('heart', 13, true), cost),
+      btn('mini', 'close', 'Put it away', () => g.pick('hand'), { bare: 1, size: 16 })));
+    this.aside();
   }
 
   // ------------------------------------------------------------ what happened
@@ -172,7 +233,53 @@ export class UI {
     show(0);
     this.open_('Your herd', choosing ? 'Choose an animal to start your family line.' : 'Visit an animal. Urgent needs come first.', [tabs, list, pages], 'herd');
   }
-  menu() { const g = this.g, it = (ic, t, s, f) => h('button.item', { type: 'button', on: { click: f } }, h('i.ico', null, icon(ic, 22)), h('span', null, h('b', null, t), h('small', null, s))); this.open_(g.mode === 'goal' ? g.goal.name : 'Menu', null, [h('div.items', null, it('book', 'Field guide', 'Traits, sights, wishes and your album', () => this.guide()), it('chart', 'How the herd is changing', 'Numbers over time, and why', () => this.trends()), it('flag', 'Expeditions', 'Nine small puzzles about how life works', () => this.goals()), g.mode === 'goal' ? it('back', 'Start this one again', 'Same place, same animals', () => { this.close(); g.expedition(g.goal.id); }) : it('temp', g.lens === 1 ? 'Hide warm and cold' : 'Show warm and cold', 'See which places suit which coats', () => { g.lens = g.lens === 1 ? 0 : 1; g.stage.overlay(g.lens); this.close(); }), it('gear', 'Settings', 'Sound, picture and names', () => this.settings()), it('home', 'Back to the title', 'Your island is saved', () => { this.close(); g.title(); }))]); }
+  menu() { const g = this.g, it = (ic, t, s, f) => h('button.item', { type: 'button', on: { click: f } }, h('i.ico', null, icon(ic, 22)), h('span', null, h('b', null, t), h('small', null, s))); this.open_(g.mode === 'goal' ? g.goal.name : 'Menu', null, [h('div.items', null, this.mission && it('flag', 'Current mission', this.mission.title + ' · ' + Math.round(this.mission.k * 100) + '%', () => this.missionDetails()), it('book', 'Field guide', 'Traits, sights, wishes and your album', () => this.guide()), g.mode === 'open' && it('house', 'Island care', 'Projects, food portions, beds and gates', () => this.islandCare()), it('chart', 'How the herd is changing', 'Numbers over time, and why', () => this.trends()), it('flag', 'Expeditions', 'Nine small puzzles about how life works', () => this.goals()), g.mode === 'goal' ? it('back', 'Start this one again', 'Same place, same animals', () => { this.close(); g.expedition(g.goal.id); }) : it('temp', g.lens === 1 ? 'Hide warm and cold' : 'Show warm and cold', 'See which places suit which coats', () => { g.lens = g.lens === 1 ? 0 : 1; g.stage.overlay(g.lens); this.close(); }), it('gear', 'Settings', 'Sound, picture and names', () => this.settings()), it('home', 'Back to the title', 'Your island is saved', () => { this.close(); g.title(); }))]); }
+  islandCare() {
+    const g = this.g, projects = careProjects(g.w), group = h('div.care-list'), pages = h('div.row.mid');
+    let filter = 'all', page = 0;
+    const choices = [['all', 'All'], ['bowl', 'Food'], ['home', 'Home'], ['gate', 'Pens']];
+    const tabs = h('div.tabs', { role: 'group', 'aria-label': 'Filter care stations' });
+    const visit = p => { this.close(); g.pick('hand'); g.visit(p.x, p.z, 9); };
+    const draw = () => {
+      const rows = stationRows(g.w).filter(p => filter === 'all' || filter === p.key ||
+        filter === 'home' && ['bed', 'cottage', 'ball'].includes(p.key) || filter === 'gate' && p.key === 'fence');
+      page = Math.max(0, Math.min(page, Math.ceil(rows.length / 5) - 1));
+      Array.from(tabs.children).forEach((b, i) => { b.classList.toggle('on', choices[i][0] === filter); b.setAttribute('aria-pressed', String(choices[i][0] === filter)); });
+      fill(group, rows.length ? rows.slice(page * 5, page * 5 + 5).map(p => h('div.care-row', null,
+        h('span.care-station-icon', null, icon(p.key === 'cottage' ? 'house' : p.key, 22)),
+        h('span.care-station-label', null, h('b', null, p.title), h('small', null, p.status)),
+        p.key === 'bowl' && p.status !== 'Flooded' && p.status !== 'Full' && btn('soft', null, 'Refill', () => {
+          const r = g.w.use('item', p.x, p.z, { action: 'bowl' }); if (!r.ok) { this.toast(r.why); return; }
+          g.save(); g.sound.play('tap'); draw();
+        }, { aria: 'Refill fruit bowl ' + p.id }),
+        btn('soft', null, 'Visit', () => visit(p), { aria: 'Visit ' + p.title.toLowerCase() + ' ' + p.id }))) :
+        h('p.mid', null, 'No stations here yet. Place one using Items.'));
+      fill(pages, btn('soft', null, 'Previous', () => { page--; draw(); }, { off: page === 0 }),
+        h('span.small', null, rows.length ? (page + 1) + ' / ' + Math.ceil(rows.length / 5) : '0 stations'),
+        btn('soft', null, 'Next', () => { page++; draw(); }, { off: (page + 1) * 5 >= rows.length }));
+    };
+    tabs.append(...choices.map(([key, label]) => h('button', { type: 'button', on: { click: () => { filter = key; page = 0; draw(); } } }, label)));
+    draw();
+    const projectPanel = h('div.care-projects', null, projects.map(p => h('div.care-project', null,
+        h('div.care-project-top', null, icon(p.key, 22), h('b', null, p.title), h('strong', null, p.count === p.goal ? 'Done' : p.count + '/' + p.goal)),
+        h('p.small', null, p.text),
+        h('div.meter', { role: 'progressbar', 'aria-label': p.title, 'aria-valuemin': 0, 'aria-valuemax': p.goal, 'aria-valuenow': p.count }, h('i', { style: { width: p.count / p.goal * 100 + '%' } })))));
+    const stationPanel = h('div.care-stations', { hidden: true }, tabs, group, pages);
+    const panes = h('div.tabs.care-panes', { role: 'group', 'aria-label': 'Island care pages' });
+    const switchPane = showStations => {
+      projectPanel.hidden = showStations;
+      stationPanel.hidden = !showStations;
+      Array.from(panes.children).forEach((b, i) => { const active = i === +showStations; b.classList.toggle('on', active); b.setAttribute('aria-pressed', String(active)); });
+    };
+    panes.append(h('button', { type: 'button', on: { click: () => switchPane(false) } }, 'Projects'),
+      h('button', { type: 'button', on: { click: () => switchPane(true) } }, 'Stations'));
+    switchPane(false);
+    this.open_('Island care', 'Help the herd eat, rest and play. Projects record what animals actually do.', [
+      panes, projectPanel, stationPanel,
+      h('div.row.mid', null, btn('big', 'house', 'Place care items', () => { this.close(); g.pick('items', 'bowl'); }, { solid: 1 }))
+    ], 'wide care-sheet');
+  }
+
   goals() { const g = this.g; this.open_('Expeditions', 'Each one is a small world with one question and a few tools.', [h('div.goals', null, GOALS.map((G) => { const s = g.book.stars[G.id] ?? 0; return h('button.goal', { type: 'button', on: { click: () => { this.close(); g.expedition(G.id); } } }, h('i.ico', null, icon(G.icon, 26)), h('b', null, G.name), h('p', null, G.ask), h('span.stars', { 'aria-label': `${s} of 3 stars` }, [1, 2, 3].map((n) => icon('star', 17, n <= s)))); }))], 'wide'); }
   brief(G) { this.open_(G.name, G.ask, [h('div.toolsin', null, Object.entries(G.tools).map(([k, n]) => { const t = TOOLS.flatMap((x) => x.subs ?? [x]).find((x) => x.id === k); return h('span.tagx', null, icon(k === 'arrive' ? 'arrive' : t.icon, 17), k === 'arrive' ? 'Invite' : t.name, h('b', null, n)); })), h('div.row.mid', null, btn('big', 'play', 'Begin', () => this.close(), { solid: 1 })), h('p.small.mid', null, 'Out of ideas? The hint button is on the task.')]); this.after = () => { if (G.id === 'line') this.toast('Tap the founder you want to follow.', 6000); }; }
   result(G, r, old) { const g = this.g, i = GOALS.indexOf(G), next = GOALS[i + 1]; if (r.win) this.open_(G.name + ', done', G.learn, [h('div.stars.huge', null, [1, 2, 3].map((n) => icon('star', 54, n <= r.stars))), r.stars > old && old > 0 ? h('p.mid', null, 'Better than last time.') : null, h('div.row.mid', null, next ? btn('big', 'play', 'Next: ' + next.name, () => { this.close(); g.expedition(next.id); }, { solid: 1 }) : btn('big', 'home', 'Back to the title', () => { this.close(); g.title(); }), btn('soft', 'back', 'Again', () => { this.close(); g.expedition(G.id); }), btn('soft', 'eye', 'Keep watching', () => this.close()))]); else this.open_('It did not work out', r.lose, [h('p.mid', null, G.hints[0]), h('div.row.mid', null, btn('big', 'back', 'Try again', () => { this.close(); g.expedition(G.id); }), btn('soft', 'home', 'Title', () => { this.close(); g.title(); }))]); }

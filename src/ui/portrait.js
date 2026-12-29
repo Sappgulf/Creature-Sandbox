@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { paint } from '../art/paint.js';
 import { Rig } from '../render/rig.js';
 import { geometry, shells } from '../render/herd.js';
-import { skinMat, furMats, own, poseTex } from '../render/skin.js';
+import { skinMat, furMats, own, flushPoseRows } from '../render/skin.js';
 import { U } from '../render/light.js';
 
 const N = 176;
@@ -26,7 +26,7 @@ export class Portraits {
     const g = geometry(m, row), a = own(new THREE.Mesh(g, skinMat), row), fg = shells(g, 14), f = own(new THREE.Mesh(fg, furMats[0]), row); a.frustumCulled = f.frustumCulled = false; f.visible = j.p.coat > 0.06; this.scene.add(a, f);
     const H = rig.head, s = rig.sc, c = this.cam, tx = H[0] * 0.86, ty = H[1] - 0.06 * s, tz = H[2] * 0.8, d = 3.5 * s * (j.young ? 1.3 : 1); c.position.set(tx + 0.1 * d, ty + 0.12 * d, tz + d); c.lookAt(tx, ty, tz); c.updateMatrixWorld();
     const keep = {}; for (const k of ['uSunC', 'uSky', 'uGnd', 'uFog', 'uSun', 'uFogR']) keep[k] = U[k].value.clone(); const kc = U.uCloud.value, kn = U.uNight.value, km = U.uShadowM.value.clone(); U.uSunC.value.setRGB(2.6, 2.25, 1.8); U.uSky.value.setRGB(0.62, 0.74, 0.92); U.uGnd.value.setRGB(0.5, 0.42, 0.32); U.uSun.value.set(0.62, 0.62, 0.7).normalize(); U.uFogR.value.set(500, 900); U.uCloud.value = 0; U.uNight.value = 0; U.uShadowM.value.set(0, 0, 0, 5, 0, 0, 0, 5, 0, 0, 0, 5, 0, 0, 0, 1);
-    poseTex.needsUpdate = true; gl.setClearColor(0, 0); gl.setRenderTarget(this.rt); gl.clear(); gl.render(this.scene, c); gl.setRenderTarget(this.out); gl.clear(); gl.render(this.qs, c); gl.setRenderTarget(null); const got = gl.readRenderTargetPixelsAsync(this.out, 0, 0, N, N, this.buf); // the page never waits for the picture
+    flushPoseRows(); gl.setClearColor(0, 0); gl.setRenderTarget(this.rt); gl.clear(); gl.render(this.scene, c); gl.setRenderTarget(this.out); gl.clear(); gl.render(this.qs, c); gl.setRenderTarget(null); const got = gl.readRenderTargetPixelsAsync(this.out, 0, 0, N, N, this.buf); // the page never waits for the picture
     for (const k in keep) U[k].value.copy(keep[k]); U.uCloud.value = kc; U.uNight.value = kn; U.uShadowM.value.copy(km); this.scene.remove(a, f); g.dispose(); fg.dispose(); this.stage.herd.free.push(row);
     got.then(() => this.keep(j), () => {}).finally(() => { this.busy = false; });
   }

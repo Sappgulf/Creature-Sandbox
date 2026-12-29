@@ -6,6 +6,7 @@ import { Land, SIZE, HALF, GN, GS } from './land.js';
 import { founder, child, express, apart, furColor, KIN, D, DK, QI } from './genes.js';
 import { name } from './names.js';
 import { blocked, editItem, indexItems, nearest, slide, viaGate } from './items.js';
+import { recordCare } from './care.js';
 import { Story } from './story.js';
 
 export const STEP = 0.1, DAY = 90, SEASON = 90, YEAR = SEASON * 4, GROWN = 66, LIFE = 430, CROWD = 100;
@@ -309,7 +310,7 @@ export class World {
           }
           this.face(c, b.x, b.z, 5);
           const bite = Math.min(b.food, 0.11 * dt);
-          b.food -= bite; c.energy = Math.min(1, c.energy + bite); c.fed.bush += bite;
+          b.food -= bite; c.energy = Math.min(1, c.energy + bite); c.fed.bush += bite; if (bite > 0) recordCare(this, 'bowl', c.id);
           break;
         }
         const f = g?.plant, m = g?.meat, s = f ?? m; if (!s || (this.yard.fence.length && blocked(this.yard, c, s)) || s.food <= 0.02 || (f && !this.plants.includes(f)) || c.energy >= 0.99) { c.goal = null; c.next = 0; c.act = 'idle'; break; } this.face(c, s.x, s.z, 5); if (c.at < 0.5) break; const rate = (f ? { pumpkin: 0.46, bush: 0.5, fall: 0.6, tree: 0.62, root: 0.32 + 0.3 * p.dig, reed: 0.5 }[f.kind] : 0.8) * dt, take = Math.min(s.food, rate); s.food -= take; const val = f ? { pumpkin: 0.21, bush: 0.15, fall: 0.17, tree: 0.17, root: 0.19, reed: 0.15 }[f.kind] : 0.13; c.energy = Math.min(1, c.energy + (take * val) / (0.55 + 0.45 * p.scale)); const kind = f ? (f.kind === 'fall' ? 'bush' : f.kind) : 'meat'; const was = c.fed[kind] ?? 0; c.fed[kind] = was + take * val; if (Math.floor(was * 4) !== Math.floor(c.fed[kind] * 4)) this.story.ate(c, kind); break; }
@@ -348,14 +349,14 @@ export class World {
             if (c.at % 1.5 < 0.45) {
               const next = { x: ball.x + Math.sin(c.h) * 3 * dt, z: ball.z + Math.cos(c.h) * 3 * dt };
               if (Math.max(Math.abs(next.x), Math.abs(next.z)) < 62 && L.height(next.x, next.z) > 0.18 && !blocked(this.yard, ball, next)) {
-                ball.x = next.x; ball.z = next.z; ball.a += dt * 6;
+                ball.x = next.x; ball.z = next.z; ball.a += dt * 6; recordCare(this, 'ball', c.id);
               }
             }
           }
           break;
         }
         const o = this.byId.get(g?.id); if (o) { if (near2(o, c) > 9) c.next = 0; else if (near2(o, c) > 1.6) { tx = o.x; tz = o.z; want = walk; near = 1; } else this.face(c, o.x, o.z, 3); } break; }
-      case 'sleep': { c.huddle = 0; if (nearest(this, 'cottage', c, 1.9)) { c.huddle = 1.8; break; } this.around(c.x, c.z, 2.2, (o) => { if (o !== c && o.act === 'sleep') c.huddle = Math.min(1, c.huddle + 0.35); }); for (const d of this.dens) if (hyp(d.x - c.x, d.z - c.z) < d.r + 0.5) c.huddle = 1.8; break; }
+      case 'sleep': { c.huddle = 0; if (this.socialPlay && c.sleepy > 0.04 && nearest(this, 'bed', c, 1.1)) recordCare(this, 'bed', c.id); if (nearest(this, 'cottage', c, 1.9)) { c.huddle = 1.8; break; } this.around(c.x, c.z, 2.2, (o) => { if (o !== c && o.act === 'sleep') c.huddle = Math.min(1, c.huddle + 0.35); }); for (const d of this.dens) if (hyp(d.x - c.x, d.z - c.z) < d.r + 0.5) c.huddle = 1.8; break; }
     }
     if (c.act !== 'sleep') c.huddle = 0;
     // moving

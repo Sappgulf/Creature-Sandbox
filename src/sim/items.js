@@ -87,22 +87,52 @@ export function nearest(w, kind, c, radius) {
   return best;
 }
 
-// Try a single visible gateway when no food or sleeping place is directly
-// reachable. Re-evaluate at each decision so closing a gate cancels the route.
+// Search a small visibility graph of both sides of the nearby open gates.
+// Each edge approaches a gate before crossing its centre; the first safe
+// waypoint can be re-evaluated on the next decision as pens change.
 export function viaGate(w, c, kind, radius) {
-  let best, limit = radius;
+  if (!w.yard[kind].length) return;
+  const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+  const dry = p => w.land.height(p.x, p.z) > 0;
+  const clear = (a, b) => !blocked(w.yard, a, b);
+  const portals = [];
   for (const gate of w.yard.gate) {
-    const distance = Math.sqrt(square(gate, c.x, c.z));
-    if (distance >= limit || blocked(w.yard, c, gate) || w.land.height(gate.x, gate.z) <= 0) continue;
-    const item = nearest(w, kind, gate, limit - distance);
-    if (!item) continue;
+    if (dist(c, gate) >= radius || !dry(gate)) continue;
     const axis = gate.a ? 'x' : 'z';
-    if ((item[axis] - gate[axis]) * (c[axis] - gate[axis]) >= 0) continue;
-    limit = distance + Math.sqrt(square(gate, item.x, item.z));
-    best = { x: gate.x, z: gate.z, near: 0.22 };
-    best[axis] += Math.sign(item[axis] - gate[axis]) * 0.6;
+    for (const sign of [-1, 1]) {
+      const entry = { x: gate.x, z: gate.z }, exit = { ...entry };
+      entry[axis] -= sign * 0.6; exit[axis] += sign * 0.6;
+      if (dry(entry) && dry(exit) && clear(entry, exit))
+        portals.push({ entry, exit, gate, axis, sign, cost: Infinity, first: null, done: false });
+    }
   }
-  return best;
+  const step = (from, p) => {
+    if ((from[p.axis] - p.gate[p.axis]) * p.sign >= 0 || !clear(from, p.entry)) return Infinity;
+    return dist(from, p.entry) + 1.2;
+  };
+  for (const p of portals) {
+    p.cost = step(c, p);
+    // Prefer a straight crossing when it is clear; otherwise enter, then cross.
+    p.first = clear(c, p.exit) ? p.exit : p.entry;
+  }
+  let best, limit = radius;
+  for (;;) {
+    let next;
+    for (const p of portals) if (!p.done && p.cost < (next?.cost ?? limit)) next = p;
+    if (!next) break;
+    next.done = true;
+    const item = nearest(w, kind, next.exit, limit - next.cost);
+    if (item) {
+      limit = next.cost + dist(next.exit, item);
+      best = next.first;
+    }
+    for (const p of portals) {
+      if (p.done || p.gate === next.gate) continue;
+      const cost = next.cost + step(next.exit, p);
+      if (cost < p.cost && cost < limit) { p.cost = cost; p.first = next.first; }
+    }
+  }
+  return best && { ...best, near: 0.22 };
 }
 
 export function slide(yard, c, x, z) {

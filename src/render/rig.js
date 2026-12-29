@@ -1,7 +1,7 @@
 // Bringing a body to life: a small skeleton, feet that find the ground, and a
 // set of moods and actions that all blend into each other.
 import { B, PARENT } from '../art/body.js';
-import { poseData, ROW, GENE, NB } from './skin.js';
+import { poseData, ROW, GENE, NB, markPoseRow } from './skin.js';
 import { clamp, lerp, damp, smooth, wrap, TAU } from '../core/math.js';
 
 const M = (n) => Array.from({ length: n }, () => new Float32Array(12)); // rows of 3x4
@@ -32,6 +32,7 @@ export class Rig {
   }
   /** s: {x,y,z,h (heading), speed, act, k (0..1 through the act), grow, look:[x,y,z]|null, slopeP, slopeR, swim, cold, hot, food:[x,y,z]|null, happy} */
   update(dt, s) {
+    markPoseRow(this.row);
     const { p, f, v, g, rest } = this; this.t += dt; const t = this.t, act = s.act, gw = s.grow, legK = lerp(0.66, 1, gw), headK = lerp(1.42, 1, gw), sc = p.scale * lerp(0.34, 1, gw) * (s.pop ?? 1);
     this.sc = sc; const drop = f.L * (1 - legK); const sp = s.speed / sc; this.spd = damp(this.spd, sp, 9, dt); const run = smooth(1.7, 3.6, this.spd), walk = clamp(this.spd / 0.8);
     if (this.lastH === null) this.lastH = s.h; const dh = wrap(s.h - this.lastH); this.lastH = s.h; this.turn = damp(this.turn, clamp(dh / Math.max(dt, 0.001) * 0.16, -0.7, 0.7), 6, dt);
@@ -187,10 +188,11 @@ export class Rig {
   }
   /** Colours and gene marks only change when a creature is made. */
   dress(c) {
+    markPoseRow(this.row);
     const e = this.row * ROW * 4 + GENE * 4, f = this.f, p = this.p; put(e, ...c.a, p.scale); put(e + 4, ...c.b, c.mark); put(e + 8, ...c.belly, c.marks); put(e + 12, ...c.nose, c.grain); put(e + 16, ...c.horn, c.magic); put(e + 20, ...c.iris, p.eyes);
     put(e + 28, f.r, f.yb, f.bl, f.L); put(e + 32, f.head[1], f.head[2], f.hr, 0); put(e + 36, f.tip[1], f.tip[2], p.hunter ? 1 : 0, 0); put(e + 44, c.furLen, 0, this.seed, 1); put(e + 48, 0, 0, 0, 0);
   }
-  rim(r, g, b, a) { put(this.row * ROW * 4 + GENE * 4 + 48, r, g, b, a); }
+  rim(r, g, b, a) { markPoseRow(this.row); put(this.row * ROW * 4 + GENE * 4 + 48, r, g, b, a); }
 }
 const tmp = new Float32Array(12), hipM = new Float32Array(12);
 function put(o, a, b, c, d) { poseData[o] = a; poseData[o + 1] = b; poseData[o + 2] = c; poseData[o + 3] = d; }
