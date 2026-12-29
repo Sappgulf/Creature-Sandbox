@@ -42,8 +42,8 @@ void main() {
   if (k > 12.5) { float w = texture2D(uNoise, vP.xz / 2.0 + uTime * 0.03).g * texture2D(uNoise, vP.xz / 1.4 - uTime * 0.025).b; vec3 q = mix(vec3(0.45, 0.95, 0.9), vec3(0.1, 0.5, 0.58), smoothstep(0.1, 0.95, 1.0 - vE.x)); L = q * q * (uSunC * 0.45 * raw + uSky * 0.9) + smoothstep(0.2, 0.42, w) * 0.35 * (uSky + uSunC * 0.4); }
   gl_FragColor = vec4(haze(L, vP, vD), a);
 }`;
-U.uLeaf = { value: null }; U.uWinter = { value: 0 };
-const TALL = new Set(['oak', 'beech', 'birch', 'pine', 'willow', 'palm', 'cactus', 'acacia', 'mangrove', 'snag', 'tree', 'crag', 'mesa', 'arch', 'oldoak']);
+U.uLeaf = { value: null };
+const TALL = new Set(['blossom', 'oak', 'beech', 'birch', 'pine', 'willow', 'palm', 'cactus', 'acacia', 'mangrove', 'snag', 'tree', 'crag', 'mesa', 'arch', 'oldoak']);
 const TINY = new Set(['pebble', 'tuft', 'daisy', 'bells', 'shell', 'star', 'lily', 'shroom', 'heather', 'fern0', 'ice', 'lupine', 'rush']);
 const CAP = { pebble: 700, tuft: 420, fern0: 340, daisy: 260, heather: 300, bush: 200, tree: 150 };
 
@@ -127,6 +127,11 @@ export class Scenery {
     this.culling = !!frustum;
     if (frustum) this.view.copy(frustum);
     this.eye.copy(eye); this.aim.copy(focus); this.t = Math.max(0.01, clock); const all = this.batches; this.cast = clampR(dist * 0.95 + 5) * 1.42; this.reach = 8 / Math.max(0.3, U.uSun.value.y / Math.hypot(U.uSun.value.x, U.uSun.value.z)); for (const S of all) S.n = S.m = 0; const L = w.land, cold = (x, z) => w.snow(x, z) * 0.8;
+    for (const p of w.props) {
+      const h = L.height(p.x, p.z);
+      if (p.k === 'lily' ? h >= 0 : h < 0) continue;
+      this.put(p.k, p.x, p.k === 'lily' ? 0 : h - 0.025, p.z, p.a, 1.15, 1, (p.id * 0.618) % 1, cold(p.x, p.z), p);
+    }
     for (const q of w.trees) this.put(q.k, q.x, L.height(q.x, q.z) - 0.05, q.z, q.a, q.s, 1, (q.a * 0.37) % 1, cold(q.x, q.z), q);
     for (const m of w.marks) this.put(m.k, m.x, Math.max(m.k === 'spiral' ? -0.35 : -9, L.height(m.x, m.z)) - 0.04, m.z, m.a, 1, 1, 0.5, m.k === 'spring' ? 0 : cold(m.x, m.z), m.k === 'oldoak' || m.k === 'arch' ? m : null);
     for (const p of w.plants) { const g = p.age < 1 ? p.age * p.age * (3 - 2 * p.age) : 1, pop = p.age < 1 ? 1 + 0.12 * Math.sin(p.age * 9) : 1, s = p.kind === 'tree' ? p.h / 1.98 : p.s; this.put(p.kind === 'tree' ? (p.look ??= FRUIT[L.zoneOf(p.x, p.z)][p.id % FRUIT[L.zoneOf(p.x, p.z)].length]) : p.kind, p.x, L.height(p.x, p.z) - (p.kind === 'reed' ? 0 : 0.03), p.z, p.a, s * (0.08 + 0.92 * g) * pop, Math.min(1, p.food / PLANTS[p.kind].max), (p.a * 0.31) % 1, cold(p.x, p.z), p); }

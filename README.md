@@ -43,3 +43,11 @@ Well-fed adults on an open island can stop to greet each other. Shy ones prefer 
 ## Find the small wildlife
 
 Look for red squirrels among the meadow lupines and painted turtles by the marsh cattails. With **Hand** selected, tap one to add it to **Field guide → Sights**. Nearby animals may prick up their ears and look over. Expeditions leave discoveries off.
+
+## Build a larger island
+
+Start a new **Open island** to get the wider coastline. Continue keeps your existing map. Pinch, scroll or press minus to pull back for a wider view.
+
+- Choose **Aster** and **Briar** at the start or bring them in with **Invite**. Keep well-fed adult grazers from different families close together for a chance at mixed young. Look under **Family** to see their ancestry. Nearby parents can groom their young, and youngsters can follow Dad if Mom is away.
+- **Plant** offers pumpkins that appeal to young grazers, ripe fruit for an immediate snack and reeds for shallow water.
+- **Decor** places up to 96 decorations. Plant a cherry tree, hang a lantern or float lilies on shallow water. Choose **Move**, tap the base, then tap the destination. **Remove** only affects your decorations.

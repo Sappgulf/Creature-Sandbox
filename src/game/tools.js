@@ -1,11 +1,25 @@
 // Your hands on the island. cost = hearts in the journey; free on an open island.
-import { KITS } from '../sim/world.js';
+import { KITS, PROPS } from '../sim/world.js';
+const decor = {
+  blossom: ['Cherry tree', 'tree'], lantern: ['Lantern', 'star'], lupine: ['Lupines', 'flower'],
+  shroom: ['Mushrooms', 'bush'], willow: ['Willow', 'tree'], rock: ['Boulder', 'raise'],
+  lily: ['Water lilies', 'wave'], pine: ['Spruce', 'tree'], move: ['Move', 'hand'], remove: ['Remove', 'close']
+};
+
 export const TOOLS = [
   { id: 'hand', name: 'Hand', icon: 'hand', tip: 'Tap an animal to meet it. Hold and drag to carry it.' },
   { id: 'food', name: 'Plant', icon: 'bush', subs: [
     { id: 'bush', name: 'Berry bush', icon: 'bush', cost: 2, tip: 'Berries feed everyone.' },
     { id: 'tree', name: 'Fruit tree', icon: 'tree', cost: 3, tip: 'High fruit. Only the tall can reach it.' },
+    { id: 'pumpkin', name: 'Pumpkins', icon: 'bush', tip: 'Filling ground crops. Young grazers love them.' },
+    { id: 'fall', name: 'Fruit', icon: 'heart', tip: 'Drop ripe fruit for an immediate snack.' },
+    { id: 'reed', name: 'Reeds', icon: 'wave', tip: 'Plant in shallow water for swimmers and waders.' },
     { id: 'root', name: 'Roots', icon: 'root', cost: 2, tip: 'Long snouts dig them up, even under snow.' }] },
+  { id: 'props', name: 'Decor', icon: 'flower', subs: [...PROPS, 'move', 'remove'].map(action => ({
+    id: 'prop', action, name: decor[action][0], icon: decor[action][1],
+    tip: action === 'move' ? 'Tap a decoration, then its new spot.' : action === 'remove' ? 'Tap the base of a decoration to remove it.' :
+      action === 'lily' ? 'Tap shallow water to float a lily patch.' : 'Tap dry ground to place a decoration.'
+  })) },
   { id: 'rain', name: 'Rain', icon: 'rain', cost: 3, r: 9, tip: 'Brings grass back and fills the bushes.' },
   { id: 'climate', name: 'Climate', icon: 'temp', view: 1, subs: [
     { id: 'warm', name: 'Warm it', icon: 'warm', cost: 2, r: 10, drag: 0.22, tip: 'Thin coats do well in warm places.' },
@@ -16,6 +30,6 @@ export const TOOLS = [
   { id: 'den', name: 'Shelter', icon: 'den', cost: 6, tip: 'Hunters cannot see inside, and sleepers stay warm.' },
   { id: 'spark', name: 'Spark', icon: 'spark', cost: 5, tip: 'Tap an animal. Its next young will change more than usual.' },
   { id: 'call', name: 'Call', icon: 'call', cost: 0, r: 26, tip: 'Everyone nearby comes to this spot.' },
-  { id: 'arrive', name: 'Invite', icon: 'arrive', cost: 12, tip: 'Bring a new family ashore.', subs: Object.entries(KITS).map(([id, k]) => ({ id: 'arrive', kit: id, name: k.name, icon: id === 'hunter' ? 'fang' : 'paw', cost: 12, face: k.base, tip: { meadow: 'Sturdy grazers. They carry a hidden star coat.', stilt: 'Tall and slim. Some carry a glow.', frost: 'Woolly and low. At home in snow.', dune: 'Small, quick and big-eared. They like it hot.', reed: 'Web-footed swimmers from the marsh.', hunter: 'Meat eaters. The herd will change because of them.' }[id] })) },
+  { id: 'arrive', name: 'Invite', icon: 'arrive', cost: 12, tip: 'Bring a new family ashore.', subs: Object.entries(KITS).map(([id, k]) => ({ id: 'arrive', kit: id, name: k.name, icon: id === 'hunter' ? 'fang' : 'paw', cost: 12, face: k.base, tip: { meadow: 'Sturdy grazers. They carry a hidden star coat.', stilt: 'Tall and slim. Some carry a glow.', frost: 'Woolly and low. At home in snow.', dune: 'Small, quick and big-eared. They like it hot.', reed: 'Web-footed swimmers from the marsh.', aster: 'Rose-colored grazers with tall ears and curled tails.', briar: 'Forest grazers with antlers and fan tails.', hunter: 'Meat eaters. The herd will change because of them.' }[id] })) },
 ];
 export const byTool = Object.fromEntries(TOOLS.map((t) => [t.id, t]));

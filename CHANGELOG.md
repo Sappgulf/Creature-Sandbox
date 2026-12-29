@@ -80,3 +80,23 @@
 - **Fixes:** Added red squirrels, painted turtles, lupines and cattails. Wildlife uses a shared batch per species and the new models have lighter variants. Tapping a discovery draws nearby animals’ attention. The Now card describes temperament. Open Island adults greet and leave room for a nod, yielding to immediate needs. Scenery bounds allow for wind and camera movement, and offscreen objects can still cast shadows.
 - **Verification:** 29 tests passed, including seven new cases. Both Vite builds passed. Chrome verified both discoveries, the guide, greeting, petting, portrait layout and camera turns. Journey and goals output matched 082e2ae byte for byte. Journeys finished in 1017 and 1020 seconds. The existing line helper still loses its chosen founder at 23 seconds.
 - **Rendering measurements:** Compared 082e2ae with this build in local Chrome on Open Island seed 4243. A fixed 25-animal view at (−9, 2), distance 12, yaw 0.53 and tilt 0.64 dropped from 509,960 to 389,960 triangles at 390×740 on Light and from 854,048 to 678,368 at 960×600 on Full. For a moving view, added 15 animals each of meadow, stilt, frost, reed and dune, used distance 22 at normal speed and rotated by 0.007 radians per frame. Across 121 samples after warmup, median triangles fell from 644,956 to 510,842 and draw calls from 248 to 202 on Light. On Full, triangles fell from 1,105,638 to 922,604 and calls from 312 to 258. Median animation frame intervals held at 16.7 ms across the four moving runs. The phone viewport used touch emulation. Physical phone performance remains unmeasured.
+
+### 2026-12-28 — Wider shores and mixed families — Planned
+
+- **Date:** 2026-12-28
+- **Scope:** simulation | render | ui
+- **Type:** Planned
+- **Issues:** Limited room to explore, restricted pairing, repetitive weather and few ways to furnish the island.
+- **Root Causes:** Fixed coastline, a common genetic cutoff, full weather and grass geometry at every density and limited tools.
+- **Fixes:** Extend new shores, preserve older maps, allow crosses on Open Island and add weather, food and decor.
+- **Verification:** Compare seeded maps, saves, family behavior, both builds and 100-animal camera sweeps on two viewports.
+
+### 2026-12-28 — Wider shores and mixed families — Implemented
+
+- **Date:** 2026-12-28
+- **Scope:** simulation | render | ui
+- **Type:** Implemented
+- **Issues:** Close family poses overlapped, the ocean showed a square edge at full zoom and the larger toolbar overflowed phone screens.
+- **Root Causes:** Adult spacing, shallow water shading across the offshore plateau and a single row of controls.
+- **Fixes:** Added wider Open Island terrain, adjustable overview zoom, depth-based coastal shading, gusts, rain sheen and mist. Added Aster and Briar, mixed grazing families with saved ancestry, grooming and parent following. Added three food choices, eight movable decorations, compact menus, intensity-based particles and simpler distant grass.
+- **Verification:** 37 tests passed and both builds succeeded. Chrome exercised family selection, mixed birth, grooming, food placement, moving and removing decor, storm and portrait views. Playbacks matched 754c431 including the existing automated line loss at 23 seconds. Seed 4243 grew from 6,474 to 9,221 above-water height samples. Comparing the same original 100-animal seed 4243 rotating view at distance 22 over 120 frames in Chrome, mean triangle counts fell from 375,735 to 353,051 at 390×740 Light and 918,535 to 886,048 at 960×600 Full. The distant grass batch added one draw per frame. Median frame intervals remained 16.7 ms. Phone size was emulated.

@@ -19,7 +19,14 @@ export class Land {
     const small = o.small ? 0.72 : 1;
     for (let j = 0; j < HN; j++) for (let i = 0; i < HN; i++) {
       const x = i - HALF, z = j - HALF, R = hyp(x, z) / small, edge = 47 + (n1(x / 26 + 3, z / 26 + 8, 3) - 0.5) * 22; zoneAt(x, z, w);
-      let d = edge - R, h = d > 0 ? 1.15 * (1 - Math.exp(-d / 5)) : Math.max(-7, d * 0.42);
+      let d = edge - R;
+      if (o.wide) {
+        // Extend the four coasts, leaving tidal channels around the nesting island.
+        const channel = hyp(x - this.islet[0], z - this.islet[1]) - 13;
+        const cape = 10 + 3 * Math.cos(5 * Math.atan2(z, x) + turn);
+        d = Math.min(d + cape, channel, 61 - Math.max(Math.abs(x), Math.abs(z)));
+      }
+      let h = d > 0 ? 1.15 * (1 - Math.exp(-d / 5)) : Math.max(-7, d * 0.42);
       const land = smooth(0, 9, d); h += land * ((n1(x / 15, z / 15, 4) - 0.42) * 2.4 + w[1] * (2.2 + 6.4 * smooth(0.35, 0.78, n3(x / 17, z / 17, 4)) + 1.6 * smooth(18, 38, R)) + w[3] * (Math.abs(Math.sin((x * 0.32 + z * 0.21) + n3(x / 9, z / 9, 2) * 4)) * 1.15) + w[2] * (n3(x / 11, z / 11, 3) - 0.3) * 1.8);
       h = lerp(h, Math.max(-0.62, 0.06 + (n3(x / 7.5, z / 7.5, 3) - 0.5) * 2.3), clamp(w[4] * 1.5) * smooth(1, 7, d) * 0.94); // marsh: pools and hummocks
       const dt = hyp(x - tarn[0], z - tarn[1]) + (n1(x / 5, z / 5, 2) - 0.5) * 3; h = lerp(h, 0.5, smooth(11, 5.5, dt) * 0.92); h = lerp(h, -0.9, smooth(5.4, 1.5, dt));

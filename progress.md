@@ -7,3 +7,5 @@ Shipped scope includes terrain visibility, meadow and ocean shading, and Your he
 2026-12-28 — Living island. Verified the social play, environment and pose changes with 22 tests, both builds, scripted browser interactions, a 100-body benchmark and a guided replay comparison. See CHANGELOG.md for details. Future checks include hardware frame pacing and the existing founder selection in tools/goals.mjs.
 
 2026-12-28 — Wildlife and greetings. Added two field guide discoveries, meadow flowers, marsh cattails, temperament and responsive greetings. Verified 29 tests, both builds, fixed and rotating Chrome views, and unchanged journey and expedition replays. See CHANGELOG.md for before and after measurements. Physical phone frame times and the existing automated line expedition loss remain open.
+
+2026-12-28 — Wider shores and mixed families. Checked expansion, saves, Aster × Briar births, decor, food, weather, parent behavior and 100-body rendering. 37 tests, both builds and replay comparison passed. Hardware phone measurements remain open.

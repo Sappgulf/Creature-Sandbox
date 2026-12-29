@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { U, LIGHT } from './light.js';
 import { HN, GN, SIZE } from '../sim/land.js';
 
-U.uZone = { value: null }; U.uST = { value: 0 }; U.uSpring = { value: 0 }; U.uAutumn = { value: 0 }; U.uBrush = { value: new THREE.Vector4(0, 0, 0, 0) }; U.uBrushC = { value: new THREE.Color(1, 1, 1) }; U.uView = { value: 0 }; U.uEye = { value: new THREE.Vector3() };
+U.uZone = { value: null }; U.uST = { value: 0 }; U.uBrush = { value: new THREE.Vector4(0, 0, 0, 0) }; U.uBrushC = { value: new THREE.Color(1, 1, 1) }; U.uView = { value: 0 }; U.uEye = { value: new THREE.Vector3() };
 
 const FN = (HN - 1) * 2 + 1; // the drawn land is twice as fine as the one the animals walk on
 export const MAPS = /* glsl */ `
@@ -41,6 +41,12 @@ void main() {
   vec2 e = vec2(0.02, 0.0); float bh = b.b; vec3 bn = normalize(n + vec3(bh - texture2D(uNoise, p / 4.3 + e).b, 0.0, bh - texture2D(uNoise, p / 4.3 + e.yx).b) * (0.9 - 0.5 * s));
   float sh = shadeAt(vP, n, 0.03); vec3 v = normalize(cameraPosition - vP); float ao = 0.86 + 0.14 * smoothstep(0.2, 0.7, a.g);
   vec3 L = lit(c * c, bn, v, vP, ao, 0.12, sh); vec3 hv = normalize(uSun + v); L += uSunC * sh * (s * step(0.988, h_(floor(p * 85.0))) * smoothstep(22.0, 8.0, vD) * 0.9 * pow(max(dot(hv, bn), 0.0), 6.0) + wetln * 0.25 * pow(max(dot(hv, bn), 0.0), 30.0));
+  // Rain gathers in flat hollows. The sheen lingers as the ground dries.
+  if (uWet > 0.01 && h > 0.0) {
+    float pool = smoothstep(0.45, 0.66, n1 + 0.14 * tr) * smoothstep(0.95, 0.999, n.y) * (1.0 - s);
+    float glint = pow(max(dot(hv, vec3(0., 1., 0.)), 0.0), 65.0);
+    L = mix(L, uSky * 0.58 + uSunC * sh * glint, pool * uWet * 0.56);
+  }
   if (h < 0.0) { float cs = texture2D(uNoise, p / 5.0 + uTime * 0.02).g * texture2D(uNoise, p / 4.1 - uTime * 0.017).b; L *= 1.0 + smoothstep(0.16, 0.42, cs) * 0.9 * smoothstep(-3.0, -0.2, h) * smoothstep(0.0, -0.25, h); }
   if (uView > 0.5) { float t = tempAt(f), gr = f.r; vec3 o = uView < 1.5 ? (t < 0.0 ? mix(vec3(0.95, 0.95, 0.9), vec3(0.18, 0.42, 0.92), clamp(-t * 1.5, 0.0, 1.0)) : mix(vec3(0.95, 0.95, 0.9), vec3(0.95, 0.3, 0.12), clamp(t * 1.5, 0.0, 1.0))) : mix(vec3(0.75, 0.4, 0.2), vec3(0.2, 0.8, 0.3), smoothstep(0.02, 0.6, gr)); L = mix(L, o * o * (0.35 + dot(L, vec3(0.5))), 0.72); }
   if (uBrush.w > 0.0) { float d = length(p - uBrush.xy), R = uBrush.z; float ring = smoothstep(0.13, 0.03, abs(d - R)) + smoothstep(R, 0.0, d) * 0.16; float dash = step(0.35, fract(atan(p.y - uBrush.y, p.x - uBrush.x) * 5.1 + uTime * 0.35)); L += uBrushC * (smoothstep(0.13, 0.03, abs(d - R)) * dash + smoothstep(R, 0.0, d) * 0.16) * uBrush.w; ring; }
@@ -51,8 +57,12 @@ const VS = /* glsl */ `varying vec3 vP; varying float vD; void main() { vec4 w =
 const FS = /* glsl */ `${LIGHT}${MAPS}
 varying vec3 vP; varying float vD;
 void main() {
-  vec2 p = vP.xz; float inside = step(max(abs(p.x), abs(p.y)), 63.9), far1 = smoothstep(52.0, 63.0, max(abs(p.x), abs(p.y))), h = mix(inside > 0.5 ? hAt(p) : -5.0, -5.0, far1), d = -h; if (d < -0.12) discard;
-  vec4 a = texture2D(uNoise, p / 9.0 + vec2(uTime * 0.012, uTime * 0.008)), b = texture2D(uNoise, p / 6.1 - vec2(uTime * 0.01, uTime * 0.015)), c = texture2D(uNoise, p / 2.3 + vec2(-uTime * 0.03, uTime * 0.022)); vec4 f = fieldAt(p); float marsh = zoneAt(p).w * inside * (1.0 - far1);
+  vec2 p = vP.xz; float inside = step(max(abs(p.x), abs(p.y)), 63.9), far1 = smoothstep(61.0, 63.9, max(abs(p.x), abs(p.y))), h = mix(inside > 0.5 ? hAt(p) : -5.0, -5.0, far1), d = -h; if (d < -0.12) discard;
+  // Offshore terrain bottoms out at -3. Fade the biome tint and ice before
+  // that plateau so the edge of the height texture never outlines the map.
+  float coast = 1.0 - smoothstep(0.55, 2.92, d);
+  d = mix(5.0, d, coast);
+  vec4 a = texture2D(uNoise, p / 9.0 + vec2(uTime * 0.012, uTime * 0.008)), b = texture2D(uNoise, p / 6.1 - vec2(uTime * 0.01, uTime * 0.015)), c = texture2D(uNoise, p / 2.3 + vec2(-uTime * 0.03, uTime * 0.022)); vec4 f = fieldAt(p); float marsh = zoneAt(p).w * coast;
   float dist = clamp(vD / 90.0, 0.0, 1.0); vec3 n = normalize(vec3((a.g + b.b - 1.0) * 0.34 + (c.g - 0.5) * 0.2, 1.0 + dist * 2.0, (a.b + b.g - 1.0) * 0.34 + (c.b - 0.5) * 0.2)); vec3 v = normalize(cameraPosition - vP);
   vec3 sh1 = mix(vec3(0.29, 0.86, 0.79), vec3(0.23, 0.42, 0.33), marsh), dp = mix(vec3(0.045, 0.36, 0.58), vec3(0.08, 0.21, 0.23), marsh); float k = 1.0 - exp(-max(d, 0.0) * mix(0.62, 3.0, marsh)); vec3 col = mix(sh1 * sh1, dp * dp, k);
   float s = shadeAt(vP, vec3(0.0, 1.0, 0.0), 0.0) * cloudAt(p); vec3 L = col * (uSunC * (0.35 + 0.65 * s) * 0.6 + uSky * 0.85); float fr = 0.03 + 0.97 * pow(1.0 - max(dot(n, v), 0.0), 5.0); fr = max(fr, marsh * (0.42 + 0.35 * pow(1.0 - max(v.y, 0.0), 2.0))); vec3 rf = reflect(-v, n); rf.y = abs(rf.y); vec2 rq = rf.xz / (0.16 + rf.y); float cl = smoothstep(0.46, 0.72, texture2D(uNoise, rq * 0.11 + uTime * 0.0011).a * 0.62 + texture2D(uNoise, rq * 0.32 + uTime * 0.0016).r * 0.38) * smoothstep(0.02, 0.25, rf.y); L = mix(L, mix(mix(uFog * 0.62, uSky * 1.05, smoothstep(0.0, 0.5, rf.y)), uSunC * 0.3 + uSky * 0.6, cl * 0.75) * mix(vec3(1.0), vec3(0.78, 1.08, 1.12), marsh), fr * 0.72);
@@ -69,8 +79,8 @@ void main() {
     foam += crest * lace * (0.68 + surf * 0.3) * (1.0 - smoothstep(0.18, 0.83 + surf * 0.5, d));
     foam *= 1.0 - marsh * 0.9;
   }
-  float al = mix(mix(0.42, 0.16, marsh), 0.97, smoothstep(0.0, mix(1.9, 0.34, marsh), d)); L += marsh * uSunC * 0.1 * smoothstep(0.05, 0.0, abs(d - 0.035 + (c.r - 0.5) * 0.05));
-  float snow = snowAt(f, p); float ice = snow * (1.0 - smoothstep(0.0, 0.6, far1)) * inside * smoothstep(3.4, 1.0, d + (a.r - 0.5) * 2.0) * step(0.3, snow); vec3 ic = mix(vec3(0.72, 0.86, 0.94), vec3(0.95, 0.97, 1.0), smoothstep(0.4, 0.7, a.r)); ic = mix(ic, vec3(0.6, 0.78, 0.9), smoothstep(0.03, 0.0, abs(b.r - 0.5)) * 0.6); L = mix(L, lit(ic * ic, vec3(0.0, 1.0, 0.0), v, vP, 1.0, 0.0, s), ice * 0.93); al = max(al, ice * 0.96); foam *= 1.0 - ice;
+  float al = mix(mix(0.42, 0.16, marsh), 1.0, smoothstep(0.0, mix(1.9, 0.34, marsh), d)); L += marsh * uSunC * 0.1 * smoothstep(0.05, 0.0, abs(d - 0.035 + (c.r - 0.5) * 0.05));
+  float snow = snowAt(f, p); float ice = snow * coast * smoothstep(3.4, 1.0, d + (a.r - 0.5) * 2.0) * step(0.3, snow); vec3 ic = mix(vec3(0.72, 0.86, 0.94), vec3(0.95, 0.97, 1.0), smoothstep(0.4, 0.7, a.r)); ic = mix(ic, vec3(0.6, 0.78, 0.9), smoothstep(0.03, 0.0, abs(b.r - 0.5)) * 0.6); L = mix(L, lit(ic * ic, vec3(0.0, 1.0, 0.0), v, vP, 1.0, 0.0, s), ice * 0.93); al = max(al, ice * 0.96); foam *= 1.0 - ice;
   L = mix(L, (uSunC * (0.3 + 0.7 * s) * 0.5 + uSky) * 0.86, clamp(foam, 0.0, 1.0) * 0.85); al = max(al, clamp(foam, 0.0, 1.0) * 0.9); gl_FragColor = vec4(haze(L, vP, vD), al * smoothstep(-0.12, 0.02, d));
 }`;
 
@@ -114,10 +124,24 @@ export class Island {
   }
   /** n: how much grass, 100 = the full field. */
   setGrass(n) {
-    if (this.grass) { this.scene.remove(this.grass); this.grass.geometry.dispose(); this.grass.material.dispose(); this.grass = null; } this.count = n; if (!n) return; const { data, idx } = tuft(n < 60 ? 5 : 6), V = data.length / 8, all = new Float32Array(V * 10 * CH * CH), ix = new Uint16Array(idx.length * CH * CH);
+    if (this.grass) { this.scene.remove(this.grass, this.farGrass); this.farGrass.geometry.dispose(); this.farGrass = null; this.grass.geometry.dispose(); this.grass.material.dispose(); this.grass = null; } this.count = n; if (!n) return; const { data, idx } = tuft(n < 60 ? 5 : 6), V = data.length / 8, all = new Float32Array(V * 10 * CH * CH), ix = new Uint16Array(idx.length * CH * CH);
     for (let k = 0; k < CH * CH; k++) { for (let i = 0; i < V; i++) { const o = (k * V + i) * 10; for (let q = 0; q < 8; q++) all[o + q] = data[i * 8 + q]; all[o + 8] = k % CH; all[o + 9] = Math.floor(k / CH); } for (let i = 0; i < idx.length; i++) ix[k * idx.length + i] = idx[i] + k * V; }
     const g = new THREE.InstancedBufferGeometry(), b = new THREE.InterleavedBuffer(all, 10); g.setAttribute('aA', new THREE.InterleavedBufferAttribute(b, 4, 0)); g.setAttribute('aB', new THREE.InterleavedBufferAttribute(b, 4, 4)); g.setAttribute('aC', new THREE.InterleavedBufferAttribute(b, 2, 8)); g.setAttribute('position', new THREE.InterleavedBufferAttribute(b, 3, 0)); g.setIndex(new THREE.BufferAttribute(ix, 1)); this.patch = new THREE.InstancedBufferAttribute(new Float32Array(3 * 900), 3); this.patch.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iC', this.patch); g.instanceCount = 0;
-    this.d0 = 15 * Math.sqrt(n / 100); this.grass = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { ...U, uSpan: { value: SPAN }, uD0: { value: this.d0 } }, vertexShader: VG, fragmentShader: FG, side: THREE.DoubleSide })); this.grass.frustumCulled = false; this.scene.add(this.grass);
+    this.d0 = 15 * Math.sqrt(n / 100); this.grass = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: { ...U, uSpan: { value: SPAN }, uD0: { value: this.d0 } }, vertexShader: VG, fragmentShader: FG, side: THREE.DoubleSide })); this.grass.frustumCulled = false; // At coarse spacing the middle bend is subpixel. Share blade data
+    // and material but submit just the two roots and tip of each blade.
+    const far = new THREE.InstancedBufferGeometry(), tips = new Uint16Array(ix.length / 3);
+    for (let i = 0; i < tips.length; i += 3) {
+      const base = i / 3 * 5;
+      tips[i] = base; tips[i + 1] = base + 1; tips[i + 2] = base + 4;
+    }
+    for (const k of ['position', 'aA', 'aB', 'aC']) far.setAttribute(k, g.attributes[k]);
+    this.farPatch = new THREE.InstancedBufferAttribute(new Float32Array(3 * 900), 3).setUsage(THREE.DynamicDrawUsage);
+    far.setAttribute('iC', this.farPatch);
+    far.setIndex(new THREE.BufferAttribute(tips, 1));
+    far.instanceCount = 0;
+    this.farGrass = new THREE.Mesh(far, this.grass.material);
+    this.farGrass.frustumCulled = false;
+    this.scene.add(this.grass, this.farGrass);
   }
   /** Send only the ground and grass that the camera can see: fine tufts close by, wider ones further off. */
   view(eye, fr, land) {
@@ -126,9 +150,13 @@ export class Island {
       if (fr.intersectsBox(box)) T.setXY(n++, box.min.x + TILE / 2, box.min.z + TILE / 2);
     }
     T.clearUpdateRanges(); T.addUpdateRange(0, n * 2); T.needsUpdate = true; this.ground.geometry.instanceCount = n;
-    if (!this.grass) return; const P = this.patch, w = CH * SPAN; let m = 0;
-    const go = (ix, iz, l) => { const st = 2 ** l, sz = w * st, x = (ix * SPAN) + sz / 2, z = (iz * SPAN) + sz / 2, h = land.height(Math.max(-63.9, Math.min(63.9, x)), Math.max(-63.9, Math.min(63.9, z))), r = sz * 0.75 + 0.7; if (h < -0.35 * sz - 0.3) return; S.center.set(x, h, z); S.radius = r + sz * 0.3; if (!fr.intersectsSphere(S)) return; const d = Math.hypot(eye.x - x, eye.y - h, eye.z - z) - S.radius; if (l && d < this.d0 * 2 ** (l - 1)) { const q = CH * st / 2; go(ix, iz, l - 1); go(ix + q, iz, l - 1); go(ix, iz + q, l - 1); go(ix + q, iz + q, l - 1); return; } if (d > this.d0 * 8 || m >= 900 || !this.canGrow(x, z, sz)) return; P.setXYZ(m++, ix, iz, st); };
+    if (!this.grass) return; const P = this.patch, w = CH * SPAN; let m = 0, far = 0;
+    const go = (ix, iz, l) => { const st = 2 ** l, sz = w * st, x = (ix * SPAN) + sz / 2, z = (iz * SPAN) + sz / 2, h = land.height(Math.max(-63.9, Math.min(63.9, x)), Math.max(-63.9, Math.min(63.9, z))), r = sz * 0.75 + 0.7; if (h < -0.35 * sz - 0.3) return; S.center.set(x, h, z); S.radius = r + sz * 0.3; if (!fr.intersectsSphere(S)) return; const d = Math.hypot(eye.x - x, eye.y - h, eye.z - z) - S.radius; if (l && d < this.d0 * 2 ** (l - 1)) { const q = CH * st / 2; go(ix, iz, l - 1); go(ix + q, iz, l - 1); go(ix, iz + q, l - 1); go(ix + q, iz + q, l - 1); return; } if (d > this.d0 * 8 || m + far >= 900 || !this.canGrow(x, z, sz)) return; if (l >= 2) this.farPatch.setXYZ(far++, ix, iz, st);
+      else P.setXYZ(m++, ix, iz, st); };
     const R = Math.ceil(64 / (w * 8)); for (let j = -R; j < R; j++) for (let i = -R; i < R; i++) go(i * CH * 8, j * CH * 8, 3); P.clearUpdateRanges(); P.addUpdateRange(0, m * 3); P.needsUpdate = true; this.grass.geometry.instanceCount = m;
+    this.farPatch.clearUpdateRanges();
+    if (far) { this.farPatch.addUpdateRange(0, far * 3); this.farPatch.needsUpdate = true; }
+    this.farGrass.geometry.instanceCount = far;
   }
   sync(land, st, snap = false) {
     if (land.version !== this.version || snap) { this.version = land.version; this.smooth(land.h); this.indexTerrain(); U.uLand.value.needsUpdate = true; for (let k = 0; k < GN * GN; k++) for (let q = 0; q < 4; q++) this.zone[k * 4 + q] = land.zone[k * 5 + q + 1] * 255; U.uZone.value.needsUpdate = true; }

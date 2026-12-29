@@ -89,7 +89,7 @@ export function express(g) {
   return p;
 }
 
-/** How far apart two genomes are, 0 to about 1. Beyond KIN they no longer pair. */
+/** How far apart two genomes are, 0 to about 1. KIN is the normal pairing threshold. Open islands also allow nearby grazers to cross. */
 export const KIN = 0.115;
 const WEIGHT = { size: 1.3, legs: 1.2, neck: 1.2, girth: 0.8, snout: 0.8, ears: 0.7, tail: 0.4, coat: 1, eyes: 0.4, webs: 1, hue: 1.2, shade: 0.5, marks: 0.2, grain: 0.1, horns: 0.3, nerve: 0.2, social: 0.2, diet: 2.4 };
 const WS = Q.map((k) => WEIGHT[k]), WT = WS.reduce((a, b) => a + b, 0);

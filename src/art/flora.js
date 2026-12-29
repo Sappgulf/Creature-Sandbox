@@ -74,6 +74,29 @@ export function flora(lod = 0) {
     }
   });
   // ---- meadow and forest
+  make('blossom', 155, (k, r) => broadleaf(k, r, { h: 2.6, r: 0.15, w: 1.26, limbs: 7, n: 440, s: 0.245, a: '#db5383', b: '#ffe1e5', sq: 0.74 }));
+  make('lantern', 156, k => {
+    const wood = hex('#633d32'), gold = hex('#ffc05e');
+    k.tube([[0, -0.1, 0], [0, 1.74, 0]], [0.085, 0.05], wood, BARK, 7);
+    k.tube([[-0.18, 1.62, 0], [0.62, 1.74, 0]], [0.045, 0.056], wood, BARK, 6);
+    k.tube([[0.48, 1.67, 0], [0.48, 1.44, 0]], [0.014, 0.014], wood, wood, 4);
+    k.ball([0.48, 1.22, 0], [0.21, 0.27, 0.21], gold, lod ? 7 : 12, 11);
+    for (const y of [1, 1.44]) k.tube([[0.48, y - 0.04, 0], [0.48, y + 0.04, 0]], [0.16, 0.1], wood, BARK, 8);
+    k.tube([[0.48, 1, 0], [0.48, 0.76, 0]], [0.018, 0.048], gold, hex('#cd4737'), 5);
+  });
+  make('pumpkin', 157, k => {
+    for (let i = 0; i < 12; i++) k.petal([0, 0, 0], i * 2.4, 0.63, 0.14, 0.24, hex('#79b445'), hex('#337247'));
+    for (let j = 0; j < 3; j++) {
+      const x = Math.sin(j * 2.1) * 0.31, z = Math.cos(j * 2.1) * 0.31;
+      const n = lod ? 5 : 9;
+      for (let i = 0; i < n; i++) {
+        const a = i * 6.283 / n;
+        k.ball([x + Math.sin(a) * 0.106, 0.18, z + Math.cos(a) * 0.106], [0.13, 0.18, 0.13],
+          hex('#ff9e28'), lod ? 5 : 8, 7, [(j + 0.5) / 3, 0], hex('#db5822'));
+      }
+      k.ball([x, 0.35, z], [0.039, 0.078, 0.039], hex('#85933d'), 7, 7, [(j + 0.5) / 3, 0]);
+    }
+  });
   make('oak0', 3, (k, r) => broadleaf(k, r, { h: 3.0, r: 0.17, w: 1.12, limbs: 6, n: 330, s: 0.225, a: '#3f7a3a', b: '#9cc65c' }));
   make('oak1', 8, (k, r) => broadleaf(k, r, { h: 2.3, r: 0.12, w: 0.84, limbs: 4, n: 210, s: 0.21, a: '#4b8a3e', b: '#aed067' }));
   make('oak2', 21, (k, r) => broadleaf(k, r, { h: 3.7, r: 0.25, w: 1.4, limbs: 7, n: 430, s: 0.245, a: '#386d3a', b: '#8bb653', bend: 0.22 }));

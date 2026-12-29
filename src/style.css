@@ -82,3 +82,34 @@ button.chip:hover, button.chip:focus-visible { background: var(--paper); }
 .herd .item b .ic { display: inline-block; vertical-align: -2px; margin-left: 5px; color: #bd760e; }
 .herd .filter { min-height: 40px; }
 .herd .soft:disabled { opacity: .5; cursor: default; box-shadow: none; }
+
+/* Keep the playfield visible while browsing the placement palette. */
+.opts { pointer-events: auto; max-width: calc(100vw - 24px); overflow-x: auto; touch-action: pan-x; scrollbar-width: thin; }
+.opt { flex: none; }
+.opts.props, .opts.food, .opts.arrive { display: grid; grid-template-rows: repeat(2, auto); grid-auto-flow: column; gap: 4px; }
+.opts.props .opt, .opts.food .opt, .opts.arrive .opt { background: #f5ead7; border-radius: 14px; }
+.opts .opt.on { color: #fff; background: #536b3e; box-shadow: inset 0 -3px 0 #0002; }
+.opts.props .opt:not(.on) .ic { color: #62793d; }
+.opts.props .opt:first-child:not(.on) .ic { color: #c55178; }
+.opts.props .opt:nth-child(2):not(.on) .ic { color: #be730c; }
+.opts.props .opt:last-child:not(.on) { color: #a73d29; background: #ffe0cf; }
+.ancestry, .tagx.cross { color: #693b60; background: #f7e4ed; }
+.ancestry { display: flex; gap: 7px; align-items: center; justify-content: center; border-radius: 14px; padding: 8px; font-weight: 800; }
+.kit { position: relative; padding-right: 26px; }
+.kit .tick { position: absolute; right: 7px; top: 7px; width: 19px; height: 19px; border-radius: 50%; display: grid; place-items: center; color: transparent; border: 1px solid #d5c6af; }
+.kit.on .tick { background: #53753d; color: white; border-color: transparent; }
+@media (hover:hover) {
+  .opts .opt:not(.on):hover, .kit:not(.on):hover { background: #ffe1bc; }
+}
+@media (max-width: 510px) {
+  .small .tray:has(.tool:nth-child(10)) { display: grid; grid-template-columns: repeat(5, 1fr); width: calc(100vw - 12px); gap: 1px; }
+  .small .tray:has(.tool:nth-child(10)) .tool { height: 44px; width: 100%; max-width: none; gap: 0; transform: none; }
+  .small .tray:has(.tool:nth-child(10)) .tool .ic { width: 21px; height: 21px; }
+  .small .opts.props, .small .opts.food { width: calc(100vw - 12px); grid-auto-columns: minmax(0, 1fr); }
+  .small .opts.props .opt, .small .opts.food .opt { flex-direction: column; justify-content: center; font-size: 11px; padding: 3px 0; gap: 2px; }
+  .small .opts.props .opt span { font-size: clamp(9px, 2.65vw, 12px); }
+  .small .opts.arrive { width: calc(100vw - 12px); grid-auto-columns: minmax(0, 1fr); }
+  .small .opts.arrive .opt { padding: 2px; justify-content: center; gap: 1px; flex-direction: column; font-size: 11px; }
+  .small .opts.arrive canvas { width: 32px !important; height: 32px !important; margin: 0; }
+}
+.short .opts { display: flex; }

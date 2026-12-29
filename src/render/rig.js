@@ -41,7 +41,13 @@ export class Rig {
     this.nextBlink -= dt; if (this.nextBlink < -0.13) this.nextBlink = 1.6 + ((Math.sin(t * 91.7) + 1) * 2.2); const blinking = this.nextBlink < 0 ? 1 : 0;
     this.nextGlance -= dt; if (this.nextGlance < 0) { this.nextGlance = 1.4 + (Math.sin(t * 37.1) + 1) * 1.8; this.glance = Math.sin(t * 17.3) > -0.2 ? [Math.sin(t * 51.3) * 0.85, Math.sin(t * 29.9) * 0.22] : [0, 0]; }
     this.nextTwitch -= dt; if (this.nextTwitch < 0) { this.nextTwitch = 1.5 + (Math.sin(t * 77) + 1) * 2.5; this.twitch = Math.sin(t * 3.7) > 0 ? 1 : -1; } this.twitch = damp(this.twitch, 0, 7, dt);
-    g.neckY = this.glance[0] * (1 - run) * 0.6 + this.turn * 0.8; g.headY = this.glance[0] * 0.5 * (1 - run); g.headP = this.glance[1] - 0.05; g.tailY = Math.sin(t * 1.6 + this.seed) * 0.25 - this.turn; g.tailP = 0.05 + run * 0.35; g.earP = -run * 0.7; g.neckP = run * 0.25; g.mood = s.happy ? 0.8 : 0.25; g.twist = this.turn * 0.35; g.roll = -this.turn * 0.22 * walk;
+    g.neckY = this.glance[0] * (1 - run) * 0.6 + this.turn * 0.8; g.headY = this.glance[0] * 0.5 * (1 - run); g.headP = this.glance[1] - 0.05; g.tailY = Math.sin(t * (1.25 + p.social) + this.seed) * (0.13 + p.social * 0.2) - this.turn;
+    // Settle into a listening tilt as an idle animal glances sideways.
+    if (act === 'idle' || act === 'sit') {
+      g.headR = this.glance[0] * (0.11 + 0.15 * (1 - p.nerve));
+      g.earP += Math.sin(t * 2.3 + this.seed * TAU) * 0.09;
+    }
+    g.tailP = 0.05 + run * 0.35; g.earP = -run * 0.7; g.neckP = run * 0.25; g.mood = s.happy ? 0.8 : 0.25; g.twist = this.turn * 0.35; g.roll = -this.turn * 0.22 * walk;
     const headLow = () => { // bring the muzzle to the ground, or as near as this body can
       const R = Math.hypot(f.tip[1] - f.n0[1], f.tip[2] - f.n0[2]), a0 = Math.atan2(f.tip[1] - f.n0[1], f.tip[2] - f.n0[2]), n0 = f.n0[1] - drop, want = clamp((0.05 - n0) / R, -1, 1), short = Math.max(0, n0 - R * 0.96); g.neckP = a0 - Math.asin(want) - 0.35 - Math.min(0.5, short * 1.6); g.headP = 0.35; g.chest = 0; g.pitch = Math.min(0.62, short * 1.5); g.neckY = this.turn * 0.3; g.headY = 0; };
     switch (act) {
@@ -53,6 +59,19 @@ export class Rig {
       case 'sit': g.rear = 0.42; g.side = 1; g.headP += 0.2; g.mood = 0.6; break;
       case 'groom': g.neckY = 1.7 * (this.seed > 0.5 ? 1 : -1); g.neckP = 0.35; g.headY = g.neckY * 0.45; g.headP = 0.3 + Math.sin(t * 7) * 0.18; g.blink = 0.7; break;
       case 'court': g.headP = -0.1 + Math.sin(t * 5) * 0.25; g.neckP = -0.25; g.tailP = 0.7; g.tailY = Math.sin(t * 7) * 0.6; g.mood = 1; g.roll = Math.sin(t * 5) * 0.1; g.bodyY = Math.abs(Math.sin(t * 5)) * 0.09; g.headR = Math.sin(t * 2.5) * 0.25; break;
+      case 'tend': case 'snuggle': {
+        const adult = act === 'tend', beat = Math.sin((s.elapsed ?? 0) * 5.2);
+        const ease = clamp((s.elapsed ?? 0) * 2.5);
+        g.neckP = ease * (adult ? 0.45 + 0.15 * beat : -0.32);
+        g.headR = ease * (adult ? 0.12 * beat : 0.24 * Math.sin(t * 2));
+        g.earP = adult ? 0.18 : -0.38;
+        g.crouch = adult ? 0.09 : 0.18;
+        g.blink = adult ? 0 : 0.8;
+        g.tailY = Math.sin(t * (adult ? 3 : 7)) * (adult ? 0.28 : 0.62);
+        g.mouth = adult ? Math.max(0, beat) * 0.32 : 0;
+        g.mood = 1;
+        break;
+      }
       case 'greet': {
         // A confident nod or a quieter head tilt, with a different beat for each partner.
         const nod = Math.sin(t * (4 + p.social * 3) + this.seed * TAU);
@@ -107,7 +126,7 @@ export class Rig {
     if (s.cold > 0.2) { g.shake = s.cold; g.earP = -0.7; g.tailP = -0.3; g.crouch = Math.max(g.crouch, 0.25); g.mood = Math.min(g.mood, -0.15); }
     if (s.hot > 0.2) { g.mouth = Math.max(g.mouth, 0.35 + 0.25 * Math.sin(t * 13)); g.headP += 0.12; }
     if (s.look && act !== 'nurse' && act !== 'nuzzle' && act !== 'sleep' && act !== 'die' && act !== 'eat' && act !== 'graze' && act !== 'dig' && act !== 'reach') {
-      const dx = s.look[0] - s.x, dz = s.look[2] - s.z, a = wrap(Math.atan2(dx, dz) - s.h), d = Math.hypot(dx, dz), e = Math.atan2(s.look[1] - (s.y + (f.head[1] - drop) * sc), d); if (Math.abs(a) < 2.3) { const c = clamp(a, -1.5, 1.5); g.neckY = c * 0.5; g.headY = c * 0.42; g.headP = -e * 0.7; g.lookX = clamp(a - c * 0.92, -0.5, 0.5) * 1.5; g.lookY = clamp(e, -0.6, 0.6); } }
+      const dx = s.look[0] - s.x, dz = s.look[2] - s.z, a = wrap(Math.atan2(dx, dz) - s.h), d = Math.hypot(dx, dz), e = Math.atan2(s.look[1] - (s.y + (f.head[1] - drop) * sc), d); if (Math.abs(a) < 2.3) { const c = clamp(a, -1.5, 1.5); g.neckY = c * 0.5; g.headY = c * 0.42; g.headP = -e * (act === 'tend' || act === 'snuggle' ? 0.28 : 0.7); g.lookX = clamp(a - c * 0.92, -0.5, 0.5) * 1.5; g.lookY = clamp(e, -0.6, 0.6); } }
     if (blinking) g.blink = 1;
     for (const k of KEYS) v[k] = damp(v[k], g[k], k === 'blink' ? 30 : k === 'mouth' ? 22 : k === 'fold' || k === 'rear' ? 4.5 : act === 'play' ? 14 : 7.5, dt);
 

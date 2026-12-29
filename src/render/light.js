@@ -3,8 +3,9 @@
 import * as THREE from 'three';
 
 export const U = {
+  uWinter: { value: 0 }, uSpring: { value: 0 }, uAutumn: { value: 0 },
   uTime: { value: 0 }, uSun: { value: new THREE.Vector3(0.5, 0.75, 0.35).normalize() }, uSunC: { value: new THREE.Color(1, 1, 1) }, uSky: { value: new THREE.Color() }, uGnd: { value: new THREE.Color() }, uFog: { value: new THREE.Color() }, uFogR: { value: new THREE.Vector2(60, 220) },
-  uShadow: { value: null }, uShadowM: { value: new THREE.Matrix4() }, uShadowPx: { value: 1 / 2048 }, uNoise: { value: null }, uCloud: { value: 0.35 }, uWind: { value: 1 }, uWet: { value: 0 }, uNight: { value: 0 },
+  uShadow: { value: null }, uShadowM: { value: new THREE.Matrix4() }, uShadowPx: { value: 1 / 2048 }, uNoise: { value: null }, uCloud: { value: 0.35 }, uWind: { value: 1 }, uMist: { value: 0 }, uWet: { value: 0 }, uNight: { value: 0 },
   uLand: { value: null }, uField: { value: null }, uTint: { value: null }, uSeason: { value: 0 }, uSize: { value: 128 }, uFocus: { value: new THREE.Vector3() },
 };
 
@@ -19,7 +20,7 @@ export function noiseTexture(n = 128) {
 
 export const LIGHT = /* glsl */ `
 precision highp sampler2DShadow;
-uniform float uTime, uShadowPx, uCloud, uWet, uNight, uWind; uniform vec3 uSun, uSunC, uSky, uGnd, uFog; uniform vec2 uFogR; uniform sampler2DShadow uShadow; uniform mat4 uShadowM; uniform sampler2D uNoise;
+uniform float uTime, uShadowPx, uCloud, uMist, uWet, uNight, uWind; uniform vec3 uSun, uSunC, uSky, uGnd, uFog; uniform vec2 uFogR; uniform sampler2DShadow uShadow; uniform mat4 uShadowM; uniform sampler2D uNoise;
 float shadeAt(vec3 p, vec3 n, float bias) {
   vec4 s = uShadowM * vec4(p + n * bias, 1.0); vec3 q = s.xyz / s.w; vec2 ed = abs(q.xy - 0.5); float out1 = smoothstep(0.44, 0.5, max(ed.x, ed.y)); if (out1 >= 1.0 || q.z > 1.0) return 1.0; q.z -= 0.0006;
   float a = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) * 6.2832; mat2 m = mat2(cos(a), sin(a), -sin(a), cos(a)) * (uShadowPx * 2.1); float r = 0.0;
@@ -36,7 +37,7 @@ vec3 lit(vec3 alb, vec3 n, vec3 v, vec3 p, float ao, float soft, float sh) {
   float up = n.y * 0.5 + 0.5; vec3 amb = mix(uGnd, uSky, up) * ao;
   return alb * (sun * (0.55 + 0.45 * ao) + amb);
 }
-vec3 haze(vec3 c, vec3 p, float d) { float f = 1.0 - exp(-max(0.0, d - uFogR.x) / uFogR.y); f = clamp(f + 0.16 * smoothstep(8.0, -1.0, p.y) * smoothstep(30.0, 140.0, d), 0.0, 0.94); return mix(c, uFog, f); }
+vec3 haze(vec3 c, vec3 p, float d) { float f = 1.0 - exp(-max(0.0, d - uFogR.x) / uFogR.y); f += uMist * 0.49 * smoothstep(6.0, 52.0, d) * (1.0 - smoothstep(0.0, 8.0, p.y)); f = clamp(f + 0.16 * smoothstep(8.0, -1.0, p.y) * smoothstep(30.0, 140.0, d), 0.0, 0.94); return mix(c, uFog, f); }
 `;
 
 /** Shadow pass: its own scene of simple stand-ins, drawn into a depth picture. */
